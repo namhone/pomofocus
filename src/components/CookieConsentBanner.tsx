@@ -36,16 +36,15 @@ export const CookieConsentBanner: React.FC = () => {
   }, []);
 
   // Kỹ thuật C43 WCAG 2.4.11: Đảm bảo banner ở đáy không che phần tử đang focus bàn phím
+  // Lưu ý: html & body đang fixed inset-0 overflow-hidden (#root là scroll container 100% height),
+  // tuyệt đối KHÔNG đặt padding-bottom lên html/body để tránh co chiều cao #root tạo dải đen ở đáy màn hình.
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (!shouldRender) {
       document.documentElement.style.removeProperty('scroll-padding-bottom');
-      document.documentElement.style.removeProperty('padding-bottom');
-      document.body.style.removeProperty('padding-bottom');
       const rootEl = document.getElementById('root');
       if (rootEl) {
         rootEl.style.removeProperty('scroll-padding-bottom');
-        rootEl.style.removeProperty('padding-bottom');
       }
       return;
     }
@@ -54,12 +53,9 @@ export const CookieConsentBanner: React.FC = () => {
       const h = bannerRef.current?.offsetHeight || 168;
       const safePad = `${h + 24}px`;
       document.documentElement.style.scrollPaddingBottom = safePad;
-      document.documentElement.style.paddingBottom = safePad;
-      document.body.style.paddingBottom = safePad;
       const rootEl = document.getElementById('root');
       if (rootEl) {
         rootEl.style.scrollPaddingBottom = safePad;
-        rootEl.style.paddingBottom = safePad;
       }
     };
 
@@ -70,12 +66,9 @@ export const CookieConsentBanner: React.FC = () => {
     return () => {
       ro?.disconnect();
       document.documentElement.style.removeProperty('scroll-padding-bottom');
-      document.documentElement.style.removeProperty('padding-bottom');
-      document.body.style.removeProperty('padding-bottom');
       const rootEl = document.getElementById('root');
       if (rootEl) {
         rootEl.style.removeProperty('scroll-padding-bottom');
-        rootEl.style.removeProperty('padding-bottom');
       }
     };
   }, [shouldRender]);
