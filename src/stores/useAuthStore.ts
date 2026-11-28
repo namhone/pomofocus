@@ -544,8 +544,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
           }
 
           if (typeof cloudProf.ai_credits_balance === 'number') {
+            const total = cloudProf.ai_credits_balance;
+            const freeCap = cloudProf.plan === 'lifetime' ? 1000 : 50;
+            const cFree = typeof (cloudProf as any).free_credits === 'number' ? (cloudProf as any).free_credits : Math.min(total, freeCap);
+            const cPurchased = typeof (cloudProf as any).purchased_credits === 'number' ? (cloudProf as any).purchased_credits : Math.max(0, total - cFree);
             useAiStore.setState({
-              aiCreditsBalance: cloudProf.ai_credits_balance,
+              aiCreditsBalance: total,
+              freeCredits: cFree,
+              purchasedCredits: cPurchased,
               aiPlan: (cloudProf.plan as any) || profile.plan,
               ...(cloudProf.last_weekly_reset ? { lastWeeklyReset: new Date(cloudProf.last_weekly_reset).getTime() } : {}),
               ...(cloudProf.last_monthly_reset ? { lastMonthlyReset: new Date(cloudProf.last_monthly_reset).getTime() } : {})
@@ -994,8 +1000,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
             : (latestUser.plan === 'pro' || latestUser.plan === 'pro_lifetime' ? latestUser.plan : (cloudProfile.plan || 'free'));
 
           if (typeof cloudProfile.ai_credits_balance === 'number' || isPrivileged) {
+            const freeCap = effectivePlan === 'lifetime' ? 1000 : 50;
+            const cFree = typeof (cloudProfile as any).free_credits === 'number' ? (cloudProfile as any).free_credits : Math.min(effectiveCredits, freeCap);
+            const cPurchased = typeof (cloudProfile as any).purchased_credits === 'number' ? (cloudProfile as any).purchased_credits : Math.max(0, effectiveCredits - cFree);
             useAiStore.setState({
               aiCreditsBalance: effectiveCredits,
+              freeCredits: cFree,
+              purchasedCredits: cPurchased,
               ...(cloudProfile.plan ? { aiPlan: cloudProfile.plan as any } : {}),
               ...(cloudProfile.last_weekly_reset ? { lastWeeklyReset: new Date(cloudProfile.last_weekly_reset).getTime() } : {}),
               ...(cloudProfile.last_monthly_reset ? { lastMonthlyReset: new Date(cloudProfile.last_monthly_reset).getTime() } : {})

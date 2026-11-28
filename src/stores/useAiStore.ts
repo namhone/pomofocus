@@ -256,6 +256,8 @@ export function solveBasicMath(prompt: string): string | null {
 
 export interface AiState {
   aiCreditsBalance: number;
+  freeCredits: number;
+  purchasedCredits: number;
   aiPlan: AiPlanType;
   lastWeeklyReset: number;
   lastMonthlyReset: number;
@@ -339,6 +341,8 @@ export const useAiStore = create<AiState>()(
   persist(
     (set, get) => ({
       aiCreditsBalance: getInitialGuestCredits(), // 50⚡ mặc định từ localStorage pomofocus_guest_ai_credits_v5
+      freeCredits: getInitialGuestCredits(),
+      purchasedCredits: 0,
       aiPlan: 'free',
       lastWeeklyReset: Date.now(),
       lastMonthlyReset: Date.now(),
@@ -405,19 +409,27 @@ export const useAiStore = create<AiState>()(
 
       addCredits: (amount: number) => {
         if (amount > 0) {
-          set((state) => ({ aiCreditsBalance: state.aiCreditsBalance + amount }));
+          const state = get();
+          const currentFree = Math.max(0, state.freeCredits ?? state.aiCreditsBalance);
+          const currentPurchased = Math.max(0, state.purchasedCredits ?? 0);
+          const nextPurchased = currentPurchased + amount;
+          const nextTotal = Math.max(state.aiCreditsBalance + amount, currentFree + nextPurchased);
+          set({
+            purchasedCredits: nextPurchased,
+            aiCreditsBalance: nextTotal
+          });
           const uid = getStoredUserId();
           if (uid) {
             ProfileService.addCreditsCloud(uid, amount).catch(() => {});
           } else {
-            saveGuestCredits(get().aiCreditsBalance + amount);
+            saveGuestCredits(nextTotal);
           }
         }
       },
 
       deductGuestCredit: (amount = 1) => {
         const next = deductGuestCredit(amount);
-        set({ aiCreditsBalance: next });
+        set({ aiCreditsBalance: next, freeCredits: next });
         return next;
       },
 
@@ -427,12 +439,24 @@ export const useAiStore = create<AiState>()(
           return true;
         }
 
-        const current = get().aiCreditsBalance;
+        const state = get();
+        const current = state.aiCreditsBalance;
         if (current < cost) {
           return false;
         }
+        // Trừ vào Credits miễn phí định kỳ trước, phần dư mới trừ vào Credits đã nạp
+        const currentFree = Math.max(0, state.freeCredits ?? current);
+        const currentPurchased = Math.max(0, state.purchasedCredits ?? Math.max(0, current - currentFree));
+        const usedFromFree = Math.min(currentFree, cost);
+        const usedFromPurchased = Math.max(0, cost - usedFromFree);
+        const nextFree = Math.max(0, currentFree - usedFromFree);
+        const nextPurchased = Math.max(0, currentPurchased - usedFromPurchased);
         const newBal = Math.max(0, current - cost);
-        set({ aiCreditsBalance: newBal });
+        set({
+          freeCredits: nextFree,
+          purchasedCredits: nextPurchased,
+          aiCreditsBalance: newBal
+        });
 
         const uid = getStoredUserId();
         if (uid) {
@@ -455,20 +479,28 @@ export const useAiStore = create<AiState>()(
       },
 
       checkWeeklyReset: (currentTime = Date.now()) => {
-        const { aiPlan, lastWeeklyReset } = get();
+        const { aiPlan, lastWeeklyReset, aiCreditsBalance, purchasedCredits } = get();
         if (aiPlan !== 'lifetime') return false;
 
         const currentMonday = getMondayMidnight(currentTime);
         // Nếu lần nạp tuần trước xảy ra trước 00:00 sáng Thứ Hai tuần này
         if (lastWeeklyReset < currentMonday) {
-          const targetBal = AI_PLAN_LIMITS.lifetime;
+          const targetFreeLimit = AI_PLAN_LIMITS.lifetime;
+          // Bảo toàn tuyệt đối Credits đã nạp (hoặc phần dư vượt hạn mức miễn phí)
+          const preservedPurchased = Math.max(
+            purchasedCredits ?? 0,
+            Math.max(0, aiCreditsBalance - targetFreeLimit)
+          );
+          const targetTotal = targetFreeLimit + preservedPurchased;
           set({
-            aiCreditsBalance: targetBal, // Nạp đầy lại 1.000⚡
+            freeCredits: targetFreeLimit,
+            purchasedCredits: preservedPurchased,
+            aiCreditsBalance: targetTotal, // Reset phần miễn phí về 1.000⚡, giữ nguyên phần đã nạp
             lastWeeklyReset: currentTime
           });
           const uid = getStoredUserId();
           if (uid) {
-            ProfileService.syncPeriodicReset(uid, 'weekly', targetBal).catch(() => {});
+            ProfileService.syncPeriodicReset(uid, 'weekly', targetTotal, targetFreeLimit, preservedPurchased).catch(() => {});
           }
           return true;
         }
@@ -476,20 +508,28 @@ export const useAiStore = create<AiState>()(
       },
 
       checkMonthlyReset: (currentTime = Date.now()) => {
-        const { aiPlan, lastMonthlyReset } = get();
+        const { aiPlan, lastMonthlyReset, aiCreditsBalance, purchasedCredits } = get();
         if (aiPlan !== 'free') return false;
 
         const currentMonthStart = getMonthStart(currentTime);
         // Nếu lần nạp tháng trước xảy ra trước mốc đầu tháng này
         if (lastMonthlyReset < currentMonthStart) {
-          const targetBal = AI_PLAN_LIMITS.free;
+          const targetFreeLimit = AI_PLAN_LIMITS.free;
+          // Bảo toàn tuyệt đối Credits đã nạp (hoặc phần dư vượt hạn mức miễn phí)
+          const preservedPurchased = Math.max(
+            purchasedCredits ?? 0,
+            Math.max(0, aiCreditsBalance - targetFreeLimit)
+          );
+          const targetTotal = targetFreeLimit + preservedPurchased;
           set({
-            aiCreditsBalance: targetBal, // Nạp lại 50⚡
+            freeCredits: targetFreeLimit,
+            purchasedCredits: preservedPurchased,
+            aiCreditsBalance: targetTotal, // Chỉ reset phần miễn phí về 50⚡, giữ nguyên phần đã nạp
             lastMonthlyReset: currentTime
           });
           const uid = getStoredUserId();
           if (uid) {
-            ProfileService.syncPeriodicReset(uid, 'monthly', targetBal).catch(() => {});
+            ProfileService.syncPeriodicReset(uid, 'monthly', targetTotal, targetFreeLimit, preservedPurchased).catch(() => {});
           }
           return true;
         }
@@ -813,9 +853,20 @@ export const useAiStore = create<AiState>()(
         try {
           const profile = await ProfileService.fetchProfile(uid, true);
           if (profile && typeof profile.ai_credits_balance === 'number') {
+            const total = profile.ai_credits_balance;
+            const plan = (profile.plan as any) || get().aiPlan;
+            const freeCap = AI_PLAN_LIMITS[(plan as AiPlanType)] ?? AI_PLAN_LIMITS.free;
+            const cloudFree = typeof (profile as any).free_credits === 'number'
+              ? (profile as any).free_credits
+              : Math.min(total, freeCap);
+            const cloudPurchased = typeof (profile as any).purchased_credits === 'number'
+              ? (profile as any).purchased_credits
+              : Math.max(0, total - cloudFree);
             set({
-              aiCreditsBalance: profile.ai_credits_balance,
-              aiPlan: (profile.plan as any) || get().aiPlan
+              aiCreditsBalance: total,
+              freeCredits: cloudFree,
+              purchasedCredits: cloudPurchased,
+              aiPlan: plan
             });
             if (typeof window !== 'undefined' && (window as any).useAuthStore) {
               (window as any).useAuthStore.setState({ credits: profile.ai_credits_balance });

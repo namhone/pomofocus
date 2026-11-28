@@ -491,7 +491,11 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               data-testid="header-ai-btn"
               onClick={(e) => {
                 e.stopPropagation();
-                useAiStore.getState().toggleOpen();
+                if (isWorkspace) {
+                  useAiStore.getState().toggleOpen();
+                } else {
+                  useAiStore.getState().openTopupModal();
+                }
               }}
               className="flex items-center gap-1.5 min-h-[44px] h-11 px-3 rounded-full bg-[#1F242D] hover:bg-[#29303D] text-[#ECEFF4] font-semibold text-[11px] border border-[#2A303C] transition active:scale-95 cursor-pointer shadow-none shrink-0 whitespace-nowrap"
               title={

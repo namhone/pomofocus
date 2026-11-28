@@ -517,11 +517,14 @@ export class ProfileService {
 
   /**
    * Đồng bộ nạp lại định kỳ (Thứ Hai hàng tuần cho Lifetime, Đầu tháng cho Free)
+   * Chỉ reset phần free_credits, bảo toàn tuyệt đối purchased_credits đã nạp.
    */
   static async syncPeriodicReset(
     userId: string,
     resetType: 'weekly' | 'monthly',
-    targetBalance: number
+    targetBalance: number,
+    freeCredits?: number,
+    purchasedCredits?: number
   ): Promise<boolean> {
     if (!userId) return false;
     try {
@@ -530,6 +533,12 @@ export class ProfileService {
         ai_credits_balance: targetBalance,
         updated_at: nowIso
       };
+      if (typeof freeCredits === 'number') {
+        payload.free_credits = freeCredits;
+      }
+      if (typeof purchasedCredits === 'number') {
+        payload.purchased_credits = purchasedCredits;
+      }
 
       if (resetType === 'weekly') {
         payload.last_weekly_reset = nowIso;
@@ -541,6 +550,16 @@ export class ProfileService {
         .from('profiles')
         .update(payload)
         .eq('id', userId);
+
+      if (error && String(error.message || '').toLowerCase().includes('schema cache')) {
+        // Fallback nếu DB chưa chạy migration thêm free_credits/purchased_credits
+        const { free_credits: _f, purchased_credits: _p, ...legacyPayload } = payload;
+        const { error: legacyErr } = await supabase
+          .from('profiles')
+          .update(legacyPayload)
+          .eq('id', userId);
+        return !legacyErr;
+      }
 
       return !error;
     } catch (err) {
