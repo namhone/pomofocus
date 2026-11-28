@@ -128,7 +128,7 @@ export const CookieConsentBanner: React.FC = () => {
         </div>
 
         <p className="text-[11px] text-[#A1A9B8] leading-relaxed text-pretty">
-          PomoFocus lưu trữ dữ liệu tác vụ và cài đặt cục bộ (bộ nhớ trên thiết bị) để bạn có thể tiếp tục làm việc khi mất mạng, tuân thủ luật bảo vệ dữ liệu cá nhân 91/2025/QH15 và nghị định 356/2025/nđ-cp.{' '}
+          PomoFocus lưu công việc và cài đặt ngay trên thiết bị để bạn dùng được cả khi mất mạng, tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP.{' '}
           <button
             type="button"
             data-testid="consent-details-btn"
@@ -153,7 +153,7 @@ export const CookieConsentBanner: React.FC = () => {
             type="button"
             data-testid="consent-accept-btn"
             onClick={handleAccept}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-transparent border-[1.5px] border-[#687385] hover:bg-[#29303D] text-[#ECEFF4] text-xs font-semibold whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-bold whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
           >
             Đồng ý &amp; tiếp tục
           </button>

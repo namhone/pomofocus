@@ -459,7 +459,7 @@ export const SettingsView: React.FC = () => {
 
           <div className="space-y-4 text-xs">
             <p className="text-zinc-400 leading-relaxed text-[11px]">
-              Tuân thủ điều 10 luật bảo vệ dữ liệu cá nhân 91/2025/QH15 và điều 5 nghị định 356/2025/nđ-cp: chủ thể dữ liệu có toàn quyền rút lại sự đồng ý thu thập và xử lý dữ liệu bất kỳ lúc nào. Khi bạn rút lại sự đồng ý, toàn bộ cookie/storage chấp thuận sẽ được xóa và đặt lại trạng thái ban đầu.
+              Tuân thủ Điều 10 Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Điều 5 Nghị định 356/2025/NĐ-CP: chủ thể dữ liệu có toàn quyền rút lại sự đồng ý thu thập và xử lý dữ liệu bất kỳ lúc nào. Khi bạn rút lại sự đồng ý, toàn bộ cookie/storage chấp thuận sẽ được xóa và đặt lại trạng thái ban đầu.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60">
