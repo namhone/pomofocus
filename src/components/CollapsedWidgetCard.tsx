@@ -202,8 +202,8 @@ export const CollapsedWidgetCard: React.FC<CollapsedWidgetCardProps> = ({ id, is
               toggleCollapseWidget('timer');
             }}
             className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-neutral-300 hover:text-white transition cursor-pointer"
-            title="Mở rộng cửa sổ pomodoro"
-            aria-label="Mở rộng cửa sổ pomodoro"
+            title="Mở rộng cửa sổ Pomodoro"
+            aria-label="Mở rộng cửa sổ Pomodoro"
           >
             <ArrowUpRight size={15} strokeWidth={1.5} className="text-zinc-400 group-hover:text-white transition-colors" />
           </button>

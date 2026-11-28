@@ -425,7 +425,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       <section
         ref={containerRef}
         data-testid="widget-container-timer"
-        aria-label="Đồng hồ pomodoro mini"
+        aria-label="Đồng hồ Pomodoro mini"
         onMouseDown={() => bringToFront('timer')}
         onPointerDown={handlePointerDownHeader}
         onPointerMove={handlePointerMoveHeader}
@@ -454,7 +454,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           isDragging ? 'ring-2 ring-white/30 shadow-2xl' : ''
         } ${className}`}
       >
-        <h2 className="sr-only">Đồng hồ pomodoro</h2>
+        <h2 className="sr-only">Đồng hồ Pomodoro</h2>
 
         {/* Status indicator & Countdown */}
         <div className="flex items-center gap-2.5">
@@ -512,8 +512,8 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               toggleMiniPill('timer');
             }}
             className="w-7 h-7 rounded-full bg-white/6 hover:bg-white/16 active:scale-95 flex items-center justify-center text-neutral-300 hover:text-white transition-all cursor-pointer"
-            title="Mở rộng cửa sổ pomodoro"
-            aria-label="Mở rộng cửa sổ pomodoro"
+            title="Mở rộng cửa sổ Pomodoro"
+            aria-label="Mở rộng cửa sổ Pomodoro"
           >
             <Maximize2 size={12} strokeWidth={1.5} />
           </button>

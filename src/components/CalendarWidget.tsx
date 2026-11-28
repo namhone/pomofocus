@@ -227,7 +227,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
                         <button
                           type="button"
                           onClick={() => setLinkedTask(hourBlock.taskId!, hourBlock.title)}
-                          title="Gắn vào pomodoro timer"
+                          title="Gắn vào Pomodoro timer"
                           className="p-1 rounded text-neutral-400 hover:text-zinc-300 hover:bg-white/5 transition"
                         >
                           <ArrowRight size={13} />

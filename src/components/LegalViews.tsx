@@ -149,7 +149,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
                 <span>Chính sách bảo mật dữ liệu cá nhân (Privacy Policy)</span>
               </h1>
               <p className="text-[11px] text-zinc-400 font-mono">
-                Căn cứ theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 & Nghị định 356/2025/NĐ-CP (thay thế nghị định 13/2023)
+                Căn cứ theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 & Nghị định 356/2025/NĐ-CP (thay thế Nghị định 13/2023/NĐ-CP)
               </p>
             </div>
 

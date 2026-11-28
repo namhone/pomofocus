@@ -491,7 +491,7 @@ export const StudyRoomLobby: React.FC = () => {
                           onChange={(e) => setCreateHostOnlyTimer(e.target.checked)}
                           className="rounded bg-zinc-900 border-zinc-800 text-zinc-300 focus:ring-0"
                         />
-                        <span className="text-zinc-300">Chỉ host điều khiển pomodoro</span>
+                        <span className="text-zinc-300">Chỉ host điều khiển Pomodoro</span>
                       </label>
                     </div>
                   </div>
@@ -1005,7 +1005,7 @@ export const StudyRoomLobby: React.FC = () => {
                     onChange={(e) => setEditHostOnlyTimer(e.target.checked)}
                     className="rounded bg-zinc-950 border-zinc-800 text-zinc-300 focus:ring-0"
                   />
-                  <span className="text-zinc-300 text-[11px]">Chỉ chủ phòng được quyền start/pause đồng hồ pomodoro</span>
+                  <span className="text-zinc-300 text-[11px]">Chỉ chủ phòng được quyền start/pause đồng hồ Pomodoro</span>
                 </label>
               </div>
 

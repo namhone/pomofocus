@@ -630,10 +630,10 @@ export const AiCompanionWidget: React.FC = () => {
               <Zap size={15} className="text-zinc-300 shrink-0 mt-0.5" />
               <div>
                 <div className="font-semibold text-zinc-100">
-                  Xác nhận thực hiện tác vụ chuyên sâu
+                  Xác nhận thực hiện yêu cầu chuyên sâu
                 </div>
                 <div className="text-[11px] text-zinc-400 mt-0.5">
-                  Tác vụ này yêu cầu <span className="font-bold text-zinc-200">-{pendingConfirmation.cost} Credits</span>. Bạn có muốn tiếp tục không?
+                  Yêu cầu này cần <span className="font-bold text-zinc-200">-{pendingConfirmation.cost} Credits</span>. Bạn có muốn tiếp tục không?
                 </div>
               </div>
             </div>

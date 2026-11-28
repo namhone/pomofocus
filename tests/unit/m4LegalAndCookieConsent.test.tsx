@@ -197,7 +197,7 @@ describe('Milestone M4: Legal Compliance & Cookie Consent (BUG-74, BUG-75)', () 
 
       // PDPL 91/2025 & Decree 356/2025 replacing Decree 13/2023
       expect(screen.getByText(/Luật Bảo vệ dữ liệu cá nhân 91\/2025\/QH15/i)).toBeDefined();
-      expect(screen.getByText(/Nghị định 356\/2025\/NĐ-CP \(thay thế nghị định 13\/2023\)/i)).toBeDefined();
+      expect(screen.getByText(/Nghị định 356\/2025\/NĐ-CP \(thay thế Nghị định 13\/2023\/NĐ-CP\)/)).toBeDefined();
 
       // Data subject rights: Articles 4 & 10 Law 91/2025/QH15
       expect(screen.getByText(/Điều 4 & Điều 10 Luật 91\/2025\/QH15/i)).toBeDefined();

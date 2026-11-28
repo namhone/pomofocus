@@ -44,7 +44,7 @@ export const TwoFactorGateModal: React.FC = () => {
           </div>
 
           <h2 id="totp-gate-title" className="text-lg font-bold text-white mb-1">
-            Trạm gác bảo mật 2fa
+            Trạm gác bảo mật 2FA
           </h2>
           <p className="text-xs text-neutral-400 max-w-xs mb-4">
             Tài khoản <span className="font-semibold text-white">{pending2FaUser.email}</span> đã kích hoạt xác thực 2 bước. Nhập mã otp 6 số để mở khóa phiên:

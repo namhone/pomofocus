@@ -720,7 +720,7 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
                 >
                   Chính sách bảo mật
                 </button>
-                . Cam kết hoàn tiền 100% trong 07 ngày nếu phát sinh lỗi hệ thống theo luật bảo vệ quyền lợi người tiêu dùng.
+                . Cam kết hoàn tiền 100% trong 07 ngày nếu phát sinh lỗi hệ thống theo Luật Bảo vệ quyền lợi người tiêu dùng.
               </p>
             </div>
           </div>

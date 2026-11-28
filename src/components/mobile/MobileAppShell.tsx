@@ -964,7 +964,7 @@ const MobileTasksSubView: React.FC<{ onGoToFocus: () => void }> = ({ onGoToFocus
             className="w-full px-3 py-1.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-white outline-none focus:border-zinc-400"
           />
           <div className="flex items-center justify-between text-xs">
-            <span className="text-zinc-400">Số pomodoro dự kiến:</span>
+            <span className="text-zinc-400">Số Pomodoro dự kiến:</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"

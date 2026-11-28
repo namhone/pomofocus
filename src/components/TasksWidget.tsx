@@ -376,7 +376,7 @@ export const TasksWidget: React.FC = () => {
                 enterKeyHint="done"
                 min="1"
                 max="20"
-                aria-label="Số pomodoro dự kiến"
+                aria-label="Số Pomodoro dự kiến"
                 value={estimatedPomodoros}
                 onChange={(e) => setEstimatedPomodoros(parseInt(e.target.value, 10) || 1)}
                 className="w-6 text-center bg-transparent text-white text-xs font-mono font-semibold focus:outline-none [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
@@ -389,7 +389,7 @@ export const TasksWidget: React.FC = () => {
               >
                 +
               </button>
-              <span className="text-[10px] text-rose-400 px-1 flex items-center" title="Số phiên pomodoro dự tính">
+              <span className="text-[10px] text-rose-400 px-1 flex items-center" title="Số phiên Pomodoro dự tính">
                 <Timer size={11} />
               </span>
             </div>

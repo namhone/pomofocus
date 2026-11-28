@@ -130,7 +130,7 @@ export const SettingsWidget: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-200">
             <Clock size={13} className="text-zinc-300 stroke-[1.5]" />
-            <span>Thời lượng pomodoro & số hiệp</span>
+            <span>Thời lượng Pomodoro & số hiệp</span>
           </div>
           {saveFeedback ? (
             <span className="text-[10px] text-zinc-300 font-medium flex items-center gap-1 animate-fade-in">

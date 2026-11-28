@@ -9,12 +9,12 @@ interface ShortcutRow {
 }
 
 const SHORTCUTS: ShortcutRow[] = [
-  { keys: ['Space'], label: 'Bắt đầu / tạm dừng / tiếp tục pomodoro', category: 'timer' },
+  { keys: ['Space'], label: 'Bắt đầu / tạm dừng / tiếp tục Pomodoro', category: 'timer' },
   { keys: ['R'], label: 'Đặt lại (reset) đồng hồ về mặc định', category: 'timer' },
   { keys: ['S'], label: 'Bỏ qua (skip) sang hiệp tiếp theo', category: 'timer' },
   { keys: ['Z', 'H'], label: 'Bật / tắt zen mode (tập trung toàn màn hình)', category: 'timer' },
   { keys: ['Esc'], label: 'Đóng cửa sổ nổi / thoát zen mode', category: 'navigation' },
-  { keys: ['1'], label: 'Bật / tắt cửa sổ đồng hồ pomodoro', category: 'navigation' },
+  { keys: ['1'], label: 'Bật / tắt cửa sổ đồng hồ Pomodoro', category: 'navigation' },
   { keys: ['2'], label: 'Bật / tắt cửa sổ danh sách công việc (tasks)', category: 'navigation' },
   { keys: ['3'], label: 'Bật / tắt cửa sổ âm thanh thiên nhiên', category: 'navigation' },
   { keys: ['4'], label: 'Bật / tắt cửa sổ sổ tay ghi chú (notes)', category: 'navigation' },

@@ -341,10 +341,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
             </div>
 
             <h2 className="text-lg font-bold text-white mb-1.5">
-              Xác thực 2 bước (2fa)
+              Xác thực 2 bước (2FA)
             </h2>
             <p className="text-xs text-neutral-400 max-w-xs mb-5">
-              Tài khoản <span className="font-semibold text-white">{pending2FaUser.email}</span> đã được bảo vệ bằng 2fa. Nhập mã 6 chữ số từ app authenticator hoặc mã dự phòng:
+              Tài khoản <span className="font-semibold text-white">{pending2FaUser.email}</span> đã được bảo vệ bằng 2FA. Nhập mã 6 chữ số từ app authenticator hoặc mã dự phòng:
             </p>
 
             {totpError && (

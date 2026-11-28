@@ -498,7 +498,7 @@ export const AccountSecurityView: React.FC = () => {
                     onClick={() => setShowDisable2FaModal(true)}
                     className="px-3 py-1.5 rounded-lg border border-zinc-800 hover:border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-medium transition cursor-pointer whitespace-nowrap"
                   >
-                    Tắt 2fa
+                    Tắt 2FA
                   </button>
                 </div>
               </div>
@@ -1173,7 +1173,7 @@ export const AccountSecurityView: React.FC = () => {
             </div>
 
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Bạn đang chuẩn bị xóa tài khoản <strong>{user.email}</strong>. Mọi dữ liệu nhiệm vụ, ghi chú bộ nhớ trên thiết bị và phiên đăng nhập sẽ bị xóa hoàn toàn khỏi cơ sở dữ liệu.
+              Bạn đang chuẩn bị xóa tài khoản <strong>{user.email}</strong>. Mọi công việc, ghi chú trên thiết bị và phiên đăng nhập sẽ bị xóa hoàn toàn khỏi cơ sở dữ liệu.
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 text-xs">

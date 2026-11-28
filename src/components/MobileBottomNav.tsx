@@ -375,7 +375,7 @@ export const MobileBottomNav: React.FC = () => {
         <button
           type="button"
           data-testid="dock-btn-timer"
-          aria-label="Đồng hồ pomodoro tập trung"
+          aria-label="Đồng hồ Pomodoro tập trung"
           aria-current={activeMobileTab === 'timer' ? 'page' : undefined}
           aria-pressed={widgets.timer?.isOpen ?? false}
           onClick={() => handleNavClick('timer')}

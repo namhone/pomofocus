@@ -1132,7 +1132,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                     Về trang chủ
                   </div>
                   <div className="text-[10px] text-zinc-400 leading-tight">
-                    Tìm hiểu tính năng, phương pháp pomodoro &amp; cộng đồng
+                    Tìm hiểu tính năng, phương pháp Pomodoro &amp; cộng đồng
                   </div>
                 </div>
               </button>

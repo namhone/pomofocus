@@ -530,7 +530,7 @@ export const DedicatedCalendarView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-medium text-neutral-300 mb-1">
-                  Liên kết với công việc pomodoro (tùy chọn)
+                  Liên kết với công việc Pomodoro (tùy chọn)
                 </label>
                 <select
                   aria-label="Công việc liên kết" value={selectedTaskId}

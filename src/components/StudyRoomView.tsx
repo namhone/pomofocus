@@ -4788,7 +4788,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                             onChange={(e) => setEditingHostOnlyTimer(e.target.checked)}
                             className="rounded bg-neutral-950 border-white/20 text-zinc-300 focus:ring-0"
                           />
-                          <span className="text-neutral-300">Chỉ chủ phòng điều khiển pomodoro</span>
+                          <span className="text-neutral-300">Chỉ chủ phòng điều khiển Pomodoro</span>
                         </label>
                       </div>
 

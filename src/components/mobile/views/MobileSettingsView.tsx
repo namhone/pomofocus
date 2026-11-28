@@ -328,7 +328,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
       {/* 2. TIMER CYCLE STEPPERS (3 INDEPENDENT ROWS) */}
       <div className="space-y-2">
         <div className="text-[11px] font-semibold text-zinc-400 px-1">
-          Thời lượng pomodoro & số hiệp
+          Thời lượng Pomodoro & số hiệp
         </div>
 
         {/* Focus Stepper (1-120 min) */}
