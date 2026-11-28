@@ -51,7 +51,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
   const {
     login,
     signup,
-    loginWithGoogle,
     isLoading,
     isGoogleLoading,
     error,
@@ -233,42 +232,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
         return;
       }
 
-      const isMobile = googleAuthService.isMobileDevice();
-
-      // 1. Trên Mobile Web: Trình duyệt di động mặc định chặn popup ngầm -> BẮT BUỘC dùng Full-page Redirect
-      if (isMobile) {
+      // 1. Trên Web (Desktop & Mobile): Luôn dùng Supabase GoTrue OAuth Redirect để nhận JWT 3-part chuẩn
+      // (Tránh popup GIS trả về opaque ya29 token khiến PostgREST báo lỗi 401 PGRST301)
+      if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
         const googleOAuthUrl = googleAuthService.getGoogleOAuthRedirectUrl();
         window.location.href = googleOAuthUrl;
         return;
-      }
-
-      // 2. Trên Desktop: Thử popup flow của Google Identity Services trước
-      if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
-        try {
-          const googleUser = await googleAuthService.signInWithPopup();
-          if (googleUser && googleUser.email) {
-            const ok = await loginWithGoogle(googleUser);
-            if (ok) {
-              setSuccessMsg('Đăng nhập Google thành công! Đang chuyển hướng...');
-              setTimeout(() => router.navigate('/app'), 400);
-              return;
-            }
-          }
-        } catch (popupErr: any) {
-          const errMsg = String(popupErr?.message || '');
-          if (errMsg.includes('Google Cloud Console') || errMsg.includes('redirect_uri_mismatch') || errMsg.includes('origin')) {
-            setOauthGuidanceError(GOOGLE_OAUTH_GUIDANCE_MESSAGE);
-            setIsGoogleLoadingLocal(false);
-            return;
-          }
-          console.warn(
-            '[Google Sign-In] Popup thất bại hoặc bị chặn, chuyển sang Full-page Redirect:',
-            popupErr?.message
-          );
-          const googleOAuthUrl = googleAuthService.getGoogleOAuthRedirectUrl();
-          window.location.href = googleOAuthUrl;
-          return;
-        }
       }
 
       // 3. Nếu không thể khởi chạy popup hoặc redirect

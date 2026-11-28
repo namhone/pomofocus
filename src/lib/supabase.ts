@@ -8,6 +8,23 @@
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/env';
 
+function getRestAuthToken(): string {
+  let token = SUPABASE_ANON_KEY;
+  if (typeof window !== 'undefined') {
+    const stored = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        const candidate = parsed.access_token || parsed.token;
+        if (typeof candidate === 'string' && candidate.split('.').length === 3) {
+          token = candidate;
+        }
+      } catch {}
+    }
+  }
+  return token;
+}
+
 export interface PostgrestResponse<T> {
   data: T | null;
   error: { message: string; code?: string; details?: string; hint?: string } | null;
@@ -775,19 +792,7 @@ export const supabase = {
       const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
       const url = `${baseUrl}/rest/v1/rpc/${fnName}`;
 
-      let token = SUPABASE_ANON_KEY;
-      if (typeof window !== 'undefined') {
-        const stored = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored);
-            if (parsed.access_token) token = parsed.access_token;
-            else if (parsed.token) token = parsed.token;
-          } catch {
-            // fallback
-          }
-        }
-      }
+      const token = getRestAuthToken();
 
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -1097,17 +1102,7 @@ export const supabase = {
 
   from: (table: string) => {
     const getHeaders = (extra: Record<string, string> = {}) => {
-      let token = SUPABASE_ANON_KEY;
-      if (typeof window !== 'undefined') {
-        const stored = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored);
-            if (parsed.access_token) token = parsed.access_token;
-            else if (parsed.token) token = parsed.token;
-          } catch {}
-        }
-      }
+      const token = getRestAuthToken();
       return {
         'apikey': SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${token}`,
@@ -1358,17 +1353,7 @@ export const supabase = {
             contentType = 'application/octet-stream';
           }
 
-          let token = SUPABASE_ANON_KEY;
-          if (typeof window !== 'undefined') {
-            const stored = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
-            if (stored) {
-              try {
-                const parsed = JSON.parse(stored);
-                if (parsed.access_token) token = parsed.access_token;
-                else if (parsed.token) token = parsed.token;
-              } catch {}
-            }
-          }
+          const token = getRestAuthToken();
 
           const res = await fetch(url, {
             method: 'POST',
