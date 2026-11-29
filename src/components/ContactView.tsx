@@ -18,6 +18,8 @@ export const ContactView: React.FC = () => {
   const router = useRouter();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [sentViaServer, setSentViaServer] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -34,12 +36,36 @@ export const ContactView: React.FC = () => {
     setTimeout(() => setCopiedEmail(false), 2000);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.message) return;
+    if (!formData.name || !formData.email || !formData.message || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          message: `[${formData.topic}] ${formData.message.trim()}`
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.sent === true) {
+        setSentViaServer(true);
+        setSubmitted(true);
+        return;
+      }
+    } catch {
+      // Fallback transparently to mailto: below
+    } finally {
+      setIsSubmitting(false);
+    }
+
     const subject = encodeURIComponent(`[PomoFocus] ${formData.topic}`);
     const body = encodeURIComponent(`${formData.name} <${formData.email}>\n\n${formData.message}`);
     window.location.href = `mailto:${emailContact}?subject=${subject}&body=${body}`;
+    setSentViaServer(false);
     setSubmitted(true);
   };
 
@@ -143,9 +169,13 @@ export const ContactView: React.FC = () => {
               <div className="w-12 h-12 rounded-full bg-zinc-700/20 text-zinc-300 flex items-center justify-center mx-auto">
                 <CheckCircle2 size={24} />
               </div>
-              <h2 className="text-base font-bold text-white">Nội dung email đã sẵn sàng</h2>
+              <h2 className="text-base font-bold text-white">
+                {sentViaServer ? 'Đã gửi thông điệp thành công' : 'Nội dung email đã sẵn sàng'}
+              </h2>
               <p className="text-xs text-zinc-300 max-w-md mx-auto">
-                Hãy hoàn tất gửi trong ứng dụng email. Nếu ứng dụng email chưa mở, bạn có thể gửi trực tiếp tới support@pomofocus.vn; trang này chưa xác nhận thư đã được gửi.
+                {sentViaServer
+                  ? 'Đội ngũ PomoFocus đã nhận được tin nhắn của bạn và sẽ phản hồi sớm qua email.'
+                  : 'Hãy hoàn tất gửi trong ứng dụng email. Nếu ứng dụng email chưa mở, bạn có thể gửi trực tiếp tới support@pomofocus.vn; trang này chưa xác nhận thư đã được gửi.'}
               </p>
               <button
                 type="button"

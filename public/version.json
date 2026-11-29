@@ -2,10 +2,10 @@
   "version": "8.1.5",
   "minSupportedVersion": "7.0.0",
   "minVersion": "7.0.0",
-  "releaseDate": "2026-11-27",
+  "releaseDate": "2026-11-29",
   "downloadUrl": "https://pomofocus-workspace.vercel.app/downloads/PomoFocus-v8.1.apk",
-  "apkSizeMb": 9.8,
-  "checksumSha256": "f6dadc4676a869a5233a43e71cca0e7a4febaee7dfbf7d65fcc81d545974f4cb",
+  "apkSizeMb": 9.54,
+  "checksumSha256": "137b5f9bd224bad86745aff239081277498c98b300a0cff6a52c8e9be579a758",
   "releaseNotes": "Đăng nhập ổn định hơn, tự làm mới phiên và giữ đúng ảnh đại diện.",
   "changelog": [
     "Hủy chọn Google không còn hiện thông báo lỗi",
