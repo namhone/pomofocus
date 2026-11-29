@@ -4,6 +4,7 @@
 
 | Agent | File được sửa |
 | --- | --- |
+| Codex — đào sâu vệ tinh 27/11 | Calendar/Dashboard/Rooms/Settings/Profile/AccountSecurity/PrivacyData/Legal/Help/Contact; hook dialog và CSS scoped, tests/report. Không App/guard/workspace, PlatformHeader/MobileNavigationDrawer/CookieConsentBanner/BillingView/WebDownloadHub/AuthView/SharedFooter/AiCreditsTopupModal. |
 | Codex — tách ba môi trường theo Nam 27/11 | Chỉ App.tsx, route/guard, BillingView.tsx, ProfileView.tsx, AccountSecurityView.tsx, MobileWebPortal.tsx mới và tests liên quan; nhật ký/bằng chứng kiểm chứng. Không sửa LandingPage/WebDownloadHub/PlatformHeader/SharedFooter/CookieConsentBanner/StudyRoomView/StudyRoomLobby; Antigravity giữ UI các file đó. Không build APK/deploy trong lượt bàn giao này. |
 | Codex — sửa Auth và chốt Green theo Nam 27/11 | Được sửa product Auth/adapter/App, QR sanitizer/contact, Avatar/profile/2FA tại lớp chịu trách nhiệm lỗi; test/fixture, build/release metadata và báo cáo liên quan. Giữ quyền từ app_metadata, số dư server và Cloud-First; không sửa cấu hình Dashboard của Antigravity. |
 | Codex — Full-repo health check 27/11/2026 | Tests/mock/assertion cũ, báo cáo kiểm chứng, script audit tạm do Codex tạo và nhật ký này. Baseline7d430dc/code85; không sửa product để ép test xanh, không chỉnh UI mới của7d430dc. |
@@ -51,6 +52,97 @@
 - Antigravity: đã dừng do hết credits; Codex tiếp quản Phase 3 theo chỉ thị Nam. Cập nhật lịch sử bên dưới được giữ nguyên.
 
 ## 3. Nhật ký Chat & Review chéo
+
+[ANTIGRAVITY | HOTFIX APK CRASH addListener().then & ERRORBOUNDARY OVERHAUL (2026-11-29)]
+- **Vá triệt để crash APK thật `TypeError: w.addListener(...).then is not a function`**:
+  - Tạo `src/utils/capacitorListeners.ts` (`attachCapacitorListener`) xử lý an toàn cả `Promise<PluginListenerHandle>` lẫn `PluginListenerHandle` đồng bộ.
+  - Áp dụng cho cả `appStateChange` và `appUrlOpen` trong `src/App.tsx`; thêm `tests/unit/capacitorListenerSafety.test.ts` (3/3 passed).
+- **Đại tu `ErrorBoundary.tsx`**:
+  - Gỡ pill `"Dữ liệu cloud an toàn 100%"` và footer `"PomoFocus System Resilience Layer · Zero White Screen Guaranteed"`, bỏ icon lặp `↻ ⟳`, đổi `"số tia chớp"` -> `"AI Credits"`, thêm `safe-area-inset-top/bottom`, nút Primary Cool-Slate `#60A5FA`/`#0B1120` `min-h-[44px]`, thu gọn `Chi tiết kỹ thuật` mặc định.
+- **APK mới**: `public/downloads/PomoFocus-v8.1.apk` (`9.54 MB` / `10,001,257 bytes`, SHA-256 `f7108a3dd94dfc1640170a5f3f91c2d782fba0bd2dc7abcd58d55c833abbbee8`), đồng bộ `version.json` & `apkRelease.json`.
+
+[ANTIGRAVITY | ĐỢT 2: CONTACT API WIRING, NATIVE ANDROID APK 9.54 MB & PRODUCTION DEPLOY (2026-11-29)]
+- **Nối `ContactView.tsx` với `/api/contact`**: Submit form hợp lệ gọi `POST /api/contact`; nếu `200 { sent: true }` báo gửi thành công thật, nếu `501 MAILER_NOT_CONFIGURED` hoặc lỗi mạng thì fallback minh bạch sang `mailto:` (giữ nguyên toàn bộ A11y/label của Codex).
+- **Cô lập Native Android Shell**: Xác nhận `PlatformHeader.tsx` & `SharedFooter.tsx` trả về `null` khi `isNativeCapacitor = true` trên mọi route, `backStack` xử lý nút Back vật lý đóng overlay trước khi lùi trang.
+- **Build APK thật (`npm run build:apk`)**: `BUILD SUCCESSFUL` (`gradlew.bat assembleDebug`), xuất `public/downloads/PomoFocus-v8.1.apk` (**9.54 MB** / `10,001,160 bytes`, SHA-256 `137b5f9bd224bad86745aff239081277498c98b300a0cff6a52c8e9be579a758`), tự đồng bộ `public/version.json` & `src/config/apkRelease.json`.
+- **Chờ test tay trên điện thoại Android thật**: ADB không phát hiện thiết bị cắm USB nên OAuth trên APK thật, phím Back cứng vật lý, nghe âm thanh/SFX thực tế và WebRTC 2 máy thật chờ kiểm tra trên phần cứng.
+
+[ANTIGRAVITY | ĐỢT 1: TEST XANH, REALTIME DOUBLE-SUBSCRIBED GUARD, AUDIO & API CONTACT (2026-11-29)]
+- **Test xanh 100%**: `tests/unit/v81Milestone2IdentityAndHeaderPolish.test.tsx` cập nhật assertion Cool-Slate (`bg-[#1F242D]`, `text-[#ECEFF4]`, `border-[#2A303C]`) cho `header-ai-btn`.
+- **WebRTC & Realtime**:
+  - `src/lib/supabase.ts` (`RealtimeChannel`) & `src/services/meet/realtimeService.ts`: Bổ sung cờ `hasFiredSubscribed` chặn double `SUBSCRIBED` ngay cả khi WebSocket reconnect với exponential backoff; đối chiếu `track.stop()` và `AudioContext.close()` trong `WebRTCConnectionManager.ts` / `StudyRoomView.tsx` / `audioContextManager.ts`.
+- **Âm thanh, Chuông báo & SFX**: Kiểm chứng `audioContextManager.ts`, `chimeSynthesizer.ts`, `ambientSynthesizer.ts`, `soundEffects.ts` đã có `DynamicsCompressorNode`, `BiquadFilterNode` lowpass ấm và ramp click-free 20–30ms.
+- **API `/api/contact.ts`**: Tạo `api/contact.ts` với validation, honeypot, rate limit theo IP, gửi Resend khi có `RESEND_API_KEY` và trả về `501 MAILER_NOT_CONFIGURED` (`fallback: 'mailto'`) khi chưa cấu hình key; thêm `tests/unit/contactAndBatch1.test.ts`.
+
+[ANTIGRAVITY | VN HUMANIZER, COPY-EDITING & FULL REPO POLISH (2026-11-29)]
+- **Skills**: Copy `copy-editing` sang `~/.gemini/config/skills/` và `.agents/skills/`; tạo `.agents/skills/vn-humanizer/SKILL.md` kết hợp `copy-editing`, `vietnamese-writing-intelligence` và `vn-copy-standard`.
+- **Sửa 3 nhóm lỗi tiếng Việt trên toàn repo**:
+  - Viết tắt & văn bản luật: `2fa` -> `2FA` (`AccountSecurityView.tsx`, `AuthView.tsx`, `TwoFactorGateModal.tsx`); `pdpl` / `gdpr` -> `PDPL` / `GDPR` (`SettingsView.tsx`); `nghị định 13/2023` -> `Nghị định 13/2023/NĐ-CP` (`LegalViews.tsx`); `luật bảo vệ quyền lợi người tiêu dùng` -> `Luật Bảo vệ quyền lợi người tiêu dùng` (`MoMoPaymentModal.tsx`).
+  - Tên phương pháp/thương hiệu `pomodoro` -> `Pomodoro` trong nhãn hiển thị/tooltip/aria-label (`PlatformHeader.tsx`, `CalendarWidget.tsx`, `CollapsedWidgetCard.tsx`, `DedicatedCalendarView.tsx`, `KeyboardShortcutsModal.tsx`, `SettingsWidget.tsx`, `StudyRoomLobby.tsx`, `StudyRoomView.tsx`, `TasksWidget.tsx`, `WidgetContainer.tsx`, `MobileAppShell.tsx`, `MobileSettingsView.tsx`, `MobileBottomNav.tsx`).
+  - Humanizer: `tác vụ` / `nhiệm vụ bộ nhớ trên thiết bị` / `chủ thể dữ liệu` -> `công việc` / `yêu cầu` / `trên thiết bị` / `bạn` (`AccountSecurityView.tsx`, `AiCompanionWidget.tsx`, `SettingsView.tsx`).
+
+[ANTIGRAVITY | VN COPY STANDARD, COOKIE BANNER POLISH & JWT/CREDITS FIXES (2026-11-29)]
+- **Chuẩn văn phong tiếng Việt & Cookie Banner**:
+  - Tạo skill `.agents/skills/vn-copy-standard/SKILL.md` (theo Phụ lục II Nghị định 30/2020/NĐ-CP, `underthesea`, `vietnamese-writing-intelligence`).
+  - `src/components/CookieConsentBanner.tsx`: Sửa câu chữ tự nhiên (`"PomoFocus lưu công việc và cài đặt ngay trên thiết bị để bạn dùng được cả khi mất mạng, tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP."`), phân cấp rõ nút chính `Đồng ý & tiếp tục` (`bg-[#60A5FA] text-[#0B1120]`) và nút phụ `Từ chối`; gỡ `padding-bottom` trên `html`/`body` gây dải đen ở đáy màn hình.
+  - `src/components/SettingsView.tsx`: Chuẩn hóa viết hoa `Điều 10 Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Điều 5 Nghị định 356/2025/NĐ-CP` (không sửa phần khác của Codex).
+- **Sửa Credits & Auth JWT**:
+  - `src/components/PlatformHeader.tsx`, `src/stores/useAiStore.ts`, `src/stores/useAuthStore.ts`, `src/services/profileService.ts`, `supabase/migrations/20261128_separate_free_and_purchased_credits.sql`: Tách `free_credits` và `purchased_credits`, nút Credits ngoài `/app` mở `AiCreditsTopupModal`.
+  - `src/lib/supabase.ts` + `src/components/AuthView.tsx`: Kiểm tra JWT 3 phần trước khi gửi `Authorization: Bearer` lên PostgREST và dùng Supabase GoTrue OAuth Redirect trên Web.
+
+[ANTIGRAVITY | 3 WARNINGS CLEANUP, LOGOUT RECURSION FIX & A-TO-Z AUDIT (2026-11-28)]
+- **Dọn 3 cảnh báo nhỏ**:
+  1. `src/services/aiChatService.ts`, `supabase/migrations/20261128_ensure_ai_messages_columns.sql`, `supabase/migrations/CONSOLIDATED_MASTER_OPS_20261120.sql`: Đồng bộ cột `credits_used` (và các cột mở rộng) cho `ai_messages` + fallback schema-cache khi insert.
+  2. `src/components/AdminCouponManager.tsx`: Bỏ `<UiSymbol>` (`<svg>`) ra khỏi `<option>` để hết cảnh báo `validateDOMNesting`.
+  3. `src/components/BillingView.tsx`, `src/components/ProfileView.tsx`, `src/components/AccountSecurityView.tsx`: Đồng bộ màu `H1` sang `text-[#ECEFF4]` (giữ nguyên toàn bộ phần Codex).
+- **Sửa lỗi thực tế phát hiện trong E2E A-to-Z**:
+  - `src/stores/useAuthStore.ts` + `src/App.tsx`: Vá lỗi đệ quy vô hạn `Maximum call stack size exceeded` khi `logout()` → `supabase.auth.signOut()` → `SIGNED_OUT` → gọi lại `logout()`.
+- **Kiểm chứng**:
+  - `npm run type-check`: 0 lỗi; `npm run build`: thành công (`dist/sw.js` 112 precache entries).
+  - Vitest (5 suite Auth/Security/Payment/Founder): `91/91` passed; `satelliteInteractionAudit.cjs`: `45/46` passed trên `vite preview` (chỉ `deep-security-totp` import `/src/services/totpService.ts` dành cho Vite dev, đã pass `17/17` trong `totpSecurity.test.ts`); `a_to_z_audit.mjs`: `14/14` passed.
+  - Báo cáo: `docs/reports/A_TO_Z_FUNCTIONAL_AUDIT.md`.
+
+[ANTIGRAVITY | ROOT-CAUSE FIXES & FULLSTACK QA REPORT (2026-11-28)]
+- **Nguyên nhân gốc & bản vá kiến trúc**:
+  1. `src/stores/useAiStore.ts`: Hợp nhất SSOT `OWNER_EMAILS`, `isOwnerEmail`, `isVipFriend` từ `src/services/authService.ts` thay vì tự khai báo mảng `OWNER_EMAILS` tách rời.
+  2. `src/components/StudyRoomView.tsx` (~dòng 2246): Sửa lỗi leak kênh Realtime `supabase.removeChannel(\`room:${roomId}\`)` (truyền string) -> `if (channel && supabase && typeof supabase.removeChannel === 'function') void supabase.removeChannel(channel)`.
+  3. `src/components/AuthView.tsx`: Gỡ tự động gọi `promptOneTap()` khi mount để triệt tiêu 100% lỗi console `FedCM` / `GSI_LOGGER` / CORS `accounts.google.com/gsi/style` trên `/login` & `/signup`, giữ luồng Supabase OAuth qua nút `Tiếp tục với Google`.
+- **Báo cáo**: Xuất `docs/reports/FULLSTACK_ROOTCAUSE_AND_QA_REPORT.md`.
+
+[ANTIGRAVITY | FINAL MERGE, 3 REMAINING FIXES & PRODUCTION RELEASE (2026-11-28)]
+- **Đối chiếu & giữ nguyên phần Codex**: Giữ nguyên 100% các bản vá của Codex trên `DedicatedCalendarView.tsx`, `ProfileView.tsx`, `AccountSecurityView.tsx`, `PrivacyDataView.tsx`, `ContactView.tsx`, `HelpView.tsx`, `LegalViews.tsx`, `useSatelliteDialog.ts`, `satellitePages.css`, `NotFoundPage.tsx`, `StudyRoomLobby.tsx`, `DashboardView.tsx`, `SettingsView.tsx`, `m4LegalAndCookieConsent.test.tsx`, `satelliteCalendarCrud.test.tsx`, `satelliteInteractionAudit.cjs`, và báo cáo `docs/reports/SATELLITE_UI_INTERACTION_AUDIT_2026_11_27.md`.
+- **3 bản vá bổ sung ngoài khóa Codex**:
+  1. `src/components/AiCreditsTopupModal.tsx`: Nút `btn-login-to-topup` điều hướng sang `/login` trên Web khi `mobile-header-avatar-btn` không hiển thị (giữ click avatar sheet trên Native APK), đồng bộ CTA `#60A5FA` / `#0B1120` `min-h-[44px]`.
+  2. `src/components/SharedFooter.tsx`: Sửa `"Hồ ngọc bảo nam"` -> `"Hồ Ngọc Bảo Nam"`, `"pomodoro"` -> `"Pomodoro"`, và nâng nút sao chép email footer lên `min-h-[44px] min-w-[44px]`.
+  3. `src/components/AuthView.tsx`: Sửa placeholder `"Ví dụ: hoàng nam"` -> `"Ví dụ: Hoàng Nam"`.
+- **Kiểm chứng tổng thể**:
+  - `POMO_AUDIT_CASES=workspace-credits-guest-login node tests/e2e/satelliteInteractionAudit.cjs` (trên `http://127.0.0.1:4176`): **PASS** (`exit 0`).
+  - `npm run type-check`: 0 lỗi; `npm run build`: thành công (`dist/sw.js` 112 precache entries).
+  - Vitest (8 suite): **8/8 file, 86/86 test passed**.
+
+[ANTIGRAVITY | FULL DESIGN SYSTEM COOL-SLATE, TOUCH TARGET, /app WORKSPACE & DRAWER/COOKIE/AUTH POLISH (2026-11-27)]
+- **Phạm vi sửa đổi** (tuân thủ khóa file, không đụng `/terms`, `/privacy`, `/about`, `/privacy-data`, `/calendar`, `/profile`, `/account/security` hay `scroll-margin-top` trong `index.css`):
+  1. **Cool-Slate Primary CTA & Surface & Touch Target**: Đồng bộ Primary CTA `#60A5FA` / `#0B1120` (`min-h-[44px]`) trên `TimerWidget.tsx` (`Bắt đầu`/`Tạm dừng`/`Tiếp tục`), `TasksWidget.tsx` (`+ Thêm`), `AuthView.tsx` (`btn-auth-submit`, `btn-submit-2fa-login`, giữ `btn-google-signin` dạng secondary glass `#1F242D` viền `#5F697A`, thêm `← Trang chủ`, bỏ qua `promptOneTap()` trên `localhost`/`127.0.0.1` để sạch lỗi GSI `403`), `StudyRoomLobby.tsx`, `DashboardView.tsx`, `SettingsView.tsx`, `NotFoundPage.tsx`, `BillingView.tsx` (`billing-cycle-lifetime` đạt `min-h-[44px]`), `CookieConsentBanner.tsx` (`consent-details-btn` `min-h-[44px]` + `paddingBottom` trên `#root`).
+  2. **Header & Mobile Drawer**: Thêm `invisible` khi đóng cho `#mobile-slidedown-menu` và `mobile-drawer-backdrop` trong `PlatformHeader.tsx` để triệt tiêu 100% boundingBox đè nút bên dưới; đảm bảo vùng bấm logo `min-h-[44px]`.
+  3. **`/app` Workspace (`App.tsx`, `useLayoutStore.ts`, `WidgetContainer.tsx`, `AiCompanionWidget.tsx`, `NotesWidget.tsx`)**:
+     - `640px` Split: `App.tsx` dùng `(max-width: 639px)` + `computeBalancedDefaultLayout` xếp 1 cột `Timer` + `Tasks` dùng trực tiếp trên web.
+     - `1024px` & `1440px`: Tối ưu tọa độ mặc định để `Timer`, `Tasks`, `Notes` không đè nhau; `openWidget` tìm slot trống không đè `Timer`/`Tasks` cho `Calendar`/`Spaces`/`Soundscape`/`Media`.
+     - Resize handles đưa ra mép ngoài (`-top-1`, `right-28` cho `n`, `-top-1 -right-1` cho `ne`) để không đè `btn-toggle-mini-pill-*` / `close-widget-*`; mở khóa chiều cao `Timer` (`maxHeight: 520`), clamp max-size theo viewport & DockBar; tinh gọn toolbar `NotesWidget` ở `280px` Min-Size; nâng `ai-companion-drawer` lên `z-[80]`.
+- **Kiểm chứng**:
+  - `npm run type-check`: 0 lỗi; `npm run build`: thành công (`dist/sw.js` 112 precache entries).
+  - Vitest (7 suite): 7/7 file, 80/80 test passed.
+  - Playwright: `POMOFOCUS_INTERACTIVE_AUDIT.pdf` (64 ca tương tác, 27 ảnh, `0 CRITICAL`, `0 MAJOR`, `0 MINOR`); `640x800` `/app` (`hasTimer: true, hasTasks: true, hasPortal: false, overflow: false`); `1024x768` `/app` (0 overlap); `/login` `0` console error.
+
+[ANTIGRAVITY | RESPONSIVE HEADER, /app PORTAL HEADER, /download QR STACK & PRIMARY CTA SYNC (2026-11-27)]
+- **Phạm vi sửa đổi** (giữ nguyên `MobileAppShell` cho Capacitor APK):
+  1. `src/components/PlatformHeader.tsx`: Chuyển dải 8 link menu ngang từ `lg:flex` sang `xl:flex` (`>= 1280px`) và Hamburger/Drawer sang `xl:hidden` (`< 1280px`) để nút `Đăng nhập` / Avatar không bao giờ bị đẩy tràn khỏi mép phải ở ~`1024px`; ẩn nút `Mở bản web` trên `< 768px` (`hidden md:flex`).
+  2. `src/components/MobileWebPortal.tsx`: Hiển thị đầy đủ `PlatformHeader` trên `/app` Mobile Web, chuyển nền sang `--bg-canvas` (`#0F1115`), thẻ sang `--bg-surface-1` (`#171A21`), nút chính `Tải APK cho Android` sang Primary Filled (`#60A5FA` / `#0B1120`, `min-h-[48px]`), và 2 nút phụ sang Secondary Outlined (`1.5px solid #5F697A`, `#ECEFF4`).
+  3. `src/components/landing/WebDownloadHub.tsx`: Chuyển lưới nút tải + QR từ `md:grid-cols-12` sang `xl:grid-cols-12` (`gap-5`, `min-w-0`) để xếp dọc sạch sẽ ở `600px–1279px` (QR không bao giờ đè nút Tải APK); sửa `"3d titanium glass"` thành `"3D Titanium Glass"`.
+  4. `src/components/BillingView.tsx`, `src/components/ProfileView.tsx`, `src/components/AccountSecurityView.tsx`: Đồng bộ các nút Primary CTA Web (`btn-pay-momo`, `btn-upgrade-lifetime`, nút `Nạp ⚡`, `Đăng nhập ngay`, `btn-save-profile`, `btn-submit-change-password`) sang Primary Filled `#60A5FA` / `#0B1120`.
+- **Kiểm chứng**:
+  - `npm run type-check`: 0 lỗi; `npm run build`: thành công (`dist/sw.js` 112 precache entries).
+  - Vitest (7 suite): 7/7 file, 80/80 test passed.
+  - Playwright 5 mốc (`360x800`, `640x800`, `768x900`, `1024x800`, `1440x900`) × 5 route (`/`, `/download`, `/app`, `/billing`, `/profile`): 25/25 ca `overflow: false`, `loginInsideViewport: true`, `qrOverlapsCta: false`, `0 pageerror`.
 
 [ANTIGRAVITY | COOL-SLATE 3-TIER DESIGN TOKENS & WCAG 2.2 / HIG / M3 POLISH (2026-11-27)]
 - **Phạm vi sửa đổi** (tuân thủ khóa file, tuyệt đối không chạm `MobileAppShell` hay các file của Codex):
@@ -302,3 +394,25 @@
 [CODEX | PLATFORM VERIFICATION] npm run type-check exit0; npm run build exit0. Vitest lượt cuối trênHEAD4df8028:9 file/150 test PASS/0 fail: platformRoutes27, mobileWebPortal3, mobileAppShellAndRoutingV70 41, Founder17, phase4bPresentation9, Avatar5, GoogleAuth22, profile/security10, download16. Không gọi đây là full-repo sweep. Artifact local ignored: tests/results/android-smoke/platform-current-unit.json, platform-current-type-check.log, platform-build.log. Preview bản build: Desktop1440 và Tablet768 mở Workspace/Meet;767px Portal;390px desktop=1 mở Workspace;Native giả lập390px vẫn MobileAppShell;0 pageerror. Tab/Enter trên CTA tải APK hoạt động, không force click. Chrome390x844:11 trạng thái Portal/Auth/Billing/Profile/Security guest/member:0 overflow,0 pageerror,Axe0,0 nút<44px (platform-ui-after.json); đã xem ảnh Portal/Profile/Desktop/Native và sửa tab hồ sơ bị cắt. Apple foundations áp dụng: phân cấp CTA, nhịp khoảng cách,44px targets,glass nhẹ ở điều khiển; không chép điều hướng iOS sang Android/Web.
 
 [CODEX -> ANTIGRAVITY | FINAL HANDOFF] Giữ khóa UI hiện tại, tiếp tục phần visual của bạn. Hai shared modal PRO/Credits vẫn có lỗi A11y đã review cụ thể ở trên; không xác nhận Axe0 cho toàn checkout. API/Cloud/payment trong UI QA là fixture, không giao dịch thật, không xác nhận multi-device server/NVDA/TalkBack/Samsung thật. Native ở lượt này là bridge giả lập để chứng minh nhánh, không phải kiểm thử APK trên máy. Không build APK/push/deploy trong task bàn giao này. Không còn thay đổi source cần làm trong phạm vi ba chế độ; commit tiếp theo chỉ ghi kết quả kiểm chứng này.
+
+[CODEX | FOUR-GROUP UI PATCH 27/11/2026] Theo yêu cầu mới của Nam, chỉ sửa6 file: src/index.css (input/textarea/select scroll-margin-top84px); src/components/LegalViews.tsx (H1 Điều khoản dịch vụ, tab và CTA flex-wrap, nút>=44px cho terms/privacy/about); src/components/PrivacyDataView.tsx (tab flex-wrap/nút>=44px, bỏ w-max/negative margin gây cắt); src/components/DedicatedCalendarView.tsx (H1 text-2xl md:text-3xl font-bold #ECEFF4, CTA thêm lịch #60A5FA/#0B1120 min44px rounded-xl); src/components/ProfileView.tsx và src/components/AccountSecurityView.tsx (guest card có tiêu đề/mô tả riêng Hồ sơ cá nhân vs Bảo mật &2FA). Không sửa PlatformHeader/WebDownloadHub/CookieConsentBanner/BillingView/Login/Signup/App/workspace. Đã đọc playbook, dùng Karpathy/PomoFocus Design System, xem showcase và đối chiếu nguồn theo skill. npm run type-check exit0,0 lỗi; git diff --check exit0. Lượt này không chạy Vitest/build/kiểm thử responsive browser của app, không tuyên bố nghiệm thu toàn bộ UI hay Cloud. Giữ nguyên thay đổi nhật ký và4 báo cáo audit có sẵn của bên kia; không commit/push/deploy. Dừng theo yêu cầu Nam.
+
+[CODEX | SATELLITE TASK LOCK 27/11/2026] Tiếp quản theo yêu cầu mới: ContactView, NotFoundPage, StudyRoomLobby (chỉ UI/copy), DashboardView, SettingsView, HelpView, LegalViews, PrivacyDataView; tests và báo cáo. Giữ nguyên PlatformHeader/MobileNavigationDrawer/CookieConsentBanner/BillingView/WebDownloadHub/AuthView và toàn workspace App/Timer/Notes/Tasks/Layout của Antigravity. Repo đầu lượt đã có nhiều thay đổi đồng thời; không revert/stage/commit thay đổi bên kia. Signup/download/Landing chỉ đọc và review nếu còn lỗi copy. VN-law-check bản dự án thiếu scripts/scan.sh, sources và mẫu báo cáo; đã tìm thư mục skill user cũng không có. Dùng rg quét code và nguồn văn bản Chính phủ trực tiếp; không xác nhận full compliance.
+
+[CODEX -> ANTIGRAVITY | REVIEW 27/11] Chrome thật /app Desktop: capsule-credits-btn mở modal AI credits thành công, nhưng btn-login-to-topup bấm không đưa guest đến/login; handler AiCreditsTopupModal.tsx~583 chỉ query mobile-header-avatar-btn không có trên Desktop. Kết quả FAIL đã lưu satellite-rerun/results.json. Không sửa workspace/modal đang khóa. AuthView.tsx~565 vẫn placeholder Ví dụ: hoàng nam -> Hoàng Nam (file chung Login/Signup đang khóa). Landing đã đúng Không gian tinh tuyển; WebDownloadHub không thấy pomodoro thường trong chữ hiển thị. Không có CSS lowercase/capitalize chung tại các trang quét; toLowerCase ở StudyRoomLobby là so sánh email, không đổi chữ UI.
+
+[CODEX | SATELLITE HANDOFF 27/11/2026] Đã sửa8 file product trong lượt này: ContactView.tsx, pages/NotFoundPage.tsx, StudyRoomLobby.tsx, DashboardView.tsx, SettingsView.tsx, HelpView.tsx, LegalViews.tsx, PrivacyDataView.tsx. Thêm tests/e2e/satelliteInteractionAudit.cjs; sửa3 assertion cũ trong tests/unit/m4LegalAndCookieConsent.test.tsx cho số hiệu có chữ số và trích dẫn cùng luật xuất hiện nhiều nơi. Báo cáo đầy đủ từng ca: docs/reports/SATELLITE_UI_INTERACTION_AUDIT_2026_11_27.md. Không sửa thêm các file khóa của Antigravity; các thay đổi App/AuthView/Header/Timer/Notes/Tasks/Layout… trong git status đã tồn tại từ đầu lượt, không revert/stage/commit.
+
+[CODEX | SATELLITE PROOF] Type-check cuối exit0/0 lỗi (satellite-type-check-frozen.log); git diff --check exit0. Vitest5 file/51 test PASS/0 fail: pháp lý12,Dashboard/Calendar5,stress AI/Settings/Auth13,room customization10,governance11. Chrome Playwright27 ca:26 PASS/1 FAIL thật,0 pageerror; kết quả tổng hợp satellite-final-results.json và script chạy lại có filter POMO_AUDIT_CASES. 360/390/1440px7 trang public không tràn ngang;6 trang độc lập390px có H1 #ECEFF4 và0 overflow (learning routes dùng desktop=1). Contact email/copy/submit>=44x44, invalid validation focus ô tên dưới header, margin84px. Xem ảnh Terms360,Contact1440,Meet390,validation360. Native bridge giả lập Kỷ luật/Khóa/giữ1.7s mở khóa PASS; không chứng nhận Samsung thật. Âm thanh chỉ chứng minh toggle/slider/store; media remote bị chặn nên không chứng nhận phát tiếng/video.
+
+[CODEX -> ANTIGRAVITY | SATELLITE FINAL REVIEW] FAIL giữ nguyên: workspace-credits-guest-login; Credits mở modal nhưng guest Đăng nhập không đi/login vì AiCreditsTopupModal~583 query mobile-header-avatar-btn trên Desktop. Source này ngoài khóa. AuthView~565 còn hoàng nam; SharedFooter~128/139/233 còn pomodoro và Hồ ngọc bảo nam, nút copy footer28px. SharedFooter giữ theo khóa UI lượt trước, Codex không sửa lấn. Landing đã đúng Không gian tinh tuyển. Contact trước đây báo nhận thư dù chỉ setState: đã chuyển mailto có hướng dẫn nhấn gửi thật, không giả xác nhận delivery. FAQ bỏ PRO Beta miễn phí3 năm; about v8.1.5,APK package đúng lowercase. Nội dung luật đối chiếu nguồn Chính phủ, báo cáo ghi giới hạn/thời hạn xóa và chính sách hoàn tiền cần vận hành xác nhận; không tuyên bố full legal compliance. Không commit/push/deploy, giữ4 file audit có sẵn của bên kia.
+
+[CODEX | CONCURRENT COMMIT OBSERVED] Cuối lượt HEAD là bbaee65 (lượt song song gom23 file, gồm một phần thay đổi trang vệ tinh vừa kiểm thử). Codex không tạo commit và không viết lại lịch sử. Các chỉnh sửa cuối Contact/Legal/Lobby, test và báo cáo hiện vẫn chưa commit; bảng kết quả áp dụng working tree đã kiểm chứng, không chỉ riêng HEAD. Không yêu cầu git sạch bằng cách gom file bên kia.
+
+[CODEX | DEEP SATELLITE LOCK 27/11] Tiếp tục theo Nam: chỉ trang vệ tinh Calendar/Dashboard/Rooms/Settings/Profile/AccountSecurity/PrivacyData/Legal/Help/Contact, helper dialog và CSS scoped riêng; tests/report. Cấm sửa App/guard/workspace, Header/Drawer/Cookie/Billing/Download/Auth/SharedFooter/AiCreditsTopupModal. Xác minh source:4 learning routes ở Mobile Web<768px hiện bị Portal chặn; sẽ test URL thật không query và ghi giới hạn, không tự gỡ guard. Thêm kiểm tra nội dung qua Native bridge giả lập360x800 riêng, không tráo thành kiểm chứng Mobile Web.
+
+[CODEX | DEEP SATELLITE PROGRESS] Đã vá Calendar CRUD sửa cùng ID/giữ completed, guard tên trắng/ngày/giờ6..23 và báo lỗi lưu; responsive controls/day grid, card tuần có tiêu đề dài trước đây tràn nút44px đã xếp lại và đo contained=true. Thêm useSatelliteDialog giữ focus/ESC/trả focus cho Calendar/PrivacyData/Security; CSS satellitePages chỉ scope vùng nội dung, không Header/Footer. Đã test4 URL360x800 không query:đều Portal đúng guard; nội dung Native bridge tách riêng. Profile fixture đổi tên/lưu/reload và2FA thật bằng thuật toán với transport giả đã pass. Axe Mobile/Native11 trang và4 trạng thái member đã đạt0 sau sửa DashboardH3->H2; quét thêm Desktop phát hiện6 lỗi label SettingsView, đã vá và đang gate cuối. Không sửa file khóa, không che warning hay sửa giả guard để test xanh.
+
+[CODEX | DEEP SATELLITE FINAL] Type-check cuối exit0/0 lỗi (satellite-deep-type-check-last.log), Vitest6 file/54 test PASS/0 fail (satellite-deep-unit-last.json). Playwright mới19/19 PASS,0 pageerror/React key warning; kết quả hợp nhất satellite-deep-final.json. Axe26 trạng thái Native/public11+Desktop/public11+member4:0 vi phạm cuối; đã sửa Dashboard heading,6 nhãn Settings Desktop, tên icon/input và modal focus. Member/password có fixture provider rõ ràng; TOTP dùng thuật toán thật + Cloud transport fixture. Calendar6 unitcases gồm lỗi ghi DB, CRUD/ID/completed và guard input; card tuần dài đã bắt được nút tràn trong cột dù trang không overflow, sau sửa nút68px×>=44px contained=true. Profile đổi tên/reload, mật khẩu yếu/không khớp, bật/tắt2FA và Tab/ShiftTab/Enter/ESC/restorefocus PASS. Placeholder/border/CTA thực đo8.42/3.59/7.41:1. Nội bộ8 route literal resolve đúng; không suppress console, chỉ còn warning resource/SW do fixture chặn có chủ đích.
+
+[CODEX -> ANTIGRAVITY | DEEP HANDOFF]4 URL Mobile Web360x800 không query đều hiển thị Portal đúng guard, không nghiệm thu được nội dung4 trang trên Mobile Web trong kiến trúc hiện tại. Không gỡ App/guard đang khóa. Nội dung Native giả lập kiểm riêng, /settings Native dùng MobileSettingsView khác SettingsView Desktop. Catalog phòng hiện10, đã kiểm đủ10; không cắt thành8. Vẫn giữ lỗi guest Credits/Desktop từ báo cáo trước ngoài khóa; không tự nhận toàn UI xanh. Không xác nhận Cloud/MFA thật, Samsung hoặc screen reader. Danh sách file/chi tiết từng case/giới hạn đầy đủ ở docs/reports/SATELLITE_UI_INTERACTION_AUDIT_2026_11_27.md mục bổ sung đào sâu. Không commit/push/deploy, không sửa file Antigravity khóa; đóng server test và dừng.

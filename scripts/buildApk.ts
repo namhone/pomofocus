@@ -59,11 +59,35 @@ export function syncCapacitorAndroid() {
     fs.rmSync(distDownloadsDir, { recursive: true, force: true });
     console.log('[buildApk] Excluded dist/downloads from Capacitor Android bundle to avoid recursive APK bloat.');
   }
+
+  // Clean stale Android web assets before syncing to guarantee fresh JS/CSS bundles
+  const androidAssetsPublicDir = path.join(ANDROID_DIR, 'app', 'src', 'main', 'assets', 'public');
+  if (fs.existsSync(androidAssetsPublicDir)) {
+    const relativeAssets = path.relative(PROJECT_ROOT, fs.realpathSync(androidAssetsPublicDir));
+    if (relativeAssets.startsWith('..') || path.isAbsolute(relativeAssets)) throw new Error('Android assets clean escaped workspace');
+    fs.rmSync(androidAssetsPublicDir, { recursive: true, force: true });
+    console.log('[buildApk] Cleaned stale android/app/src/main/assets/public before cap sync.');
+  }
+
   console.log('[buildApk] Syncing assets with Capacitor Android (npx cap sync android)...');
   execSync('npx cap sync android', { cwd: PROJECT_ROOT, stdio: 'inherit', env: process.env });
 }
 
 export function buildApkGradle() {
+  // Clean previous Gradle APK outputs and intermediate assets so no stale bundle can be packaged
+  const cleanTargets = [
+    path.join(ANDROID_DIR, 'app', 'build', 'outputs', 'apk'),
+    path.join(ANDROID_DIR, 'app', 'build', 'intermediates', 'assets'),
+  ];
+  for (const targetDir of cleanTargets) {
+    if (fs.existsSync(targetDir)) {
+      const relativeTarget = path.relative(PROJECT_ROOT, fs.realpathSync(targetDir));
+      if (relativeTarget.startsWith('..') || path.isAbsolute(relativeTarget)) throw new Error('Gradle clean escaped workspace');
+      fs.rmSync(targetDir, { recursive: true, force: true });
+      console.log(`[buildApk] Cleaned stale directory: ${relativeTarget}`);
+    }
+  }
+
   console.log('[buildApk] Compiling debug APK via Gradle Wrapper (gradlew.bat assembleDebug)...');
   const isWindows = process.platform === 'win32';
   const gradlewCmd = isWindows ? 'gradlew.bat' : './gradlew';
