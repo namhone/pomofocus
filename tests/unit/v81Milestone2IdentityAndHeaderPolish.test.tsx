@@ -185,9 +185,9 @@ describe('Milestone 2 — Identity Sync, Header 1366x768, AI Drawer & /rooms Pre
 
       const aiBtn = screen.getByTestId('header-ai-btn');
       expect(aiBtn).toBeDefined();
-      expect(aiBtn.className).toContain('bg-white/[0.03]');
-      expect(aiBtn.className).toContain('text-zinc-200');
-      expect(aiBtn.className).toContain('border-white/10');
+      expect(aiBtn.className).toContain('bg-[#1F242D]');
+      expect(aiBtn.className).toContain('text-[#ECEFF4]');
+      expect(aiBtn.className).toContain('border-[#2A303C]');
       expect(aiBtn.className).not.toContain('bg-cyan-950/40');
     });
   });

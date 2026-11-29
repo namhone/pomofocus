@@ -6,6 +6,7 @@ export type { PresenceState, RealtimeCallbacks };
 
 export class MeetRealtimeService {
   private channel: RealtimeChannel | null = null;
+  private hasFiredSubscribed = false;
 
   subscribe(roomId: string, currentUserId: string, callbacks: RealtimeCallbacks, clientSessionId?: string) {
     // Tránh đăng ký trùng lặp
@@ -93,7 +94,13 @@ export class MeetRealtimeService {
       callbacks.onPresenceSync(members);
     });
 
-    this.channel.subscribe();
+    this.hasFiredSubscribed = false;
+    this.channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        if (this.hasFiredSubscribed) return;
+        this.hasFiredSubscribed = true;
+      }
+    });
   }
 
   // Cập nhật trạng thái Pomodoro của bản thân lên Presence
@@ -105,6 +112,7 @@ export class MeetRealtimeService {
 
   // Hủy đăng ký và đóng socket sạch sẽ
   unsubscribe() {
+    this.hasFiredSubscribed = false;
     if (this.channel) {
       supabase.removeChannel(this.channel);
       this.channel = null;

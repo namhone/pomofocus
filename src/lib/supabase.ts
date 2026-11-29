@@ -77,8 +77,9 @@ export class RealtimeChannel {
   private trackDebounceTimer: any = null;
   private reconnectTimer: any = null;
   private onSubscribedCallback?: (status: string) => void;
-  public isSubscribed: boolean = false;
+  private isSubscribed: boolean = false;
   public isDisposed = false;
+  private hasFiredSubscribed = false;
   private reconnectDelayMs = 2000;
   private handleOnline = () => this.scheduleReconnect();
 
@@ -179,7 +180,10 @@ export class RealtimeChannel {
               this.reconnectDelayMs = 2000;
               this.isJoined = true;
               this.state = 'joined';
-              this.onSubscribedCallback?.('SUBSCRIBED');
+              if (!this.hasFiredSubscribed) {
+                this.hasFiredSubscribed = true;
+                this.onSubscribedCallback?.('SUBSCRIBED');
+              }
               // Gửi presence state đang chờ nếu có
               if (this.pendingTrackState && this.socket && this.socket.readyState === WebSocket.OPEN) {
                 const pendingJson = JSON.stringify(this.pendingTrackState);
@@ -532,6 +536,7 @@ export class RealtimeChannel {
   unsubscribe(): 'ok' {
     this.isSubscribed = false;
     this.isDisposed = true;
+    this.hasFiredSubscribed = false;
     this.isJoined = false;
     this.pendingTrackState = null;
     this.outboundQueue = [];
