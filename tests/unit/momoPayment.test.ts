@@ -3,7 +3,7 @@ import { momoService } from '../../src/services/momoService';
 import { authService } from '../../src/services/authService';
 import { PRICING_PLANS } from '../../src/config/pricing';
 import { computeHmacSha256 } from '../../src/utils/crypto';
-import { buildCreatePaymentSignature, buildIpnSignature } from '../../api/momo/_utils';
+import { buildCreatePaymentSignature, buildIpnSignature } from '../../src/server/momoUtils';
 
 describe('MoMo & Vietcombank Payment & Account Linking Service Tests', () => {
   beforeEach(() => {

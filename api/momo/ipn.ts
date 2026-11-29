@@ -2,7 +2,7 @@ import {
   DEFAULT_MOMO_CONFIG,
   buildIpnSignature,
   callSupabaseActivatePro
-} from './_utils.js';
+} from '../../src/server/momoUtils.js';
 
 export default async function handler(req: any, res: any) {
   // CORS Headers

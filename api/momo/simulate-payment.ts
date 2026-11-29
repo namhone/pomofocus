@@ -1,4 +1,4 @@
-import { callSupabaseActivatePro } from './_utils.js';
+import { callSupabaseActivatePro } from '../../src/server/momoUtils.js';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');
