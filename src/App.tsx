@@ -232,12 +232,16 @@ export const App: React.FC = () => {
     window.addEventListener('pageshow', handleAppVisibilityOrFocus);
     window.addEventListener('focus', handleAppVisibilityOrFocus);
     if ((window as any).Capacitor?.isNativePlatform?.()) {
-      void import('@capacitor/app').then(({ App: NativeApp }) => NativeApp.addListener('appStateChange', state => {
-        if (state.isActive) void handleAppVisibilityOrFocus();
-      })).then(listener => {
-        if (disposed) void listener.remove();
-        else nativeListener = listener;
-      }).catch(() => {});
+      void import('@capacitor/app')
+        .then(async ({ App: NativeApp }) => {
+          const { attachCapacitorListener } = await import('./utils/capacitorListeners');
+          const listener = await attachCapacitorListener(NativeApp as any, 'appStateChange', (state: { isActive?: boolean }) => {
+            if (state?.isActive) void handleAppVisibilityOrFocus();
+          });
+          if (disposed) void listener?.remove?.();
+          else if (listener) nativeListener = listener as any;
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -468,15 +472,22 @@ export const App: React.FC = () => {
       }
     };
 
-    // 1. Capacitor native appUrlOpen listener
+    // 1. Capacitor native appUrlOpen listener (supports both sync and async PluginListenerHandle)
     let listenerHandle: any = null;
+    let deepLinkDisposed = false;
     const appPlugin = (window as any).Capacitor?.Plugins?.App;
     if (appPlugin?.addListener) {
-      appPlugin.addListener('appUrlOpen', (data: { url: string }) => {
-        handleDeepLinkUrl(data.url);
-      }).then((handle: any) => {
-        listenerHandle = handle;
-      }).catch(() => {});
+      void import('./utils/capacitorListeners')
+        .then(({ attachCapacitorListener }) =>
+          attachCapacitorListener(appPlugin, 'appUrlOpen', (data: { url?: string }) => {
+            if (data?.url) handleDeepLinkUrl(data.url);
+          })
+        )
+        .then((handle) => {
+          if (deepLinkDisposed) void handle?.remove?.();
+          else listenerHandle = handle;
+        })
+        .catch(() => {});
     }
 
     // 2. Custom window event listener (web / test runner)
@@ -495,8 +506,9 @@ export const App: React.FC = () => {
     window.addEventListener('hashchange', handleHashChange);
 
     return () => {
+      deepLinkDisposed = true;
       if (listenerHandle?.remove) {
-        listenerHandle.remove();
+        void listenerHandle.remove();
       }
       window.removeEventListener('appUrlOpen', handleCustomAppUrlOpen);
       window.removeEventListener('hashchange', handleHashChange);
