@@ -13,6 +13,7 @@ import {
 import { useAudioStore } from '../stores/useAudioStore';
 import { ALARM_CHIMES } from '../data/alarmSounds';
 import { soundEffects } from '../services/soundEffects';
+import { LiquidSlider } from './common/LiquidSlider';
 
 export const AudioWidget: React.FC = () => {
   const {
@@ -286,16 +287,14 @@ export const AudioWidget: React.FC = () => {
                 <span>{isPlayingPreview ? 'Đang phát...' : 'Nghe thử'}</span>
               </button>
             </div>
-            <input
+            <LiquidSlider
               id="chime-volume-slider"
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
+              min={0}
+              max={1}
+              step={0.05}
               value={settings.chimeVolume}
               onChange={(e) => setChimeVolume(parseFloat(e.target.value))}
-              className="w-full accent-white bg-neutral-800 h-2 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:w-4.5 [&::-webkit-slider-thumb]:h-4.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:w-4.5 [&::-moz-range-thumb]:h-4.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white"
-              aria-label="Chime volume slider"
+              ariaLabel="Chime volume slider"
             />
           </div>
         </div>
@@ -424,24 +423,19 @@ export const AudioWidget: React.FC = () => {
 
                   {/* Volume Slider & Percent */}
                   <div className="flex items-center gap-2 w-28 shrink-0">
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
+                    <LiquidSlider
+                      compact
+                      min={0}
+                      max={1}
+                      step={0.05}
                       value={track.volume}
                       disabled={!track.isPlaying}
                       onChange={(e) => setTrackVolume(track.id, parseFloat(e.target.value))}
-                      className={`w-full accent-white bg-neutral-800 h-1.5 rounded-lg appearance-none transition-opacity ${
-                        track.isPlaying
-                          ? 'opacity-100 cursor-pointer [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white'
-                          : 'opacity-30 cursor-not-allowed [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-neutral-600'
-                      }`}
-                      aria-label={`Âm lượng ${track.name}`}
+                      ariaLabel={`Âm lượng ${track.name}`}
                     />
                     <span
                       className={`text-[10px] font-mono shrink-0 w-7 text-right ${
-                        track.isPlaying ? 'text-zinc-300 font-medium' : 'text-zinc-400'
+                        track.isPlaying ? 'text-zinc-300 font-semibold' : 'text-zinc-400'
                       }`}
                     >
                       {Math.round(track.volume * 100)}%

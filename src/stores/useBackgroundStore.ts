@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { BACKGROUND_PRESETS } from '../data/backgroundPresets';
+import { PRO_SPACES_COLLECTION } from '../data/proSpaces';
 import { BackgroundPreset, BackgroundStorageData, AmbientEffectType } from '../types/background';
 
 export const BACKGROUND_STORAGE_KEY = 'pomodoro_workspace_background_v1';
@@ -123,7 +124,9 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
   pure_zen_black: initial.activePresetId === 'pure-black',
 
   selectPreset: (id: string) => {
-    const preset = get().presets.find((p) => p.id === id);
+    const preset =
+      get().presets.find((p) => p.id === id) ||
+      PRO_SPACES_COLLECTION.find((p) => p.id === id);
     const validId = preset ? preset.id : 'deep-space';
 
     const nextState = {

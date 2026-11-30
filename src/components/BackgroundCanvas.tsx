@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useBackgroundStore } from '../stores/useBackgroundStore';
 import { FALLBACK_GRADIENTS } from '../data/backgroundPresets';
+import { PRO_SPACES_COLLECTION } from '../data/proSpaces';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { backgroundScrimOpacity, imageLuminance } from '../utils/backgroundContrast';
 
@@ -35,7 +36,9 @@ export const BackgroundCanvas: React.FC = () => {
           description: '',
           tags: ['custom']
         }
-      : presets.find((p) => p.id === activePresetId) || presets[0];
+      : presets.find((p) => p.id === activePresetId) ||
+        PRO_SPACES_COLLECTION.find((p) => p.id === activePresetId) ||
+        presets[0];
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [sample, setSample] = useState<{ url: string; luminance: number } | null>(null);
   const sampleUrl = preset?.category === 'video' ? preset.fallbackUrl : preset?.url;

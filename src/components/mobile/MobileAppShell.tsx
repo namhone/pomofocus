@@ -27,7 +27,8 @@ import {
   ChevronUp,
   ChevronDown,
   History,
-  Zap
+  Zap,
+  Lock
 } from 'lucide-react';
 import { useDeviceDetection } from '../../hooks/useDeviceDetection';
 import { useTimerStore } from '../../stores/useTimerStore';
@@ -40,6 +41,9 @@ import { useAudioStore } from '../../stores/useAudioStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useNoteStore } from '../../stores/useNoteStore';
 import { ANIME_WALLPAPERS_LOCAL } from '../../data/wallpapers';
+import { PRO_SPACES_COLLECTION, ProSpaceItem } from '../../data/proSpaces';
+import { hasVipAccess } from '../../services/authService';
+import { useRouter } from '../../services/router';
 import { ALL_AMBIENT_TRACKS, AMBIENT_TABS } from '../../data/ambientTracks';
 import { PomoFocusLogo } from '../PomoFocusLogo';
 import { BackgroundCanvas } from '../BackgroundCanvas';
@@ -51,6 +55,7 @@ import { NotesWidget } from '../NotesWidget';
 import { MobileAuthBottomSheet } from './auth/MobileAuthBottomSheet';
 import { GlobalAudioHost } from '../GlobalAudioHost';
 import { UserAvatar } from '../common/UserAvatar';
+import { LiquidSlider } from '../common/LiquidSlider';
 import { isNativeApiRuntime } from '../../utils/apiConfig';
 import { backStack } from '../../services/backStack';
 
@@ -564,7 +569,14 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
             <MobileSettingsView onOpenAuth={() => setIsAuthSheetOpen(true)} />
           </div>
         )}
-        {activeTab === 'tools' && <MobileToolsView onOpenNotes={() => handleSelectTab('notes')} />}
+        {activeTab === 'tools' && (
+          <MobileToolsView
+            onOpenNotes={() => handleSelectTab('notes')}
+            onOpenSpaces={() => handleSelectTab('spaces')}
+            onOpenAi={() => handleSelectTab('ai')}
+            onOpenSettings={() => handleSelectTab('settings')}
+          />
+        )}
         {activeTab === 'notes' && (
           <section aria-label="Ghi chú" className="w-full h-full min-w-0 flex flex-col px-4 pt-3 pb-4">
             <button type="button" onClick={() => handleSelectTab('tools')} className="pomo-glass rounded-full px-4 py-2 self-start mb-3">Về tiện ích</button>
@@ -1231,9 +1243,34 @@ const MobileSpacesSubView: React.FC = () => {
   const setMasterVolume = useAudioStore((s) => s.setMasterVolume);
   const stopAllTracks = useAudioStore((s) => s.stopAllTracks);
 
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const isProStore = useAuthStore((s) => s.isPro);
+  const isLifetimeStore = useAuthStore((s) => s.isLifetime);
+  const isOwnerStore = useAuthStore((s) => s.isOwner);
+  const isProAccess = Boolean(isProStore || isLifetimeStore || isOwnerStore || hasVipAccess(user));
+
   const [spacesSubTab, setSpacesSubTab] = useState<'bg' | 'audio'>('bg');
+  const [bgFilter, setBgFilter] = useState<'all' | 'free' | 'pro' | 'anime' | 'lofi' | 'cyberpunk' | 'nature' | 'minimal' | 'video'>('all');
   const [audioCategory, setAudioCategory] = useState<'all' | 'nature' | 'life' | 'binaural' | 'noise'>('all');
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
+
+  const filteredSpaceItems = useMemo(() => {
+    const freeItems = presets
+      .filter((p) => p.id !== 'pure-black')
+      .map((p) => ({ ...p, isPro: false as const, spaceCategory: p.category === 'video' ? 'video' : undefined }));
+    const combined: Array<(typeof freeItems)[number] | ProSpaceItem> = [...PRO_SPACES_COLLECTION, ...freeItems];
+
+    return combined.filter((item) => {
+      if (bgFilter === 'all') return true;
+      if (bgFilter === 'free') return !item.isPro;
+      if (bgFilter === 'pro') return item.isPro;
+      if (bgFilter === 'video') return item.category === 'video';
+      if (item.isPro) return item.spaceCategory === bgFilter;
+      const tags = (item.tags || []).join(' ').toLowerCase();
+      return tags.includes(bgFilter);
+    });
+  }, [presets, bgFilter]);
 
   const activeTracksCount = useMemo(
     () => audioTracks.filter((t) => t.isPlaying).length,
@@ -1378,10 +1415,46 @@ const MobileSpacesSubView: React.FC = () => {
             </button>
           </div>
 
-          {/* Presets Grid */}
+          {/* Thanh bộ lọc danh mục không gian (min-h-[44px], cuộn ngang mượt) */}
+          <div
+            data-testid="mobile-spaces-filter-bar"
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
+          >
+            {[
+              { id: 'all', label: 'Tất cả' },
+              { id: 'pro', label: 'PRO' },
+              { id: 'free', label: 'Miễn phí' },
+              { id: 'anime', label: 'Anime' },
+              { id: 'lofi', label: 'Lofi' },
+              { id: 'cyberpunk', label: 'Cyberpunk' },
+              { id: 'nature', label: 'Thiên nhiên' },
+              { id: 'minimal', label: 'Tối giản' },
+              { id: 'video', label: 'Video' },
+            ].map((f) => {
+              const active = bgFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  data-testid={`mobile-spaces-filter-${f.id}`}
+                  onClick={() => setBgFilter(f.id as any)}
+                  className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation ${
+                    active
+                      ? 'bg-[#60A5FA] text-[#0B1120] shadow-md shadow-[#60A5FA]/20'
+                      : 'bg-zinc-900/85 text-zinc-300 border border-white/10 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Presets Grid (tối ưu hiệu năng WebView: thumbnail 480px, lazy, async, content-visibility: auto, không blur nặng hàng loạt) */}
           <div className="grid grid-cols-2 gap-3">
-            {presets.filter((p) => p.id !== 'pure-black').map((preset) => {
+            {filteredSpaceItems.map((preset) => {
               const isActive = activePresetId === preset.id;
+              const isLockedPro = Boolean(preset.isPro && !isProAccess);
               const isGradientSwatch =
                 !preset.thumbnailUrl ||
                 preset.category === 'gradient' ||
@@ -1409,21 +1482,30 @@ const MobileSpacesSubView: React.FC = () => {
                   key={preset.id}
                   type="button"
                   data-testid={`mobile-space-preset-${preset.id}`}
-                  onClick={() => selectPreset(preset.id)}
-                  className={`relative rounded-2xl overflow-hidden border p-3 flex flex-col items-start text-left transition active:scale-95 cursor-pointer backdrop-blur-md ${
+                  onClick={() => {
+                    if (isLockedPro) {
+                      router.navigate('/billing');
+                      return;
+                    }
+                    selectPreset(preset.id);
+                  }}
+                  style={{ contentVisibility: 'auto', containIntrinsicSize: '156px' }}
+                  className={`relative rounded-2xl overflow-hidden border p-2.5 flex flex-col items-start text-left transition-transform duration-150 active:scale-[0.97] cursor-pointer touch-manipulation ${
                     isActive
-                      ? 'border-zinc-400 ring-2 ring-zinc-400/20 bg-zinc-950/35 shadow-lg shadow-zinc-500/10'
-                      : 'border-white/10 bg-zinc-900/55 hover:border-white/20'
+                      ? 'border-[#60A5FA] ring-2 ring-[#60A5FA]/30 bg-zinc-900/95 shadow-lg shadow-[#60A5FA]/10'
+                      : 'border-white/10 bg-zinc-900/85 hover:border-white/20'
                   }`}
                 >
                   <div
-                    className="w-full h-20 rounded-xl bg-zinc-800 mb-2 overflow-hidden relative"
+                    className="w-full h-24 rounded-xl bg-zinc-800 mb-2 overflow-hidden relative"
                     style={{ background: fallbackStyle }}
                   >
                     {!isGradientSwatch && preset.thumbnailUrl && (
                       <img
                         src={preset.thumbnailUrl}
                         alt={preset.title}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setFailedThumbIds((prev) => ({ ...prev, [preset.id]: true }))
@@ -1431,13 +1513,25 @@ const MobileSpacesSubView: React.FC = () => {
                         className="w-full h-full object-cover"
                       />
                     )}
+                    {preset.isPro && (
+                      <div
+                        className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold flex items-center gap-1 ${
+                          isLockedPro
+                            ? 'bg-zinc-950/90 text-amber-300 border border-amber-400/40'
+                            : 'bg-[#60A5FA]/90 text-[#0B1120]'
+                        }`}
+                      >
+                        {isLockedPro && <Lock className="w-2.5 h-2.5" />}
+                        <span>PRO</span>
+                      </div>
+                    )}
                     {isActive && (
-                      <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-zinc-700 text-white text-[10px] font-bold">
+                      <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-[#60A5FA] text-[#0B1120] text-[10px] font-bold">
                         Đang chọn
                       </div>
                     )}
                   </div>
-                  <span className="text-sm font-semibold text-white truncate w-full">{preset.title}</span>
+                  <span className="text-xs font-semibold text-white truncate w-full">{preset.title}</span>
                   <span className="text-[11px] text-zinc-400">{categoryLabel}</span>
                 </button>
               );
@@ -1445,7 +1539,8 @@ const MobileSpacesSubView: React.FC = () => {
           </div>
 
           {/* Bundled Offline Anime & Ghibli Collection */}
-          <div className="p-4 rounded-2xl bg-zinc-900/55 backdrop-blur-md border border-white/10 space-y-3">
+          {(bgFilter === 'all' || bgFilter === 'free' || bgFilter === 'anime') && (
+          <div className="p-4 rounded-2xl bg-zinc-900/85 border border-white/10 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-100">Tranh nền anime & studio Ghibli</h3>
               <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-700/15 text-zinc-300 border border-zinc-500/30">
@@ -1482,12 +1577,13 @@ const MobileSpacesSubView: React.FC = () => {
                       )}
                     </div>
                     <span className="text-xs font-medium text-white truncate w-full">{item.title}</span>
-                    <span className="text-[10px] text-zinc-400 truncate w-full">{item.author}</span>
-                  </button>
-                );
-              })}
+                      <span className="text-[10px] text-zinc-400 truncate w-full">{item.author}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Ambient Visual Effects */}
           <div className="p-4 rounded-2xl bg-zinc-900/55 backdrop-blur-md border border-white/10 space-y-3">
@@ -1525,48 +1621,45 @@ const MobileSpacesSubView: React.FC = () => {
               <Sliders className="w-4 h-4 text-zinc-300" />
               <span>Tinh chỉnh ánh sáng & độ mờ</span>
             </h3>
-            <label className="block space-y-1">
+            <div className="space-y-1">
               <div className="flex justify-between text-xs text-zinc-300">
                 <span>Làm mờ nền</span>
-                <span className="font-mono text-zinc-300">{blurLevel}px</span>
+                <span className="font-mono text-[#60A5FA]">{blurLevel}px</span>
               </div>
-              <input
-                type="range"
+              <LiquidSlider
                 min={0}
                 max={20}
                 value={blurLevel}
                 onChange={(e) => setBlur(Number(e.target.value))}
-                className="w-full accent-zinc-400 cursor-pointer"
+                ariaLabel="Làm mờ nền"
               />
-            </label>
-            <label className="block space-y-1">
+            </div>
+            <div className="space-y-1">
               <div className="flex justify-between text-xs text-zinc-300">
                 <span>Độ sáng hình nền</span>
-                <span className="font-mono text-zinc-300">{brightnessLevel}%</span>
+                <span className="font-mono text-[#60A5FA]">{brightnessLevel}%</span>
               </div>
-              <input
-                type="range"
+              <LiquidSlider
                 min={50}
                 max={150}
                 value={brightnessLevel}
                 onChange={(e) => setBrightness(Number(e.target.value))}
-                className="w-full accent-zinc-400 cursor-pointer"
+                ariaLabel="Độ sáng hình nền"
               />
-            </label>
-            <label className="block space-y-1">
+            </div>
+            <div className="space-y-1">
               <div className="flex justify-between text-xs text-zinc-300">
                 <span>Lớp phủ tối</span>
-                <span className="font-mono text-zinc-300">{overlayOpacity}%</span>
+                <span className="font-mono text-[#60A5FA]">{overlayOpacity}%</span>
               </div>
-              <input
-                type="range"
+              <LiquidSlider
                 min={0}
                 max={80}
                 value={overlayOpacity}
                 onChange={(e) => setOverlayOpacity(Number(e.target.value))}
-                className="w-full accent-zinc-400 cursor-pointer"
+                ariaLabel="Lớp phủ tối"
               />
-            </label>
+            </div>
           </div>
         </>
       ) : (
@@ -1594,15 +1687,13 @@ const MobileSpacesSubView: React.FC = () => {
                 </span>
               </div>
             </div>
-            <input
-              type="range"
-              data-testid="mobile-mixer-master-volume"
+            <LiquidSlider
+              testId="mobile-mixer-master-volume"
               min={0}
               max={100}
               value={Math.round(masterVolume * 100)}
               onChange={(e) => setMasterVolume(Number(e.target.value) / 100)}
-              aria-label="Âm lượng tổng"
-              className="w-full accent-zinc-400 cursor-pointer"
+              ariaLabel="Âm lượng tổng"
             />
           </div>
 
@@ -1684,22 +1775,24 @@ const MobileSpacesSubView: React.FC = () => {
                       type="button"
                       data-testid={`mobile-mixer-switch-${track.id}`}
                       onClick={() => toggleTrack(track.id)}
-                      className={`w-8 h-4.5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                        track.isPlaying ? 'bg-white' : 'bg-zinc-800'
-                      }`}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-end cursor-pointer shrink-0 touch-manipulation"
                       aria-label={`Bật/tắt ${track.name}`}
                     >
                       <span
-                        className={`block w-3.5 h-3.5 rounded-full transition-transform ${
-                          track.isPlaying
-                            ? 'bg-zinc-950 translate-x-4'
-                            : 'bg-zinc-500 translate-x-0.5'
+                        className={`w-10 h-6 rounded-full transition-colors p-0.5 flex items-center ${
+                          track.isPlaying ? 'bg-[#60A5FA]' : 'bg-zinc-800 border border-white/10'
                         }`}
-                      />
+                      >
+                        <span
+                          className={`block w-5 h-5 rounded-full bg-white shadow transition-transform duration-150 ${
+                            track.isPlaying ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
                     </button>
                     <span
                       className={`text-[11px] font-mono shrink-0 w-9 text-right transition-colors ${
-                        track.isPlaying ? 'text-zinc-300 font-bold' : 'text-zinc-400'
+                        track.isPlaying ? 'text-[#60A5FA] font-bold' : 'text-zinc-400'
                       }`}
                     >
                       {Math.round(track.volume * 100)}%
@@ -1707,20 +1800,14 @@ const MobileSpacesSubView: React.FC = () => {
                   </div>
                 </div>
 
-                <input
-                  type="range"
-                  data-testid={`mobile-mixer-volume-${track.id}`}
+                <LiquidSlider
+                  testId={`mobile-mixer-volume-${track.id}`}
                   min={0}
                   max={100}
                   disabled={!track.isPlaying}
                   value={Math.round(track.volume * 100)}
                   onChange={(e) => setTrackVolume(track.id, Number(e.target.value) / 100)}
-                  aria-label={`Âm lượng ${track.name}`}
-                  className={`w-full h-[3px] rounded-full transition-opacity ${
-                    track.isPlaying
-                      ? 'accent-zinc-400 opacity-100 cursor-pointer'
-                      : 'accent-zinc-700 opacity-30 cursor-not-allowed'
-                  }`}
+                  ariaLabel={`Âm lượng ${track.name}`}
                 />
               </div>
             ))}
