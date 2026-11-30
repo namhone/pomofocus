@@ -17,6 +17,7 @@ function loadEnvKeys() {
   return {
     PEXELS_API_KEY: process.env.PEXELS_API_KEY || keys.PEXELS_API_KEY || '',
     UNSPLASH_ACCESS_KEY: process.env.UNSPLASH_ACCESS_KEY || keys.UNSPLASH_ACCESS_KEY || '',
+    PIXABAY_API_KEY: process.env.PIXABAY_API_KEY || keys.PIXABAY_API_KEY || '',
   };
 }
 
@@ -196,6 +197,117 @@ async function fetchWikimediaImages(query, tags, limit = 35) {
   return out;
 }
 
+async function fetchPixabayImages(apiKey, query, baseTags, perPage = 100, page = 1) {
+  if (!apiKey) return [];
+  const params = new URLSearchParams({
+    key: apiKey,
+    q: query,
+    image_type: 'photo',
+    orientation: 'horizontal',
+    safesearch: 'true',
+    per_page: String(perPage),
+    page: String(page),
+  });
+  const data = await fetchJson(`https://pixabay.com/api/?${params.toString()}`);
+  const hits = data?.hits || [];
+  const out = [];
+  for (const hit of hits) {
+    if (!hit?.id || !hit?.largeImageURL || !hit?.webformatURL) continue;
+    const hitTags = String(hit.tags || '')
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter((t) => t && /^[a-z0-9-]+$/.test(t));
+    const mergedTags = [...new Set([...baseTags, ...hitTags])].slice(0, 4);
+    const thumb = String(hit.webformatURL).replace(/_640(\.[a-z]+)$/i, '_340$1');
+    out.push({
+      id: `pixabay-img-${hit.id}`,
+      title: String(hit.tags || query)
+        .split(',')
+        .slice(0, 2)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 56) || query,
+      author: hit.user ? `${hit.user} (Pixabay)` : 'Pixabay',
+      license: 'Pixabay License',
+      category: 'image',
+      thumbnailUrl: thumb,
+      url: hit.largeImageURL,
+      fallbackUrl: 'linear-gradient(135deg, #090d16 0%, #18181b 100%)',
+      tags: mergedTags.length >= 2 ? mergedTags : [...mergedTags, 'study'].slice(0, 4),
+    });
+  }
+  return out;
+}
+
+async function fetchPixabayVideos(apiKey, query, baseTags, perPage = 40) {
+  if (!apiKey) return [];
+  const params = new URLSearchParams({
+    key: apiKey,
+    q: query,
+    safesearch: 'true',
+    per_page: String(perPage),
+  });
+  const data = await fetchJson(`https://pixabay.com/api/videos/?${params.toString()}`);
+  const hits = data?.hits || [];
+  const out = [];
+  for (const hit of hits) {
+    const vid = hit?.videos?.medium?.url ? hit.videos.medium : hit?.videos?.small;
+    const large = hit?.videos?.large?.url ? hit.videos.large : vid;
+    const thumb = vid?.thumbnail || hit?.videos?.tiny?.thumbnail;
+    if (!hit?.id || !large?.url || !thumb) continue;
+    const hitTags = String(hit.tags || '')
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter((t) => t && /^[a-z0-9-]+$/.test(t));
+    const mergedTags = [...new Set(['video', ...baseTags, ...hitTags])].slice(0, 4);
+    out.push({
+      id: `pixabay-vid-${hit.id}`,
+      title: String(hit.tags || query)
+        .split(',')
+        .slice(0, 2)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 52) || `${query} (Video)`,
+      author: hit.user ? `${hit.user} (Pixabay)` : 'Pixabay',
+      license: 'Pixabay License',
+      category: 'video',
+      thumbnailUrl: thumb,
+      url: large.url,
+      fallbackUrl: thumb,
+      tags: mergedTags.length >= 2 ? mergedTags : ['video', ...baseTags].slice(0, 4),
+    });
+  }
+  return out;
+}
+
+async function fetchUnsplashApiImages(apiKey, query, baseTags, perPage = 30) {
+  if (!apiKey) return [];
+  const params = new URLSearchParams({
+    query,
+    orientation: 'landscape',
+    per_page: String(perPage),
+  });
+  const data = await fetchJson(`https://api.unsplash.com/search/photos?${params.toString()}`, {
+    Authorization: `Client-ID ${apiKey}`,
+  });
+  const results = data?.results || [];
+  return results
+    .filter((r) => r?.id && r?.urls?.raw)
+    .map((r) => ({
+      id: `unsplash-api-${r.id}`,
+      title: String(r.alt_description || r.description || query).slice(0, 56),
+      author: r.user?.name || 'Unsplash',
+      license: 'Unsplash',
+      category: 'image',
+      thumbnailUrl: `${r.urls.raw}&auto=format&fit=crop&w=400&q=70`,
+      url: `${r.urls.raw}&auto=format&fit=crop&w=1920&q=80`,
+      fallbackUrl: 'linear-gradient(135deg, #090d16 0%, #18181b 100%)',
+      tags: baseTags.slice(0, 4),
+    }));
+}
+
 async function fetchKeylessVideos() {
   const out = [];
   // Verified Pexels free clips already tested + Coverr keyless clips (excluding premium / user-ai)
@@ -307,6 +419,7 @@ async function main() {
   console.log('[syncSpacesCatalog] API keys:', {
     unsplash: Boolean(env.UNSPLASH_ACCESS_KEY),
     pexels: Boolean(env.PEXELS_API_KEY),
+    pixabay: Boolean(env.PIXABAY_API_KEY),
   });
 
   const candidates = [];
@@ -330,15 +443,62 @@ async function main() {
   // 2. Curated Unsplash catalog already in repo
   candidates.push(...extractCuratedUnsplashIds());
 
-  // 3. Keyless NASA & Wikimedia Commons across 11+ themes
+  // 3. Pixabay Images & Videos (nếu có PIXABAY_API_KEY)
+  if (env.PIXABAY_API_KEY) {
+    const pixabayQueries = [
+      { q: 'cherry blossom sakura', tags: ['sakura', 'nature'] },
+      { q: 'coffee shop cafe', tags: ['cafe', 'lofi'] },
+      { q: 'train railway scenic', tags: ['train', 'city'] },
+      { q: 'raindrops window rain', tags: ['rain', 'window'] },
+      { q: 'window desk study', tags: ['window', 'lofi'] },
+      { q: 'library books study', tags: ['library', 'lofi'] },
+      { q: 'forest mountain mist', tags: ['nature', 'minimal'] },
+      { q: 'night city neon', tags: ['city', 'cyberpunk'] },
+      { q: 'ocean beach sunset', tags: ['beach', 'nature'] },
+      { q: 'cozy room desk', tags: ['lofi', 'window'] },
+      { q: 'galaxy nebula stars', tags: ['space', 'nature'] },
+      { q: 'cyberpunk neon street', tags: ['cyberpunk', 'city'] },
+      { q: 'minimalist architecture', tags: ['minimal', 'city'] },
+      { q: 'autumn maple forest', tags: ['nature', 'anime'] },
+      { q: 'northern lights aurora', tags: ['space', 'nature'] },
+      { q: 'tokyo night street', tags: ['city', 'cyberpunk'] },
+      { q: 'winter cabin snow', tags: ['nature', 'lofi'] },
+      { q: 'japanese garden temple', tags: ['anime', 'nature'] },
+    ];
+    for (let i = 0; i < pixabayQueries.length; i += 4) {
+      const batch = pixabayQueries.slice(i, i + 4);
+      const res = await Promise.all([
+        ...batch.map((b) => fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, 90, 1)),
+        ...batch.map((b) => fetchPixabayVideos(env.PIXABAY_API_KEY, b.q, b.tags, 25)),
+      ]);
+      candidates.push(...res.flat());
+    }
+  }
+
+  // 4. Unsplash API (nếu có UNSPLASH_ACCESS_KEY)
+  if (env.UNSPLASH_ACCESS_KEY) {
+    const unsplashQueries = [
+      { q: 'cherry blossom japan', tags: ['sakura', 'nature'] },
+      { q: 'cozy coffee shop', tags: ['cafe', 'lofi'] },
+      { q: 'scenic train window', tags: ['train', 'window'] },
+      { q: 'rain window night', tags: ['rain', 'window'] },
+      { q: 'study library desk', tags: ['library', 'lofi'] },
+      { q: 'cyberpunk neon city', tags: ['cyberpunk', 'city'] },
+      { q: 'minimalist desk setup', tags: ['minimal', 'lofi'] },
+    ];
+    const uBatches = await Promise.all(
+      unsplashQueries.map((u) => fetchUnsplashApiImages(env.UNSPLASH_ACCESS_KEY, u.q, u.tags, 30))
+    );
+    candidates.push(...uBatches.flat());
+  }
+
+  // 5. Keyless NASA, Wikimedia Commons & Video fallback
   const [nasaSpace, nasaEarth, ...wikiBatches] = await Promise.all([
     fetchNasaImages('nebula galaxy stars', ['space', 'nature', 'night'], 35),
     fetchNasaImages('earth aurora from space', ['space', 'nature', 'aurora'], 25),
-    ...WIKI_QUERIES.map((w) => fetchWikimediaImages(w.q, w.tags, 50)),
+    ...WIKI_QUERIES.slice(0, 8).map((w) => fetchWikimediaImages(w.q, w.tags, 30)),
   ]);
   candidates.push(...nasaSpace, ...nasaEarth, ...wikiBatches.flat());
-
-  // 4. Keyless Video clips
   candidates.push(...(await fetchKeylessVideos()));
 
   // Deduplicate by id & url

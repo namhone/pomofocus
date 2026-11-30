@@ -13,15 +13,18 @@ describe('Spaces Catalog Schema & Multi-Tag Filtering', () => {
   const raw = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
   const items: SpaceCatalogItem[] = raw.items;
 
-  it('has >= 100 Free items across >= 10 core themes with zero duplicate IDs', () => {
+  it('has >= 100 Free items across >= 10 core themes and >= 1,000 PRO items with zero duplicate IDs', () => {
     expect(raw.freeCount).toBeGreaterThanOrEqual(100);
+    expect(raw.proCount).toBeGreaterThanOrEqual(1000);
     expect(items.length).toBe(raw.totalCount);
 
     const ids = new Set(items.map((i) => i.id));
     expect(ids.size).toBe(items.length);
 
     const freeItems = items.filter((i) => !i.isPro);
+    const proItems = items.filter((i) => i.isPro);
     expect(freeItems.length).toBeGreaterThanOrEqual(100);
+    expect(proItems.length).toBeGreaterThanOrEqual(1000);
 
     const coreThemes = [
       'sakura',
