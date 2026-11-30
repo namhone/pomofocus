@@ -12,6 +12,7 @@ export const BackgroundCanvas: React.FC = () => {
     customUrl,
     customType,
     presets,
+    catalogItems,
     blurLevel,
     brightnessLevel,
     overlayOpacity,
@@ -38,6 +39,7 @@ export const BackgroundCanvas: React.FC = () => {
         }
       : presets.find((p) => p.id === activePresetId) ||
         PRO_SPACES_COLLECTION.find((p) => p.id === activePresetId) ||
+        catalogItems.find((p) => p.id === activePresetId) ||
         presets[0];
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [sample, setSample] = useState<{ url: string; luminance: number } | null>(null);

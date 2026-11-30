@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { BACKGROUND_PRESETS } from '../data/backgroundPresets';
 import { PRO_SPACES_COLLECTION } from '../data/proSpaces';
+import { loadSpacesCatalog, SpaceCatalogItem } from '../services/spacesCatalogService';
 import { BackgroundPreset, BackgroundStorageData, AmbientEffectType } from '../types/background';
 
 export const BACKGROUND_STORAGE_KEY = 'pomodoro_workspace_background_v1';
@@ -74,6 +75,9 @@ function persistBackground(state: typeof DEFAULT_BACKGROUND_STATE): void {
 
 export interface BackgroundStoreState {
   presets: BackgroundPreset[];
+  catalogItems: SpaceCatalogItem[];
+  catalogLoaded: boolean;
+  loadCatalog: () => Promise<void>;
   activePresetId: string;
   blurLevel: number;
   brightnessLevel: number;
@@ -108,6 +112,13 @@ const initial = loadStoredBackground();
 
 export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
   presets: BACKGROUND_PRESETS,
+  catalogItems: [],
+  catalogLoaded: false,
+  loadCatalog: async () => {
+    if (get().catalogLoaded) return;
+    const items = await loadSpacesCatalog();
+    set({ catalogItems: items, catalogLoaded: true });
+  },
   activePresetId: initial.activePresetId,
   blurLevel: initial.blurLevel,
   brightnessLevel: initial.brightnessLevel,
@@ -126,7 +137,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
   selectPreset: (id: string) => {
     const preset =
       get().presets.find((p) => p.id === id) ||
-      PRO_SPACES_COLLECTION.find((p) => p.id === id);
+      PRO_SPACES_COLLECTION.find((p) => p.id === id) ||
+      get().catalogItems.find((p) => p.id === id);
     const validId = preset ? preset.id : 'deep-space';
 
     const nextState = {

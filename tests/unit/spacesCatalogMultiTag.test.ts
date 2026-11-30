@@ -1,0 +1,77 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  computeSpaceTagCounts,
+  filterSpacesCatalog,
+  SpaceCatalogItem,
+} from '../../src/services/spacesCatalogService';
+
+const CATALOG_PATH = path.resolve(process.cwd(), 'public/data/spaces-catalog.json');
+
+describe('Spaces Catalog Schema & Multi-Tag Filtering', () => {
+  const raw = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
+  const items: SpaceCatalogItem[] = raw.items;
+
+  it('has >= 100 Free items across >= 10 core themes with zero duplicate IDs', () => {
+    expect(raw.freeCount).toBeGreaterThanOrEqual(100);
+    expect(items.length).toBe(raw.totalCount);
+
+    const ids = new Set(items.map((i) => i.id));
+    expect(ids.size).toBe(items.length);
+
+    const freeItems = items.filter((i) => !i.isPro);
+    expect(freeItems.length).toBeGreaterThanOrEqual(100);
+
+    const coreThemes = [
+      'sakura',
+      'cafe',
+      'train',
+      'rain',
+      'window',
+      'library',
+      'nature',
+      'city',
+      'beach',
+      'lofi',
+      'space',
+    ];
+    const coveredThemes = coreThemes.filter((theme) =>
+      freeItems.some((item) => item.tags.includes(theme) || item.title.toLowerCase().includes(theme))
+    );
+    expect(coveredThemes.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('enforces tags: string[] (2-4 tags) and w=400 thumbnails for Unsplash assets', () => {
+    for (const item of items) {
+      expect(Array.isArray(item.tags)).toBe(true);
+      expect(item.tags.length).toBeGreaterThanOrEqual(2);
+      expect(item.tags.length).toBeLessThanOrEqual(4);
+      if (item.thumbnailUrl.includes('images.unsplash.com/')) {
+        expect(item.thumbnailUrl).toContain('w=400');
+      }
+      if (item.url.includes('images.unsplash.com/')) {
+        expect(item.url).toContain('w=1920');
+      }
+    }
+  });
+
+  it('supports single-tag, multi-tag, tier, and search filtering accurately', () => {
+    const counts = computeSpaceTagCounts(items);
+    expect(counts.nature).toBeGreaterThan(0);
+    expect(counts.lofi).toBeGreaterThan(0);
+
+    const sakuraOnly = filterSpacesCatalog(items, { selectedTags: ['sakura'] });
+    expect(sakuraOnly.length).toBeGreaterThan(0);
+    expect(sakuraOnly.every((i) => i.tags.includes('sakura'))).toBe(true);
+
+    const multiTag = filterSpacesCatalog(items, { selectedTags: ['sakura', 'nature'] });
+    expect(multiTag.every((i) => i.tags.includes('sakura') && i.tags.includes('nature'))).toBe(true);
+
+    const proOnly = filterSpacesCatalog(items, { tier: 'pro' });
+    expect(proOnly.every((i) => i.isPro)).toBe(true);
+
+    const freeOnly = filterSpacesCatalog(items, { tier: 'free' });
+    expect(freeOnly.every((i) => !i.isPro)).toBe(true);
+  });
+});

@@ -41,7 +41,13 @@ import { useAudioStore } from '../../stores/useAudioStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useNoteStore } from '../../stores/useNoteStore';
 import { ANIME_WALLPAPERS_LOCAL } from '../../data/wallpapers';
-import { PRO_SPACES_COLLECTION, ProSpaceItem } from '../../data/proSpaces';
+import { PRO_SPACES_COLLECTION } from '../../data/proSpaces';
+import {
+  SPACE_FILTER_TAGS,
+  computeSpaceTagCounts,
+  filterSpacesCatalog,
+  SpaceCatalogItem,
+} from '../../services/spacesCatalogService';
 import { hasVipAccess } from '../../services/authService';
 import { useRouter } from '../../services/router';
 import { ALL_AMBIENT_TRACKS, AMBIENT_TABS } from '../../data/ambientTracks';
@@ -1221,6 +1227,8 @@ const MobileTasksSubView: React.FC<{ onGoToFocus: () => void }> = ({ onGoToFocus
 
 const MobileSpacesSubView: React.FC = () => {
   const presets = useBackgroundStore((s) => s.presets);
+  const catalogItems = useBackgroundStore((s) => s.catalogItems);
+  const loadCatalog = useBackgroundStore((s) => s.loadCatalog);
   const activePresetId = useBackgroundStore((s) => s.activePresetId);
   const customUrl = useBackgroundStore((s) => s.customUrl);
   const blurLevel = useBackgroundStore((s) => s.blurLevel);
@@ -1251,26 +1259,78 @@ const MobileSpacesSubView: React.FC = () => {
   const isProAccess = Boolean(isProStore || isLifetimeStore || isOwnerStore || hasVipAccess(user));
 
   const [spacesSubTab, setSpacesSubTab] = useState<'bg' | 'audio'>('bg');
-  const [bgFilter, setBgFilter] = useState<'all' | 'free' | 'pro' | 'anime' | 'lofi' | 'cyberpunk' | 'nature' | 'minimal' | 'video'>('all');
+  const [tierFilter, setTierFilter] = useState<'all' | 'free' | 'pro'>('all');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(24);
   const [audioCategory, setAudioCategory] = useState<'all' | 'nature' | 'life' | 'binaural' | 'noise'>('all');
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
-  const filteredSpaceItems = useMemo(() => {
-    const freeItems = presets
-      .filter((p) => p.id !== 'pure-black')
-      .map((p) => ({ ...p, isPro: false as const, spaceCategory: p.category === 'video' ? 'video' : undefined }));
-    const combined: Array<(typeof freeItems)[number] | ProSpaceItem> = [...PRO_SPACES_COLLECTION, ...freeItems];
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
 
-    return combined.filter((item) => {
-      if (bgFilter === 'all') return true;
-      if (bgFilter === 'free') return !item.isPro;
-      if (bgFilter === 'pro') return item.isPro;
-      if (bgFilter === 'video') return item.category === 'video';
-      if (item.isPro) return item.spaceCategory === bgFilter;
-      const tags = (item.tags || []).join(' ').toLowerCase();
-      return tags.includes(bgFilter);
-    });
-  }, [presets, bgFilter]);
+  const allCatalogItems = useMemo<SpaceCatalogItem[]>(() => {
+    const corePresets: SpaceCatalogItem[] = presets
+      .filter((p) => p.id !== 'pure-black')
+      .map((p) => ({
+        id: p.id,
+        title: p.title,
+        author: p.author,
+        license: p.license,
+        category: p.category,
+        thumbnailUrl: p.thumbnailUrl,
+        url: p.url,
+        fallbackUrl: p.fallbackUrl,
+        tags: p.tags || [],
+        isPro: false,
+      }));
+    const featuredCore = [
+      ...corePresets.filter((p) => p.category !== 'image'),
+      ...corePresets.filter((p) => p.category === 'image'),
+    ];
+    if (catalogItems.length > 0) {
+      const seen = new Set(featuredCore.map((p) => p.id));
+      return [...featuredCore, ...catalogItems.filter((i) => !seen.has(i.id))];
+    }
+    const proItems: SpaceCatalogItem[] = PRO_SPACES_COLLECTION.map((p) => ({
+      id: p.id,
+      title: p.title,
+      author: p.author,
+      license: p.license,
+      category: p.category,
+      thumbnailUrl: p.thumbnailUrl,
+      url: p.url,
+      fallbackUrl: p.fallbackUrl,
+      tags: p.tags || [],
+      isPro: true,
+    }));
+    return [...featuredCore, ...proItems];
+  }, [catalogItems, presets]);
+
+  const tagCounts = useMemo(() => computeSpaceTagCounts(allCatalogItems), [allCatalogItems]);
+
+  const filteredSpaceItems = useMemo(
+    () =>
+      filterSpacesCatalog(allCatalogItems, {
+        selectedTags,
+        tier: tierFilter,
+        query: searchQuery,
+      }),
+    [allCatalogItems, selectedTags, tierFilter, searchQuery]
+  );
+
+  const visibleSpaceItems = useMemo(
+    () => filteredSpaceItems.slice(0, visibleLimit),
+    [filteredSpaceItems, visibleLimit]
+  );
+
+  const toggleTagFilter = (tagId: string) => {
+    setVisibleLimit(24);
+    setSelectedTags((prev) =>
+      prev.includes(tagId) ? prev.filter((t) => t !== tagId) : [...prev, tagId]
+    );
+  };
 
   const activeTracksCount = useMemo(
     () => audioTracks.filter((t) => t.isPlaying).length,
@@ -1415,44 +1475,94 @@ const MobileSpacesSubView: React.FC = () => {
             </button>
           </div>
 
-          {/* Thanh bộ lọc danh mục không gian (min-h-[44px], cuộn ngang mượt) */}
+          {/* Tìm kiếm & Bộ lọc gói (Tất cả / Miễn phí / PRO) */}
+          <div className="space-y-2">
+            <input
+              type="search"
+              data-testid="mobile-spaces-search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleLimit(24);
+              }}
+              placeholder="Tìm không gian (Sakura, Cafe, Train...)"
+              className="w-full min-h-[44px] px-3.5 rounded-xl bg-zinc-900/90 border border-white/10 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-[#60A5FA]"
+            />
+
+            <div className="flex items-center gap-2">
+              {[
+                { id: 'all', label: `Tất cả (${allCatalogItems.length})` },
+                { id: 'free', label: `Miễn phí (${allCatalogItems.filter((i) => !i.isPro).length})` },
+                { id: 'pro', label: `PRO (${allCatalogItems.filter((i) => i.isPro).length})` },
+              ].map((t) => {
+                const active = tierFilter === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    data-testid={`mobile-spaces-tier-${t.id}`}
+                    onClick={() => {
+                      setTierFilter(t.id as any);
+                      setVisibleLimit(24);
+                    }}
+                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold transition active:scale-95 cursor-pointer ${
+                      active
+                        ? 'bg-white text-zinc-950'
+                        : 'bg-zinc-900/85 text-zinc-300 border border-white/10'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Thanh bộ lọc Multi-Tag danh mục không gian (min-h-[44px], cuộn ngang mượt) */}
           <div
             data-testid="mobile-spaces-filter-bar"
             className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
           >
-            {[
-              { id: 'all', label: 'Tất cả' },
-              { id: 'pro', label: 'PRO' },
-              { id: 'free', label: 'Miễn phí' },
-              { id: 'anime', label: 'Anime' },
-              { id: 'lofi', label: 'Lofi' },
-              { id: 'cyberpunk', label: 'Cyberpunk' },
-              { id: 'nature', label: 'Thiên nhiên' },
-              { id: 'minimal', label: 'Tối giản' },
-              { id: 'video', label: 'Video' },
-            ].map((f) => {
-              const active = bgFilter === f.id;
+            <button
+              type="button"
+              data-testid="mobile-spaces-filter-all"
+              onClick={() => {
+                setSelectedTags([]);
+                setVisibleLimit(24);
+              }}
+              className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation ${
+                selectedTags.length === 0
+                  ? 'bg-[#60A5FA] text-[#0B1120] shadow-md shadow-[#60A5FA]/20'
+                  : 'bg-zinc-900/85 text-zinc-300 border border-white/10 hover:text-white'
+              }`}
+            >
+              Tất cả chủ đề
+            </button>
+            {SPACE_FILTER_TAGS.map((tag) => {
+              const active = selectedTags.includes(tag.id);
+              const count = tagCounts[tag.id] || 0;
+              if (count === 0) return null;
               return (
                 <button
-                  key={f.id}
+                  key={tag.id}
                   type="button"
-                  data-testid={`mobile-spaces-filter-${f.id}`}
-                  onClick={() => setBgFilter(f.id as any)}
+                  data-testid={`mobile-spaces-filter-${tag.id}`}
+                  onClick={() => toggleTagFilter(tag.id)}
                   className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation ${
                     active
                       ? 'bg-[#60A5FA] text-[#0B1120] shadow-md shadow-[#60A5FA]/20'
                       : 'bg-zinc-900/85 text-zinc-300 border border-white/10 hover:text-white'
                   }`}
                 >
-                  {f.label}
+                  {tag.label} ({count})
                 </button>
               );
             })}
           </div>
 
-          {/* Presets Grid (tối ưu hiệu năng WebView: thumbnail 480px, lazy, async, content-visibility: auto, không blur nặng hàng loạt) */}
+          {/* Presets Grid (Phân trang 24 ảnh/lần, thumbnail w=400, lazy, async, content-visibility: auto) */}
           <div className="grid grid-cols-2 gap-3">
-            {filteredSpaceItems.map((preset) => {
+            {visibleSpaceItems.map((preset) => {
               const isActive = activePresetId === preset.id;
               const isLockedPro = Boolean(preset.isPro && !isProAccess);
               const isGradientSwatch =
@@ -1538,8 +1648,19 @@ const MobileSpacesSubView: React.FC = () => {
             })}
           </div>
 
+          {filteredSpaceItems.length > visibleSpaceItems.length && (
+            <button
+              type="button"
+              data-testid="mobile-spaces-load-more"
+              onClick={() => setVisibleLimit((prev) => prev + 24)}
+              className="w-full min-h-[44px] py-2.5 rounded-xl bg-zinc-900/90 border border-white/15 text-xs font-semibold text-white hover:bg-zinc-800 active:scale-[0.98] transition cursor-pointer"
+            >
+              Tải thêm (còn {filteredSpaceItems.length - visibleSpaceItems.length} không gian)
+            </button>
+          )}
+
           {/* Bundled Offline Anime & Ghibli Collection */}
-          {(bgFilter === 'all' || bgFilter === 'free' || bgFilter === 'anime') && (
+          {(selectedTags.length === 0 || selectedTags.includes('anime')) && !searchQuery.trim() && (
           <div className="p-4 rounded-2xl bg-zinc-900/85 border border-white/10 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-100">Tranh nền anime & studio Ghibli</h3>

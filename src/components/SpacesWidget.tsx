@@ -30,6 +30,11 @@ import {
   WallpaperItem
 } from '../data/wallpapers';
 import { BACKGROUND_PRESETS } from '../data/backgroundPresets';
+import {
+  SPACE_FILTER_TAGS,
+  computeSpaceTagCounts,
+  filterSpacesCatalog,
+} from '../services/spacesCatalogService';
 import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess } from '../services/authService';
 import { AudioWidget } from './AudioWidget';
 import { db, CustomBackgroundRecord } from '../db';
@@ -127,6 +132,8 @@ export const SpacesWidget: React.FC = () => {
   const {
     activePresetId,
     customUrl,
+    catalogItems,
+    loadCatalog,
     blurLevel,
     brightnessLevel,
     overlayOpacity,
@@ -147,9 +154,25 @@ export const SpacesWidget: React.FC = () => {
 
   // Filter & Search state cho Kho Hình Nền
   const [selectedCategory, setSelectedCategory] = useState<WallpaperCategory | 'all' | 'video'>('all');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [catalogLimit, setCatalogLimit] = useState(24);
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [loadedWallpapers, setLoadedWallpapers] = useState<WallpaperItem[]>([]);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
+
+  const catalogTagCounts = useMemo(() => computeSpaceTagCounts(catalogItems), [catalogItems]);
+  const filteredCatalogItems = useMemo(
+    () => filterSpacesCatalog(catalogItems, { selectedTags, query: searchQuery }),
+    [catalogItems, selectedTags, searchQuery]
+  );
+  const visibleCatalogItems = useMemo(
+    () => filteredCatalogItems.slice(0, catalogLimit),
+    [filteredCatalogItems, catalogLimit]
+  );
 
   // Tùy chỉnh tải lên & Dán URL
   const [showUploadDrawer, setShowUploadDrawer] = useState(false);
@@ -458,10 +481,115 @@ export const SpacesWidget: React.FC = () => {
             <option value="video">Chuyển động</option>
           </select>
 
+          {/* Thanh Multi-Tag Filter & Đếm số lượng */}
+          {catalogItems.length > 0 && (
+            <div data-testid="desktop-spaces-tag-bar" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 shrink-0">
+              <button
+                type="button"
+                data-testid="desktop-spaces-tag-all"
+                onClick={() => {
+                  setSelectedTags([]);
+                  setCatalogLimit(24);
+                }}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+                  selectedTags.length === 0
+                    ? 'bg-[#60A5FA] text-[#0B1120] font-semibold'
+                    : 'bg-zinc-900 text-zinc-300 border border-white/10 hover:text-white'
+                }`}
+              >
+                Tất cả ({catalogItems.length})
+              </button>
+              {SPACE_FILTER_TAGS.map((tag) => {
+                const count = catalogTagCounts[tag.id] || 0;
+                if (count === 0) return null;
+                const active = selectedTags.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    data-testid={`desktop-spaces-tag-${tag.id}`}
+                    onClick={() => {
+                      setCatalogLimit(24);
+                      setSelectedTags((prev) =>
+                        prev.includes(tag.id) ? prev.filter((t) => t !== tag.id) : [...prev, tag.id]
+                      );
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      active
+                        ? 'bg-[#60A5FA] text-[#0B1120] font-semibold'
+                        : 'bg-zinc-900 text-zinc-300 border border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {tag.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Lưới Ảnh Thumbnail (responsive 2-4 cột bo góc, hover mượt) */}
           <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+            {selectedTags.length > 0 && (
+              <div className="space-y-2">
+                <div data-testid="desktop-catalog-filtered-grid" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))] gap-2">
+                  {visibleCatalogItems.map((item) => {
+                    const isLocked = item.isPro && !isPro;
+                    const isSelected = activePresetId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-testid={`desktop-catalog-item-${item.id}`}
+                        style={{ contentVisibility: 'auto', containIntrinsicSize: '120px' }}
+                        onClick={() => {
+                          if (isLocked) {
+                            router.navigate('/billing');
+                          } else {
+                            cleanupPrevBlobUrl();
+                            handleSelectPreset(item.id);
+                          }
+                        }}
+                        className={`group relative rounded-xl overflow-hidden border text-left transition-all p-1.5 flex flex-col justify-between cursor-pointer ${
+                          isSelected
+                            ? 'border-[#60A5FA] bg-zinc-950/40 ring-1 ring-[#60A5FA]/50'
+                            : 'border-white/[0.08] bg-black/30 hover:bg-black/50 hover:border-white/20'
+                        }`}
+                      >
+                        <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-neutral-900 mb-1 border border-white/5">
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                          {item.isPro && (
+                            <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-zinc-900/90 text-amber-300 font-bold text-[8px] border border-amber-400/30">
+                              PRO
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-[11px] font-medium text-neutral-200 truncate">{item.title}</h4>
+                        <p className="text-[9px] text-zinc-400 truncate">{item.author}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+                {filteredCatalogItems.length > visibleCatalogItems.length && (
+                  <button
+                    type="button"
+                    data-testid="desktop-spaces-load-more"
+                    onClick={() => setCatalogLimit((prev) => prev + 24)}
+                    className="w-full py-2 rounded-lg bg-zinc-900 border border-white/10 text-xs text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Tải thêm (còn {filteredCatalogItems.length - visibleCatalogItems.length})
+                  </button>
+                )}
+              </div>
+            )}
             {/* 1. Nhóm Video Presets khi filter === 'video' hoặc 'all' (chỉ khi không tìm kiếm) */}
-            {(selectedCategory === 'video' || (selectedCategory === 'all' && !searchQuery.trim())) && (
+            {selectedTags.length === 0 && (selectedCategory === 'video' || (selectedCategory === 'all' && !searchQuery.trim())) && (
               <div data-testid="presets-grid" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))] gap-2">
                 {BACKGROUND_PRESETS.filter((p) =>
                   (selectedCategory === 'video'
@@ -525,7 +653,7 @@ export const SpacesWidget: React.FC = () => {
             )}
 
             {/* 2. Nhóm Hình Nền Tuyển Chọn Pinterest */}
-            {selectedCategory !== 'video' && (
+            {selectedTags.length === 0 && selectedCategory !== 'video' && (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))] gap-2">
                 {loadedWallpapers.map((item) => {
                   const isItemPro = item.category === 'cyberpunk-tokyo';
