@@ -242,6 +242,25 @@ export default async function handler(req: any, res: any) {
       });
     }
 
+    if (attachment?.base64Data && attachment.base64Data.length > 4_000_000) {
+      return res.status(413).json({
+        success: false,
+        error: 'PAYLOAD_TOO_LARGE',
+        message: 'File đính kèm quá lớn (tối đa ~2.8MB). Vui lòng nén nhỏ ảnh hoặc tách PDF rồi thử lại.'
+      });
+    }
+
+    if (attachment?.mimeType) {
+      const m = attachment.mimeType.toLowerCase();
+      if (!m.startsWith('image/') && m !== 'application/pdf' && !m.startsWith('text/')) {
+        return res.status(415).json({
+          success: false,
+          error: 'UNSUPPORTED_MEDIA_TYPE',
+          message: `Định dạng file (${attachment.mimeType}) chưa được hỗ trợ. Vui lòng gửi ảnh, PDF hoặc file văn bản.`
+        });
+      }
+    }
+
     const effectiveAction = attachment ? 'multimodal' : actionType;
     const authHeader = req.headers?.authorization || req.headers?.Authorization;
     const adminAuth = await verifyAdminOrOwnerToken(authHeader);

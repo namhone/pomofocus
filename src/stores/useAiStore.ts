@@ -7,6 +7,7 @@ import { resolveApiUrl } from '../utils/apiConfig';
 import { generateUUID } from '../utils/uuid';
 import { safeParseJson } from '../utils/safeFetch';
 import { db } from '../db';
+import { supabase } from '../lib/supabase';
 import { OWNER_EMAILS, isOwnerEmail, isVipFriend } from '../services/authService';
 export { OWNER_EMAILS };
 
@@ -1046,11 +1047,24 @@ export const useAiStore = create<AiState>()(
             if (controller) {
               set({ activeAbortController: controller });
             }
-            const timeoutId = controller ? setTimeout(() => controller.abort(), 30000) : null;
+            const timeoutMs = attachment ? 60000 : 30000;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
             try {
+              let authToken: string | undefined;
+              try {
+                const { data } = await supabase.auth.getSession();
+                authToken = data?.session?.access_token;
+              } catch {
+                // ignore session read error
+              }
+              const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+              if (authToken) {
+                headers.Authorization = `Bearer ${authToken}`;
+              }
+
               const res = await fetch(resolveApiUrl('/api/ai/companion'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 signal: controller?.signal,
                 body: JSON.stringify({
                   prompt,
@@ -1085,7 +1099,17 @@ export const useAiStore = create<AiState>()(
 
               if (!res.ok) {
                 const errData = await res.json().catch(() => ({}));
-                apiErrorMessage = errData.message || '⚠️ Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng.';
+                if (res.status === 413) {
+                  apiErrorMessage = '⚠️ File đính kèm quá lớn (vượt giới hạn 4.5MB của máy chủ). Vui lòng nén nhỏ ảnh/PDF rồi thử lại.';
+                } else if (res.status === 415) {
+                  apiErrorMessage = errData.message || '⚠️ Định dạng file đính kèm chưa được AI hỗ trợ.';
+                } else if (res.status === 504) {
+                  apiErrorMessage = '⚠️ Máy chủ AI xử lý file quá thời gian (HTTP 504). Vui lòng thử lại với file nhỏ hơn.';
+                } else if (res.status >= 500) {
+                  apiErrorMessage = errData.message || `⚠️ Máy chủ AI đang gặp sự cố (HTTP ${res.status}). Vui lòng thử lại sau.`;
+                } else {
+                  apiErrorMessage = errData.message || `⚠️ Yêu cầu AI không hợp lệ (HTTP ${res.status}).`;
+                }
               } else {
                 const contentType = res.headers?.get?.('content-type') || '';
                 const isEventStream = contentType.includes('text/event-stream');
@@ -1140,14 +1164,18 @@ export const useAiStore = create<AiState>()(
               if (fetchErr?.message && fetchErr.message.includes('AI Credits không đủ')) {
                 throw fetchErr;
               }
-              apiErrorMessage = '⚠️ Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng.';
+              if (fetchErr?.name === 'AbortError') {
+                apiErrorMessage = '⚠️ Yêu cầu AI bị hết thời gian chờ. File có thể hơi nặng hoặc mạng chậm, vui lòng thử lại.';
+              } else {
+                apiErrorMessage = '⚠️ Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng.';
+              }
               console.warn('[AI Companion] Lỗi kết nối máy chủ AI:', fetchErr);
             } finally {
               if (timeoutId) clearTimeout(timeoutId);
               set({ activeAbortController: null, isStreaming: false });
             }
           } else {
-            apiErrorMessage = '⚠️ Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng.';
+            apiErrorMessage = '⚠️ Thiết bị đang ngoại tuyến. Vui lòng kết nối Internet để gửi câu hỏi/file cho AI.';
           }
 
           // Fallback gia sư cục bộ khi mất mạng với tác vụ cơ bản hoặc thông báo lỗi kết nối rõ ràng

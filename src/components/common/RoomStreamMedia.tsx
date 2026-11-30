@@ -10,7 +10,12 @@ export const RoomStreamMedia: React.FC<{
   const attach = useCallback((node: HTMLMediaElement | null) => {
     if (element.current && element.current !== node) element.current.srcObject = null;
     element.current = node;
-    if (node) node.srcObject = stream || null;
+    if (node) {
+      node.srcObject = stream || null;
+      if (stream && typeof node.play === 'function') {
+        void node.play().catch(() => {});
+      }
+    }
   }, [stream]);
 
   return kind === 'video'

@@ -450,27 +450,140 @@ export class AmbientSynthesizer {
         },
       });
     } else if (id === 'stream') {
-      // Tiếng suối: Pink noise qua Bandpass filter + LFO dao động nhẹ
+      // Suối nước: 2 tầng Bandpass Pink Noise dao động lệch pha tạo tiếng nước róc rách tự nhiên
       const buffer = this.getNoiseBuffer(ctx, 'pink');
+      const source1 = ctx.createBufferSource();
+      const source2 = ctx.createBufferSource();
+      source1.buffer = buffer;
+      source2.buffer = buffer;
+      source1.loop = true;
+      source2.loop = true;
+
+      const bp1 = ctx.createBiquadFilter();
+      bp1.type = 'bandpass';
+      bp1.frequency.setValueAtTime(520, ctx.currentTime);
+      bp1.Q.setValueAtTime(2.0, ctx.currentTime);
+
+      const bp2 = ctx.createBiquadFilter();
+      bp2.type = 'bandpass';
+      bp2.frequency.setValueAtTime(1150, ctx.currentTime);
+      bp2.Q.setValueAtTime(2.4, ctx.currentTime);
+
+      const lfo1 = ctx.createOscillator();
+      const lfoGain1 = ctx.createGain();
+      lfo1.frequency.setValueAtTime(0.37, ctx.currentTime);
+      lfoGain1.gain.setValueAtTime(160, ctx.currentTime);
+      lfo1.connect(lfoGain1);
+      lfoGain1.connect(bp1.frequency);
+
+      const lfo2 = ctx.createOscillator();
+      const lfoGain2 = ctx.createGain();
+      lfo2.frequency.setValueAtTime(0.73, ctx.currentTime);
+      lfoGain2.gain.setValueAtTime(280, ctx.currentTime);
+      lfo2.connect(lfoGain2);
+      lfoGain2.connect(bp2.frequency);
+
+      source1.connect(bp1);
+      bp1.connect(destination);
+      source2.connect(bp2);
+      bp2.connect(destination);
+
+      lfo1.start();
+      lfo2.start();
+      source1.start();
+      source2.start(0, 1.3);
+
+      stopNodes.push({
+        stop: () => {
+          source1.stop();
+          source2.stop();
+          lfo1.stop();
+          lfo2.stop();
+        },
+        disconnect: () => {
+          source1.disconnect();
+          source2.disconnect();
+          lfo1.disconnect();
+          lfo2.disconnect();
+          lfoGain1.disconnect();
+          lfoGain2.disconnect();
+          bp1.disconnect();
+          bp2.disconnect();
+        },
+      });
+    } else if (id === 'summer_crickets') {
+      // Đêm hè tiếng dế: Nền gió đêm êm + nhịp dế gáy 4.2kHz rung 18Hz theo từng hồi
+      const airBuf = this.getNoiseBuffer(ctx, 'brown');
+      const airSrc = ctx.createBufferSource();
+      airSrc.buffer = airBuf;
+      airSrc.loop = true;
+      const airLp = ctx.createBiquadFilter();
+      airLp.type = 'lowpass';
+      airLp.frequency.setValueAtTime(260, ctx.currentTime);
+      const airGain = ctx.createGain();
+      airGain.gain.setValueAtTime(0.3, ctx.currentTime);
+      airSrc.connect(airLp);
+      airLp.connect(airGain);
+      airGain.connect(destination);
+      airSrc.start();
+
+      let stopped = false;
+      const chirpInterval = setInterval(() => {
+        if (stopped || ctx.state !== 'running') return;
+        const now = ctx.currentTime;
+        const pulses = 3 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < pulses; i++) {
+          const t = now + i * 0.065;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(4150 + (i % 2) * 80, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.12, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.052);
+          osc.connect(g);
+          g.connect(destination);
+          osc.start(t);
+          osc.stop(t + 0.055);
+        }
+      }, 950);
+
+      stopNodes.push({
+        stop: () => {
+          stopped = true;
+          clearInterval(chirpInterval);
+          airSrc.stop();
+        },
+        disconnect: () => {
+          airSrc.disconnect();
+          airLp.disconnect();
+          airGain.disconnect();
+        },
+      });
+    } else if (id === 'fan') {
+      // Quạt máy: Brown + Pink noise qua 320Hz lowpass + LFO quay đều + 55Hz motor êm
+      const buffer = this.getNoiseBuffer(ctx, 'brown');
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
 
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(650, ctx.currentTime);
-      bp.Q.setValueAtTime(1.8, ctx.currentTime);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(340, ctx.currentTime);
 
-      // LFO tạo nhịp róc rách của nước
+      const fanGain = ctx.createGain();
+      fanGain.gain.setValueAtTime(0.75, ctx.currentTime);
+
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
-      lfo.frequency.setValueAtTime(0.4, ctx.currentTime);
-      lfoGain.gain.setValueAtTime(120, ctx.currentTime);
+      lfo.frequency.setValueAtTime(0.18, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(0.18, ctx.currentTime);
       lfo.connect(lfoGain);
-      lfoGain.connect(bp.frequency);
+      lfoGain.connect(fanGain.gain);
 
-      source.connect(bp);
-      bp.connect(destination);
+      source.connect(lp);
+      lp.connect(fanGain);
+      fanGain.connect(destination);
 
       lfo.start();
       source.start();
@@ -484,7 +597,265 @@ export class AmbientSynthesizer {
           source.disconnect();
           lfo.disconnect();
           lfoGain.disconnect();
-          bp.disconnect();
+          lp.disconnect();
+          fanGain.disconnect();
+        },
+      });
+    } else if (id === 'train') {
+      // Tàu hỏa lăn bánh: Nền rung khoang tàu + nhịp "xình-xịch" khớp ray 1.2s
+      const buffer = this.getNoiseBuffer(ctx, 'brown');
+      const bedSrc = ctx.createBufferSource();
+      bedSrc.buffer = buffer;
+      bedSrc.loop = true;
+      const bedLp = ctx.createBiquadFilter();
+      bedLp.type = 'lowpass';
+      bedLp.frequency.setValueAtTime(220, ctx.currentTime);
+      const bedGain = ctx.createGain();
+      bedGain.gain.setValueAtTime(0.55, ctx.currentTime);
+      bedSrc.connect(bedLp);
+      bedLp.connect(bedGain);
+      bedGain.connect(destination);
+      bedSrc.start();
+
+      let stopped = false;
+      const clackInterval = setInterval(() => {
+        if (stopped || ctx.state !== 'running') return;
+        const now = ctx.currentTime;
+        [0, 0.19].forEach((offset) => {
+          const t = now + offset;
+          const clack = ctx.createBufferSource();
+          clack.buffer = buffer;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(190, t);
+          bp.Q.setValueAtTime(1.5, t);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.65, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          clack.connect(bp);
+          bp.connect(g);
+          g.connect(destination);
+          clack.start(t, Math.random() * 2, 0.16);
+        });
+      }, 1150);
+
+      stopNodes.push({
+        stop: () => {
+          stopped = true;
+          clearInterval(clackInterval);
+          bedSrc.stop();
+        },
+        disconnect: () => {
+          bedSrc.disconnect();
+          bedLp.disconnect();
+          bedGain.disconnect();
+        },
+      });
+    } else if (id === 'rain_window') {
+      // Mưa trên cửa kính: Nền mưa ấm trong phòng + hạt mưa gõ nhẹ lên kính
+      const pinkBuf = this.getNoiseBuffer(ctx, 'pink');
+      const bedSrc = ctx.createBufferSource();
+      bedSrc.buffer = pinkBuf;
+      bedSrc.loop = true;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(780, ctx.currentTime);
+      bedSrc.connect(lp);
+      lp.connect(destination);
+      bedSrc.start();
+
+      let stopped = false;
+      const dropInterval = setInterval(() => {
+        if (stopped || ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        const base = 1400 + Math.random() * 1400;
+        osc.frequency.setValueAtTime(base, t);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.65, t + 0.045);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.06, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        osc.connect(g);
+        g.connect(destination);
+        osc.start(t);
+        osc.stop(t + 0.055);
+      }, 260);
+
+      stopNodes.push({
+        stop: () => {
+          stopped = true;
+          clearInterval(dropInterval);
+          bedSrc.stop();
+        },
+        disconnect: () => {
+          bedSrc.disconnect();
+          lp.disconnect();
+        },
+      });
+    } else if (id === 'thunder') {
+      // Sấm sét xa dịu: Nền mưa êm + tiếng sấm rền trầm 120Hz cuộn sóng theo chu kỳ
+      const pinkBuf = this.getNoiseBuffer(ctx, 'pink');
+      const brownBuf = this.getNoiseBuffer(ctx, 'brown');
+      const rainSrc = ctx.createBufferSource();
+      rainSrc.buffer = pinkBuf;
+      rainSrc.loop = true;
+      const rainLp = ctx.createBiquadFilter();
+      rainLp.type = 'lowpass';
+      rainLp.frequency.setValueAtTime(650, ctx.currentTime);
+      const rainGain = ctx.createGain();
+      rainGain.gain.setValueAtTime(0.35, ctx.currentTime);
+      rainSrc.connect(rainLp);
+      rainLp.connect(rainGain);
+      rainGain.connect(destination);
+      rainSrc.start();
+
+      let stopped = false;
+      const rumble = () => {
+        if (stopped || ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        const thSrc = ctx.createBufferSource();
+        thSrc.buffer = brownBuf;
+        const thLp = ctx.createBiquadFilter();
+        thLp.type = 'lowpass';
+        thLp.frequency.setValueAtTime(140, t);
+        const thGain = ctx.createGain();
+        thGain.gain.setValueAtTime(0.001, t);
+        thGain.gain.linearRampToValueAtTime(0.95, t + 0.45);
+        thGain.gain.exponentialRampToValueAtTime(0.001, t + 3.4);
+        thSrc.connect(thLp);
+        thLp.connect(thGain);
+        thGain.connect(destination);
+        thSrc.start(t, 0, 3.5);
+      };
+      rumble();
+      const thunderInterval = setInterval(rumble, 6500);
+
+      stopNodes.push({
+        stop: () => {
+          stopped = true;
+          clearInterval(thunderInterval);
+          rainSrc.stop();
+        },
+        disconnect: () => {
+          rainSrc.disconnect();
+          rainLp.disconnect();
+          rainGain.disconnect();
+        },
+      });
+    } else if (id === 'library_pages') {
+      // Lật trang sách thư viện: Nền thư viện tĩnh + tiếng sột soạt lật giấy định kỳ
+      const brownBuf = this.getNoiseBuffer(ctx, 'brown');
+      const pinkBuf = this.getNoiseBuffer(ctx, 'pink');
+      const roomSrc = ctx.createBufferSource();
+      roomSrc.buffer = brownBuf;
+      roomSrc.loop = true;
+      const roomLp = ctx.createBiquadFilter();
+      roomLp.type = 'lowpass';
+      roomLp.frequency.setValueAtTime(200, ctx.currentTime);
+      const roomGain = ctx.createGain();
+      roomGain.gain.setValueAtTime(0.18, ctx.currentTime);
+      roomSrc.connect(roomLp);
+      roomLp.connect(roomGain);
+      roomGain.connect(destination);
+      roomSrc.start();
+
+      let stopped = false;
+      const pageInterval = setInterval(() => {
+        if (stopped || ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        const pSrc = ctx.createBufferSource();
+        pSrc.buffer = pinkBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2200 + Math.random() * 600, t);
+        bp.Q.setValueAtTime(1.4, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.35, t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        pSrc.connect(bp);
+        bp.connect(g);
+        g.connect(destination);
+        pSrc.start(t, Math.random() * 2, 0.26);
+      }, 2400);
+
+      stopNodes.push({
+        stop: () => {
+          stopped = true;
+          clearInterval(pageInterval);
+          roomSrc.stop();
+        },
+        disconnect: () => {
+          roomSrc.disconnect();
+          roomLp.disconnect();
+          roomGain.disconnect();
+        },
+      });
+    } else if (id === 'wind_chimes') {
+      // Chuông gió phong linh: Hợp âm ngũ cung thanh thoát ngân vang theo gió
+      const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+      let stopped = false;
+      const ring = () => {
+        if (stopped || ctx.state !== 'running') return;
+        const t = ctx.currentTime;
+        const freq = notes[Math.floor(Math.random() * notes.length)];
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+        osc.connect(g);
+        g.connect(destination);
+        osc.start(t);
+        osc.stop(t + 2.45);
+      };
+      ring();
+      const chimeInterval = setInterval(ring, 1400);
+
+      stopNodes.push({
+        stop: () => {
+          stopped = true;
+          clearInterval(chimeInterval);
+        },
+        disconnect: () => {},
+      });
+    } else if (id === 'coastal_breeze') {
+      // Gió thoảng ven biển: Sóng nhẹ kết hợp gió biển thoáng đãng
+      const buffer = this.getNoiseBuffer(ctx, 'pink');
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, ctx.currentTime);
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.setValueAtTime(0.11, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(220, ctx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(lp.frequency);
+
+      source.connect(lp);
+      lp.connect(destination);
+      lfo.start();
+      source.start();
+
+      stopNodes.push({
+        stop: () => {
+          source.stop();
+          lfo.stop();
+        },
+        disconnect: () => {
+          source.disconnect();
+          lfo.disconnect();
+          lfoGain.disconnect();
+          lp.disconnect();
         },
       });
     } else if (id === 'campfire') {
@@ -532,27 +903,35 @@ export class AmbientSynthesizer {
         },
       });
     } else if (id === 'keyboard') {
-      // Bàn phím cơ: Filtered noise pulses
-      const buffer = this.getNoiseBuffer(ctx, 'white');
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(2200, ctx.currentTime);
-      bp.Q.setValueAtTime(4.0, ctx.currentTime);
-
-      source.connect(bp);
-      bp.connect(destination);
-      source.start();
+      // Bàn phím cơ: Nhịp gõ phím cơ tách tách tự nhiên theo từng cụm
+      const whiteBuf = this.getNoiseBuffer(ctx, 'white');
+      let stopped = false;
+      const keyInterval = setInterval(() => {
+        if (stopped || ctx.state !== 'running') return;
+        if (Math.random() < 0.2) return; // Ngừng nghỉ tự nhiên giữa các từ
+        const t = ctx.currentTime;
+        const clickSrc = ctx.createBufferSource();
+        clickSrc.buffer = whiteBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2000 + Math.random() * 900, t);
+        bp.Q.setValueAtTime(3.2, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.42, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+        clickSrc.connect(bp);
+        bp.connect(g);
+        g.connect(destination);
+        clickSrc.start(t, Math.random() * 2, 0.032);
+      }, 165);
 
       stopNodes.push({
-        stop: () => source.stop(),
-        disconnect: () => {
-          source.disconnect();
-          bp.disconnect();
+        stop: () => {
+          stopped = true;
+          clearInterval(keyInterval);
         },
+        disconnect: () => {},
       });
     } else {
       // Fallback procedural ambient sound

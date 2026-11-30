@@ -153,21 +153,28 @@ export class WebRTCConnectionManager {
   /** Cập nhật luồng hình ảnh/âm thanh của máy mình cho toàn bộ ma trận P2P */
   public setLocalStream(stream: MediaStream) {
     this.localStream = stream;
-    this.peerConnections.forEach((pc) => {
+    this.peerConnections.forEach((pc, peerId) => {
       const senders = pc.getSenders();
+      let needsRenegotiation = false;
       stream.getTracks().forEach((track) => {
         const sender = senders.find((s) => s.track?.kind === track.kind);
         if (sender) {
-          sender.replaceTrack(track);
+          sender.replaceTrack(track).catch((err) => {
+            console.warn('Lỗi replaceTrack:', err);
+          });
         } else {
           try {
             pc.addTrack(track, stream);
+            needsRenegotiation = true;
           } catch (err) {
             console.warn('Lỗi thêm track vào peer:', err);
           }
         }
       });
       this.applyBitrateLimit(pc);
+      if (needsRenegotiation && pc.signalingState === 'stable') {
+        void this.callPeer(peerId, true);
+      }
     });
   }
 
@@ -424,19 +431,24 @@ export class WebRTCConnectionManager {
   }
 
   /** Khởi tạo kết nối tới một peer cụ thể (Tạo SDP Offer) */
-  public async callPeer(peerId: string) {
+  public async callPeer(peerId: string, forceRenegotiate: boolean = false) {
     if (this.destroyed || !peerId || peerId === this.myUserId) return;
     const existing = this.peerConnections.get(peerId);
     if (existing && existing.signalingState !== 'closed') {
-      if (existing.signalingState === 'stable') {
+      if (existing.signalingState === 'stable' && !forceRenegotiate) {
         // Đã kết nối ổn định
+        return;
+      }
+      if (existing.signalingState !== 'stable') {
         return;
       }
     }
 
     try {
       this.makingOfferMap.set(peerId, true);
-      const pc = this.createPeerConnection(peerId);
+      const pc = existing && existing.signalingState !== 'closed'
+        ? existing
+        : this.createPeerConnection(peerId);
       this.peerConnections.set(peerId, pc);
 
       const offer = await pc.createOffer({
@@ -495,18 +507,35 @@ export class WebRTCConnectionManager {
       }
     };
 
-    // Khi nhận được Media Stream từ phía bên kia
+    // Khi nhận được Media Stream từ phía bên kia (gộp audio + video track an toàn, không stop nhầm track khác kind)
     pc.ontrack = (event) => {
-      let remoteStream = event.streams?.[0];
-      if (!remoteStream && event.track) {
-        remoteStream = new MediaStream([event.track]);
+      if (this.destroyed) return;
+      const incomingTracks = event.streams?.[0]?.getTracks?.() ?? (event.track ? [event.track] : []);
+      if (incomingTracks.length === 0) return;
+
+      const previous = this.remoteStreams.get(peerId);
+      const mergedTracks: MediaStreamTrack[] = [];
+
+      if (previous) {
+        previous.getTracks().forEach((existingTrack) => {
+          const isReplaced = incomingTracks.some(
+            (nextTrack) => nextTrack.id === existingTrack.id || nextTrack.kind === existingTrack.kind
+          );
+          if (!isReplaced && existingTrack.readyState !== 'ended') {
+            mergedTracks.push(existingTrack);
+          }
+        });
       }
-      if (remoteStream && !this.destroyed) {
-        const previous = this.remoteStreams.get(peerId);
-        if (previous && previous !== remoteStream) previous.getTracks().forEach(track => track.stop());
-        this.remoteStreams.set(peerId, remoteStream);
-        this.callbacks.onRemoteStream(peerId, remoteStream);
-      }
+
+      incomingTracks.forEach((track) => {
+        if (!mergedTracks.some((t) => t.id === track.id)) {
+          mergedTracks.push(track);
+        }
+      });
+
+      const mergedStream = new MediaStream(mergedTracks);
+      this.remoteStreams.set(peerId, mergedStream);
+      this.callbacks.onRemoteStream(peerId, mergedStream);
     };
 
     // Theo dõi trạng thái kết nối và xử lý ngắt mạng thông minh (ICE Restart + 10s Grace Period)

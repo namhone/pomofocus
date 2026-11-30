@@ -175,7 +175,7 @@ export const LIFE_TRACKS: AmbientTrackConfig[] = [
     id: 'coastal_breeze',
     name: 'Gió Thoảng Ven Biển',
     category: 'life',
-    url: 'https://actions.google.com/sounds/v1/ambiences/crickets_with_distant_traffic.ogg',
+    url: '',
     volume: 0.4,
     isPlaying: false,
     isMuted: false,

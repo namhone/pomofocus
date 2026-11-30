@@ -830,13 +830,45 @@ export const useAudioStore = create<AudioState>((set, get) => {
       }));
 
       if (nextPlaying) {
+        // Kích hoạt AudioContext ngay trong sự kiện chạm của người dùng (bắt buộc cho Android WebView / iOS)
+        const resumePromise = audioMgr.ensureResumed();
+
         const pendingAudio = pendingDisposeAudios.get(id);
         if (pendingAudio) {
           pendingDisposeAudios.delete(id);
           disposeAudioElement(pendingAudio);
         }
 
+        const startSynthFallback = async () => {
+          const resumed = await resumePromise;
+          if (toggleTrackGeneration.get(id) !== gen) return;
+          if (!resumed && !audioMgr.isRunning()) {
+            set({ isAudioBlocked: true });
+          } else {
+            set({ isAudioBlocked: false });
+          }
+          await ambientSynth.playTrack(id, track.volume);
+          if (toggleTrackGeneration.get(id) !== gen) {
+            const latestTrack = get().tracks.find((t) => t.id === id);
+            if (!latestTrack?.isPlaying) {
+              ambientSynth.stopTrack(id);
+            }
+          }
+        };
+
         if (track.url && typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+          let fallbackStarted = false;
+          const triggerFallback = () => {
+            if (fallbackStarted || toggleTrackGeneration.get(id) !== gen) return;
+            fallbackStarted = true;
+            const brokenAudio = activeAudioElements.get(id);
+            if (brokenAudio) {
+              activeAudioElements.delete(id);
+              disposeAudioElement(brokenAudio);
+            }
+            void startSynthFallback();
+          };
+
           try {
             let audio = activeAudioElements.get(id);
             if (!audio) {
@@ -845,13 +877,17 @@ export const useAudioStore = create<AudioState>((set, get) => {
               // TUYỆT ĐỐI KHÔNG GÁN crossOrigin = 'anonymous' để tránh bị chặn CORS từ CDN audio ngoài
               activeAudioElements.set(id, audio);
             }
+            audio.onerror = () => {
+              console.debug(`[useAudioStore] CDN audio error for ${id}, falling back to Web Audio synth`);
+              triggerFallback();
+            };
             audio.volume = 0;
             const playPromise = audio.play();
-            if (playPromise !== undefined && typeof playPromise.catch === 'function') {
-              await playPromise.catch((err) => {
-                console.debug(`[useAudioStore] Audio play caught for ${id}:`, err);
-              });
+            if (playPromise !== undefined && typeof playPromise.then === 'function') {
+              await playPromise;
             }
+
+            if (fallbackStarted) return;
 
             if (toggleTrackGeneration.get(id) !== gen) {
               if (activeAudioElements.get(id) === audio) {
@@ -877,24 +913,12 @@ export const useAudioStore = create<AudioState>((set, get) => {
             }
             fadeAudioElement(audio, 0, targetVol, 220);
           } catch (err) {
-            console.debug(`[useAudioStore] Audio initialization error for ${id}:`, err);
+            console.debug(`[useAudioStore] Audio play failed for ${id}, falling back to synth:`, err);
+            triggerFallback();
           }
         } else {
-          // Tổng hợp âm thanh bằng Web Audio API (Noise Pink/Brown/Blue & Binaural Beats)
-          const resumed = await audioMgr.ensureResumed();
-          if (toggleTrackGeneration.get(id) !== gen) return;
-          if (!resumed && !audioMgr.isRunning()) {
-            set({ isAudioBlocked: true });
-          } else {
-            set({ isAudioBlocked: false });
-          }
-          await ambientSynth.playTrack(id, track.volume);
-          if (toggleTrackGeneration.get(id) !== gen) {
-            const latestTrack = get().tracks.find((t) => t.id === id);
-            if (!latestTrack?.isPlaying) {
-              ambientSynth.stopTrack(id);
-            }
-          }
+          // Tổng hợp âm thanh bằng Web Audio API (Noise Pink/Brown/Blue, Binaural Beats & Procedural DSP)
+          await startSynthFallback();
         }
       } else {
         // Dừng HTMLAudioElement nếu đang chạy với fade-out mượt mà & giải phóng PCM

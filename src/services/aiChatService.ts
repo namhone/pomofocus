@@ -320,34 +320,27 @@ export class AiChatService {
    * Chuyển đổi File sang Base64 và upload lên Supabase Storage
    */
   static async processAttachment(file: File, userId: string): Promise<AiAttachmentInfo> {
-    const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
-    if (file.size > MAX_SIZE_BYTES) {
+    const MAX_RAW_BYTES = 10 * 1024 * 1024; // 10MB trước nén cho ảnh
+    const MAX_BASE64_CHARS = 3_800_000; // Giữ tổng JSON body < 4.5MB (giới hạn Vercel Serverless)
+
+    if (file.size > MAX_RAW_BYTES) {
       throw new Error(`Kích thước file (${(file.size / 1024 / 1024).toFixed(1)}MB) vượt quá giới hạn cho phép (tối đa 10MB).`);
     }
 
-    // Nếu là file ảnh: Tự động nén qua Canvas xuống tối đa 1600px và ~200-300KB
-    let uploadPayload: File | Blob = file;
-    let base64Data: string;
+    const mime = (file.type || '').toLowerCase();
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext);
+    const isSupportedNonImage =
+      mime === 'application/pdf' ||
+      mime.startsWith('text/') ||
+      ['pdf', 'txt', 'md', 'csv', 'json'].includes(ext);
 
-    if (file.type.startsWith('image/')) {
-      try {
-        const compressed = await compressImageClient(file, 1600, 0.8);
-        uploadPayload = compressed.blob;
-        base64Data = compressed.base64;
-      } catch {
-        base64Data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const result = reader.result as string;
-            const commaIdx = result.indexOf(',');
-            resolve(commaIdx !== -1 ? result.substring(commaIdx + 1) : result);
-          };
-          reader.onerror = (e) => reject(e);
-          reader.readAsDataURL(file);
-        });
-      }
-    } else {
-      base64Data = await new Promise<string>((resolve, reject) => {
+    if (!isImage && !isSupportedNonImage) {
+      throw new Error(`Định dạng "${file.name}" chưa được AI hỗ trợ. Vui lòng gửi ảnh (PNG/JPG/WebP), PDF hoặc file văn bản.`);
+    }
+
+    const readAsBase64 = (blob: Blob) =>
+      new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
           const result = reader.result as string;
@@ -355,8 +348,39 @@ export class AiChatService {
           resolve(commaIdx !== -1 ? result.substring(commaIdx + 1) : result);
         };
         reader.onerror = (e) => reject(e);
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(blob);
       });
+
+    // Nếu là file ảnh: Tự động nén qua Canvas xuống tối đa 1600px, nếu vẫn nặng thì ép JPEG 1280px
+    let uploadPayload: File | Blob = file;
+    let base64Data: string;
+    let effectiveMime = file.type || 'application/octet-stream';
+
+    if (isImage) {
+      try {
+        const compressed = await compressImageClient(file, 1600, 0.8);
+        uploadPayload = compressed.blob;
+        base64Data = compressed.base64;
+        if (compressed.blob.type) effectiveMime = compressed.blob.type;
+        if (base64Data.length > MAX_BASE64_CHARS) {
+          const jpegFile = new File([file], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
+          const tighter = await compressImageClient(jpegFile, 1280, 0.72);
+          uploadPayload = tighter.blob;
+          base64Data = tighter.base64;
+          effectiveMime = 'image/jpeg';
+        }
+      } catch {
+        base64Data = await readAsBase64(file);
+      }
+    } else {
+      base64Data = await readAsBase64(file);
+    }
+
+    if (base64Data.length > MAX_BASE64_CHARS) {
+      const approxMb = (file.size / (1024 * 1024)).toFixed(1);
+      throw new Error(
+        `File "${file.name}" (${approxMb}MB) vượt quá giới hạn truyền tải của máy chủ AI (tối đa ~2.8MB cho PDF/tài liệu). Vui lòng nén nhỏ hoặc tách trang trước khi gửi.`
+      );
     }
 
     // Upload lên bucket ai-attachments
@@ -366,7 +390,7 @@ export class AiChatService {
       const storagePath = `${userId}/${Date.now()}_${cleanFileName}`;
       const { error: uploadError } = await supabase.storage
         .from('ai-attachments')
-        .upload(storagePath, uploadPayload, { contentType: file.type, upsert: true });
+        .upload(storagePath, uploadPayload, { contentType: effectiveMime, upsert: true });
 
       if (!uploadError) {
         const { data } = supabase.storage.from('ai-attachments').getPublicUrl(storagePath);
@@ -378,7 +402,7 @@ export class AiChatService {
 
     return {
       fileName: file.name,
-      mimeType: file.type || 'application/octet-stream',
+      mimeType: effectiveMime,
       base64Data,
       fileSize: file.size,
       publicUrl

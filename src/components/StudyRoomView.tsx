@@ -2031,7 +2031,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       }
     });
 
-    // Lắng nghe tin nhắn phòng học thời gian thực
+    // Lắng nghe tin nhắn phòng học thời gian thực (Broadcast + Postgres Changes fallback)
     channel.on('broadcast', { event: 'chat-message' }, (payload: any) => {
       const msg = payload?.payload || payload;
       if (msg?.text) {
@@ -2041,6 +2041,38 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         }
       }
     });
+
+    const isUuidRoom = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId);
+    if (isUuidRoom) {
+      channel.on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'room_messages',
+          filter: `room_id=eq.${roomId}`
+        },
+        (payload: any) => {
+          const row = payload?.new;
+          if (!row?.content) return;
+          const senderProfile = Object.values(presenceUsers).find((u: any) => u?.userId === row.sender_user_id);
+          const time = row.created_at
+            ? new Date(row.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+            : new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+          appendMessageSafe({
+            id: row.id,
+            clientMessageId: row.client_message_id,
+            sender: (senderProfile as any)?.name || (row.sender_user_id === user?.id ? participantName : 'Bạn học'),
+            senderId: (senderProfile as any)?.id || row.sender_user_id,
+            text: row.content,
+            time
+          });
+          if (!isChatOpenRef.current && row.sender_user_id !== user?.id) {
+            setHasUnreadChat(true);
+          }
+        }
+      );
+    }
 
     // Lắng nghe trạng thái Mic / Camera / Giơ tay của peer (<50ms tức thì)
     channel.on('broadcast', { event: 'peer-media-state' }, (payload: any) => {
@@ -2217,7 +2249,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     // Dự phòng bắt tay WebRTC với các thành viên trong room.participants
     if (room?.participants) {
       Object.keys(room.participants).forEach((peerId) => {
-        if (peerId !== participantId && participantId < peerId) {
+        if (peerId !== participantId && participantId > peerId) {
           manager.callPeer(peerId);
         }
       });
@@ -2648,7 +2680,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     // Phát sóng tin nhắn thời gian thực qua Supabase và BroadcastChannel
     try {
-      channelRef.current?.send({
+      void channelRef.current?.send({
         type: 'broadcast',
         event: 'chat-message',
         payload: newMsg
@@ -2660,6 +2692,22 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       });
     } catch {
       // Ignored
+    }
+
+    // Lưu tin nhắn lên Supabase Cloud nếu phòng dùng UUID và đã đăng nhập
+    if (
+      user?.id &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)
+    ) {
+      void Promise.resolve(
+        supabase.rpc('send_room_message', {
+          p_room_id: roomId,
+          p_client_message_id: clientMessageId,
+          p_content: text
+        })
+      ).catch(() => {
+        // Bỏ qua nếu khách chưa có membership DB; broadcast vẫn đã gửi
+      });
     }
   };
 
@@ -4091,6 +4139,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           <aside
             data-testid="mobile-chat-bottom-sheet"
             className={`w-full md:w-80 lg:w-96 border-l border-zinc-800 bg-zinc-950 flex-col fixed md:relative right-0 top-0 bottom-0 z-50 md:z-20 h-full overflow-hidden shadow-2xl transition-all duration-300 shrink-0 ${isChatOpen ? 'flex' : 'hidden md:flex'}`}
+            style={{
+              paddingTop: 'max(0px, env(safe-area-inset-top, 0px))',
+            }}
           >
             {/* 1. Header cố định */}
             <div className="h-14 shrink-0 border-b border-zinc-800 px-4 flex items-center justify-between bg-zinc-900/50">
@@ -4130,7 +4181,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs overscroll-contain"
             >
               {messages.map((m, i) => {
-                const isMe = m.sender === participantName || m.sender === user?.displayName || m.sender === 'Bạn';
+                const isMe = m.senderId
+                  ? m.senderId === participantId
+                  : m.sender === participantName || m.sender === user?.displayName || m.sender === 'Bạn';
                 return (
                   <div key={m.id || m.clientMessageId || `${m.sender}_${i}`} className={`flex flex-col gap-0.5 ${isMe ? 'items-end' : 'items-start'}`}>
                     <div className="flex items-center gap-2 text-[10px] text-zinc-400 px-1">
@@ -4152,7 +4205,13 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             </div>
 
             {/* 3. Footer ô nhập cố định ở đáy */}
-            <form onSubmit={handleSendMessage} className="shrink-0 p-3 border-t border-zinc-800 flex gap-2 bg-zinc-950">
+            <form
+              onSubmit={handleSendMessage}
+              className="shrink-0 p-3 border-t border-zinc-800 flex gap-2 bg-zinc-950"
+              style={{
+                paddingBottom: 'calc(12px + max(env(safe-area-inset-bottom, 0px), var(--sab-native, 0px)))',
+              }}
+            >
               <input
                 type="text"
                 value={inputMsg}
@@ -4197,7 +4256,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 }
           }
         >
-        <div className="flex items-center justify-between gap-0.5 sm:gap-1.5 p-1 sm:p-2 landscape:p-1 rounded-2xl bg-zinc-950/95 border border-white/10 backdrop-blur-xl shadow-2xl w-full max-w-lg md:w-auto relative">
+        <div className="flex items-center justify-around sm:justify-between gap-1 sm:gap-1.5 p-1.5 sm:p-2 landscape:p-1 rounded-2xl bg-zinc-950/95 border border-white/10 backdrop-blur-xl shadow-2xl w-full max-w-lg md:w-auto relative">
           {/* Micro */}
           <button
             type="button"
@@ -4212,7 +4271,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               setMicEnabled(!micEnabled);
               showBetaP2PNotice();
             }}
-            className={`flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
+            className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
               !canManage && room?.settings?.allow_mic === false
                 ? 'bg-neutral-800 text-zinc-400 cursor-not-allowed opacity-60'
                 : micEnabled
@@ -4227,7 +4286,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 : 'Bật Micro'
             }
           >
-            {micEnabled ? <Mic size={16} className="sm:w-[18px] sm:h-[18px]" /> : <MicOff size={16} className="sm:w-[18px] sm:h-[18px]" />}
+            {micEnabled ? <Mic size={18} /> : <MicOff size={18} />}
           </button>
 
           {/* Camera */}
@@ -4238,15 +4297,15 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               setCameraEnabled(!cameraEnabled);
               showBetaP2PNotice();
             }}
-            className={`flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
+            className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
               cameraEnabled ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-rose-500 text-white'
             }`}
             title={cameraEnabled ? 'Tắt Camera' : 'Bật Camera'}
           >
-            {cameraEnabled ? <Video size={16} className="sm:w-[18px] sm:h-[18px]" /> : <VideoOff size={16} className="sm:w-[18px] sm:h-[18px]" />}
+            {cameraEnabled ? <Video size={18} /> : <VideoOff size={18} />}
           </button>
 
-          {/* Chia sẻ màn hình */}
+          {/* Chia sẻ màn hình (Desktop/Tablet) */}
           <button
             type="button"
             data-testid="btn-room-screen"
@@ -4259,7 +4318,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               }
               handleToggleScreenShare();
             }}
-            className={`flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
+            className={`hidden sm:flex min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer items-center justify-center shrink-0 ${
               !canManage && room?.settings?.allow_screen_share === false
                 ? 'bg-neutral-800 text-zinc-400 cursor-not-allowed opacity-60'
                 : isScreenSharing
@@ -4274,7 +4333,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 : 'Chia sẻ màn hình'
             }
           >
-            {isScreenSharing ? <MonitorOff size={16} className="sm:w-[18px] sm:h-[18px]" /> : <Monitor size={16} className="sm:w-[18px] sm:h-[18px]" />}
+            {isScreenSharing ? <MonitorOff size={18} /> : <Monitor size={18} />}
           </button>
 
           {/* Giơ tay phát biểu */}
@@ -4282,17 +4341,17 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             type="button"
             data-testid="btn-room-hand"
             onClick={() => setIsHandRaised(!isHandRaised)}
-            className={`flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
+            className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
               isHandRaised ? 'bg-zinc-700 text-white font-bold shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white'
             }`}
             title={isHandRaised ? 'Hạ tay xuống' : 'Giơ tay phát biểu'}
             aria-label="Giơ tay phát biểu"
           >
-            <Hand size={16} className="sm:w-[18px] sm:h-[18px]" />
+            <Hand size={18} />
           </button>
 
-          {/* Reactions Trigger Popup */}
-          <div className="relative flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial flex items-center justify-center shrink-0">
+          {/* Reactions Trigger Popup (Tablet/Desktop; Mobile dùng trong ngăn kéo Chat) */}
+          <div className="relative hidden sm:flex min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 items-center justify-center shrink-0">
             <button
               type="button"
               data-testid="btn-room-reactions"
@@ -4300,7 +4359,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               className="w-full h-full rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center"
               title="Thả cảm xúc"
             >
-              <Smile size={16} className="sm:w-[18px] sm:h-[18px]" />
+              <Smile size={18} />
             </button>
             {isReactionsMenuOpen && (
               <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 p-2 rounded-2xl bg-neutral-900 border border-white/15 shadow-2xl flex items-center gap-1.5 z-50">
@@ -4329,12 +4388,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               setIsChatOpen(!isChatOpen);
               setHasUnreadChat(false);
             }}
-            className={`flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:hidden rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer relative flex items-center justify-center shrink-0 ${
+            className={`min-w-[44px] min-h-[44px] h-11 md:hidden rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer relative flex items-center justify-center shrink-0 ${
               isChatOpen ? 'bg-white text-zinc-950 font-bold shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white'
             }`}
             title="Trò chuyện phòng học"
           >
-            <MessageSquare size={16} className="sm:w-[18px] sm:h-[18px]" />
+            <MessageSquare size={18} />
             {hasUnreadChat && !isChatOpen && (
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-zinc-950 animate-pulse" />
             )}
@@ -4368,10 +4427,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               setActiveSettingsTab('av');
               setIsDeviceModalOpen(true);
             }}
-            className="flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0"
+            className="min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0"
             title="Cài đặt camera & micro"
           >
-            <Settings size={16} className="sm:w-[18px] sm:h-[18px]" />
+            <Settings size={18} />
           </button>
 
           {/* YouTube Study Beats Button (Desktop only on dock) */}
@@ -4384,7 +4443,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             }`}
             title="YouTube Lofi beats (phát cùng nhau)"
           >
-            <Music size={16} className="sm:w-[18px] sm:h-[18px]" />
+            <Music size={18} />
           </button>
 
           {/* Mobile Quick Leave Button */}
@@ -4392,10 +4451,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             type="button"
             data-testid="btn-room-leave-mobile"
             onClick={handleLeaveRoom}
-            className="flex-1 min-w-0 max-w-[42px] h-9 sm:h-10 md:w-11 md:h-11 md:flex-initial rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:bg-rose-500 hover:text-white transition cursor-pointer md:hidden flex items-center justify-center shrink-0"
+            className="min-w-[44px] min-h-[44px] h-11 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:bg-rose-500 hover:text-white transition cursor-pointer md:hidden flex items-center justify-center shrink-0"
             title="Rời phòng học"
           >
-            <X size={16} className="sm:w-[18px] sm:h-[18px]" />
+            <X size={18} />
           </button>
         </div>
       </div>
