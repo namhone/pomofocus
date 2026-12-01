@@ -716,7 +716,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       
       {/* Widget Content Body: Giữ mount trong DOM để bảo toàn state, bộ đếm, form input khi thu nhỏ */}
       <div
-        className={`relative min-h-0 flex-1 overflow-x-hidden overscroll-contain ${
+        className={`relative min-h-0 flex-1 ${
           isCollapsed && !isMedia ? 'hidden' : 'flex flex-col'
         } ${
           isMedia ? 'p-0 overflow-hidden' : id === 'notes' || id === 'spaces' ? 'p-0' : density === 'compact' ? 'p-3' : 'p-3.5 sm:p-4'
@@ -724,8 +724,8 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           id === 'timer'
             ? 'overflow-visible items-center justify-start w-full h-auto min-h-fit'
             : isMedia
-            ? 'overflow-hidden'
-            : 'overflow-y-auto'
+            ? 'overflow-hidden overscroll-contain'
+            : 'overflow-x-hidden overflow-y-auto overscroll-contain'
         }`}
       >
         {children}

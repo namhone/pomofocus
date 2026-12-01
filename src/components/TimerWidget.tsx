@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw, RefreshCw, SkipForward, Bell, Target, Sparkles } from 'lucide-react';
+import { Play, Pause, RotateCcw, StepBack, SkipForward, Bell, Target, Sparkles } from 'lucide-react';
 import { useTimerStore } from '../stores/useTimerStore';
 import { TimerPhase } from '../types/timer';
 import { haptics } from '../utils/haptics';
@@ -70,20 +70,20 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
     switch (p) {
       case 'pomodoro':
         return {
-          bg: 'bg-white/[0.02] border-white/[0.08] text-white shadow-inner',
-          activeTab: 'bg-gradient-to-b from-white/[0.14] to-white/[0.07] border border-white/10 border-t-white/20 text-white shadow-sm',
+          bg: 'bg-white/[0.03] text-white',
+          activeTab: 'bg-white/[0.14] text-white shadow-sm ring-1 ring-white/15',
           label: 'Tập trung'
         };
       case 'short_break':
         return {
-          bg: 'bg-white/[0.02] border-white/[0.08] text-white shadow-inner',
-          activeTab: 'bg-gradient-to-b from-white/[0.14] to-white/[0.07] border border-white/10 border-t-white/20 text-white shadow-sm',
+          bg: 'bg-white/[0.03] text-white',
+          activeTab: 'bg-white/[0.14] text-white shadow-sm ring-1 ring-white/15',
           label: 'Nghỉ ngắn'
         };
       case 'long_break':
         return {
-          bg: 'bg-white/[0.02] border-white/[0.08] text-white shadow-inner',
-          activeTab: 'bg-gradient-to-b from-white/[0.14] to-white/[0.07] border border-white/10 border-t-white/20 text-white shadow-sm',
+          bg: 'bg-white/[0.03] text-white',
+          activeTab: 'bg-white/[0.14] text-white shadow-sm ring-1 ring-white/15',
           label: 'Nghỉ dài'
         };
     }
@@ -92,26 +92,43 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
   const currentPhaseStyle = getPhaseStyles(phase);
 
   return (
-    <div className={`pomo-glass rounded-2xl liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} flex w-full h-auto min-h-fit overflow-visible flex-col justify-between items-center select-none ${isEmbeddedInZen ? 'max-w-md' : 'max-w-full'}`}>
+    <div className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} flex w-full h-auto min-h-fit overflow-visible flex-col justify-between items-center select-none ${isEmbeddedInZen ? 'max-w-md' : 'max-w-full py-0.5'}`}>
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="timer-phase-announcement">
         {currentPhaseStyle.label}. Hiệp {currentRound} / {settings.roundsBeforeLongBreak}. {status === 'running' ? 'Đang chạy' : status === 'paused' ? 'Tạm dừng' : 'Chờ bắt đầu'}
       </span>
       <div className={isEmbeddedInZen ? 'w-full rounded-[20px] border-t border-t-white/[0.24] border-x border-x-white/[0.10] border-b border-b-white/[0.05] bg-[rgba(12,15,22,0.45)] p-6 shadow-2xl backdrop-blur-2xl backdrop-saturate-[180%]' : 'w-full flex flex-col justify-between h-auto min-h-fit overflow-visible'}>
         {/* Header Indicators */}
-        <div className="flex items-center justify-between text-xs text-neutral-300 mb-2 select-none">
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs text-neutral-300 pt-1 pb-1.5 mb-2 select-none">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span data-testid="leader-indicator" className="sr-only">{isLeader ? 'Leader Tab' : 'Follower Tab'}</span>
             <span
               data-testid="round-indicator"
-              className="rounded-full bg-white/[0.06] border border-white/10 border-t-white/20 px-2 py-0.5 text-[10px] font-medium text-white min-h-[24px] inline-flex items-center"
+              className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] leading-snug font-medium text-white min-h-[26px] inline-flex items-center whitespace-nowrap"
             >
               Hiệp {currentRound} / {settings.roundsBeforeLongBreak}
             </span>
+            <button
+              type="button"
+              data-testid="timer-reset-cycle-btn"
+              onClick={() => {
+                haptics.impact('medium');
+                soundEffects.playClick();
+                resetCycle();
+              }}
+              title={`Bắt đầu lại chu kỳ (Hiệp 1/${settings.roundsBeforeLongBreak})`}
+              aria-label={`Bắt đầu lại chu kỳ (Hiệp 1/${settings.roundsBeforeLongBreak})`}
+              className="group relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 cursor-pointer focus-visible:outline-none"
+            >
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] group-hover:bg-white/[0.12] group-active:scale-95 border border-white/[0.10] group-focus-visible:ring-2 group-focus-visible:ring-white/40 px-2 py-0.5 min-h-[26px] text-[10.5px] leading-snug font-medium text-zinc-300 group-hover:text-white transition-all whitespace-nowrap">
+                <StepBack size={11} />
+                <span>Về hiệp 1</span>
+              </span>
+            </button>
           </div>
 
           <span
             data-testid="status-indicator"
-            className="font-medium text-[10px] text-neutral-300"
+            className="font-medium text-[11px] leading-snug text-neutral-300 py-0.5 whitespace-nowrap shrink-0"
           >
             {status === 'running' ? 'Đang chạy' : status === 'paused' ? 'Tạm dừng' : 'Chờ bắt đầu'}
           </span>
@@ -143,7 +160,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
         )}
 
         {/* Phase Selector Segmented Control (Hiển thị trọn vẹn 100%, không bị chém cụt) */}
-        <div className="flex flex-nowrap overflow-x-auto scrollbar-none gap-1 p-1 rounded-2xl bg-black/25 border border-white/5 mb-2 min-h-[30px] items-stretch select-none">
+        <div className="flex flex-nowrap overflow-x-auto scrollbar-none gap-1 p-1 rounded-full bg-white/[0.05] mb-2.5 min-h-[34px] items-stretch select-none">
           {(['pomodoro', 'short_break', 'long_break'] as TimerPhase[]).map((p) => {
             const isActive = phase === p;
             const style = getPhaseStyles(p);
@@ -172,7 +189,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
 
         {/* Timer Display Area (Specular Highlight + Tabular Figures Không Rung) */}
         <div
-          className={`relative isolate w-full flex flex-col items-center justify-center rounded-2xl border py-2 px-3 text-center transition-all duration-300 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] ${currentPhaseStyle.bg} ${status === 'running' && !isEcoMode ? 'animate-zen-breathe' : ''}`}
+          className={`relative isolate w-full flex flex-col items-center justify-center rounded-2xl py-2.5 px-3 text-center transition-all duration-300 ${currentPhaseStyle.bg} ${status === 'running' && !isEcoMode ? 'animate-zen-breathe' : ''}`}
         >
           {!isEcoMode && <div aria-hidden="true" data-testid="timer-ambient-glow" className="liquid-ambient absolute inset-0 rounded-2xl pointer-events-none -z-10 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.06),transparent_72%)]" />}
           <div
@@ -299,20 +316,6 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
           </button>
 
           <button
-            data-testid="timer-reset-cycle-btn"
-            onClick={() => {
-              haptics.impact('medium');
-              soundEffects.playClick();
-              resetCycle();
-            }}
-            title={`Bắt đầu lại chu kỳ (Hiệp 1/${settings.roundsBeforeLongBreak})`}
-            aria-label={`Bắt đầu lại chu kỳ (Hiệp 1/${settings.roundsBeforeLongBreak})`}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-white/5 hover:bg-white/10 active:scale-90 border border-white/10 hover:border-white/25 text-zinc-300 hover:text-white flex items-center justify-center transition-all duration-150 shrink-0 shadow-sm backdrop-blur-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-          >
-            <RefreshCw size={20} className="w-5 h-5 -translate-y-[0.5px] text-zinc-400" />
-          </button>
-
-          <button
             data-testid="timer-skip-btn"
             onClick={() => {
               haptics.impact('light');
@@ -356,10 +359,10 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
 
         {/* Quick Settings Panel (chỉ hiển thị ở Workspace thường, ẩn trong Zen Mode) */}
         {!isEmbeddedInZen && !aiOpen && (
-          <div className="mt-2 border-t border-white/[0.08] pt-1.5 pb-0.5 text-xs text-neutral-300 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-neutral-200 text-[10.5px] flex items-center gap-1.5">
-                <span>25m • 5m • 15m</span>
+          <div className="mt-2.5 border-t border-white/[0.08] pt-2.5 pb-1.5 text-xs text-neutral-300 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-neutral-200 text-[11px] leading-snug flex items-center gap-1.5 whitespace-nowrap">
+                <span>{settings.pomodoroMinutes} phút • {settings.shortBreakMinutes} phút • {settings.longBreakMinutes} phút</span>
               </span>
               <button
                 data-testid="btn-request-notification"
@@ -368,15 +371,15 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
                   soundEffects.playClick();
                   requestNotificationPermission();
                 }}
-                className="text-[10.5px] text-zinc-400 hover:text-white underline cursor-pointer inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 rounded px-1"
+                className="text-[11px] leading-snug text-zinc-400 hover:text-white underline cursor-pointer inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 rounded px-1.5 min-h-[44px] -my-2.5 whitespace-nowrap shrink-0"
               >
                 <Bell size={11} />
                 <span>Bật thông báo</span>
               </button>
             </div>
 
-            <p className="text-[11px] text-zinc-300">Thời lượng phiên học được điều chỉnh trong Cài đặt.</p>
-            <div className="flex items-center justify-between pt-1">
+            <p className="text-[11px] leading-snug text-zinc-300">Thời lượng phiên học được điều chỉnh trong Cài đặt.</p>
+            <div className="flex items-center justify-between pt-0.5 pb-0.5">
               <label className="flex items-center gap-2.5 cursor-pointer select-none group py-0.5">
                 <div className="relative flex items-center justify-center">
                   {/* Input ẩn nguyên bản bảo đảm accessibility & form state */}

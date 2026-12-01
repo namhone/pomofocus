@@ -66,12 +66,13 @@ describe('Empirical Challenger v6.4.1: Responsive Anti-Wrap & Liquid Glass Icon-
         expect(rowClass).toContain('w-full');
         expect(rowClass).toContain('select-none');
 
-        // 2. Auxiliary buttons must be exactly 44x44px Icon-Only squares with shrink-0
+        // 2. Primary control row auxiliary buttons must be 44x44px Icon-Only squares with shrink-0
+        //    while cycleBtn ("Về hiệp 1") lives compactly beside round-indicator with 44px touch box
         const resetBtn = screen.getByTestId('timer-reset-btn');
         const cycleBtn = screen.getByTestId('timer-reset-cycle-btn');
         const skipBtn = screen.getByTestId('timer-skip-btn');
 
-        [resetBtn, cycleBtn, skipBtn].forEach((btn) => {
+        [resetBtn, skipBtn].forEach((btn) => {
           const cls = btn.className;
           expect(cls).toContain('w-11');
           expect(cls).toContain('h-11');
@@ -84,6 +85,10 @@ describe('Empirical Challenger v6.4.1: Responsive Anti-Wrap & Liquid Glass Icon-
           // Icon-Only check: No visible text content outside svg icons
           expect(btn.textContent?.trim()).toBe('');
         });
+
+        expect(cycleBtn.className).toContain('min-w-[44px]');
+        expect(cycleBtn.className).toContain('min-h-[44px]');
+        expect(cycleBtn.textContent?.trim()).toContain('Về hiệp 1');
 
         // 3. Native Tooltips and WCAG aria-labels check
         expect(resetBtn.getAttribute('title')).toBe('Đặt lại hiệp này');
