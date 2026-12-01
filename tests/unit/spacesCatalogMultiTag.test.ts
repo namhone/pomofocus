@@ -77,4 +77,36 @@ describe('Spaces Catalog Schema & Multi-Tag Filtering', () => {
     const freeOnly = filterSpacesCatalog(items, { tier: 'free' });
     expect(freeOnly.every((i) => !i.isPro)).toBe(true);
   });
+
+  it('excludes macro/close-up tokens across all titles and tags to favor wide establishing scenes', () => {
+    const bannedMacroTokens = [
+      'macro',
+      'bokeh',
+      'twig',
+      'petals',
+      'latte art',
+      'espresso',
+      'coffee beans',
+      'open book',
+      'book pages',
+      'raindrop',
+      'droplet',
+      'droplets',
+      'flower background',
+      'flower wallpaper',
+      'old books',
+      'stack of books',
+      'hạt cà phê',
+      'tách cà phê',
+      'cuốn sách mở',
+    ];
+    for (const item of items) {
+      const haystack = ` ${item.tags.join(' ').toLowerCase()} ${item.title.toLowerCase()} `;
+      for (const token of bannedMacroTokens) {
+        const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const hit = new RegExp(`(?:^|[,\\s/_-])${escaped}(?:$|[,\\s/_-])`, 'i').test(haystack);
+        expect(hit, `Unexpected macro token "${token}" in ${item.id} (${item.title})`).toBe(false);
+      }
+    }
+  });
 });

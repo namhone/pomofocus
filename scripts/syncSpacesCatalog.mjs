@@ -157,13 +157,87 @@ const BLACKLIST_TOKENS = [
   'mockup',
   'cartoon',
   'medical',
+  'macro',
+  'bokeh',
+  'twig',
+  'branch',
+  'petal',
+  'petals',
+  'still life',
+  'coffee beans',
+  'latte art',
+  'espresso',
+  'mug',
+  'cup',
+  'saucer',
+  'open book',
+  'book pages',
+  'droplet',
+  'droplets',
+  'water drop',
+  'raindrop',
+  'leaf',
+  'texture',
+  'pattern',
+  'isolated',
+  'blooming branch',
+  'flower head',
+  'flower background',
+  'flower wallpaper',
+  'white petals',
+  'ornamental cherry',
+  'old books',
+  'stack of books',
+  'christmas background',
+  'desktop backgrounds',
+  'lettering',
+  'calligraphy',
+  'neon sign',
+  'template',
+  'branding',
+  'manipulation',
+  'artwork',
+  'illustration',
+  'cashier',
+  'grocery store',
+  'supermarket',
+  'tách cà phê',
+  'ly cà phê',
+  'cận cảnh',
+  'hạt cà phê',
+  'cuốn sách mở',
+  'gáy sách',
+  'trang giấy',
+  'giọt sương',
+  'cánh hoa',
+  'cành hoa',
+  'bông hoa',
+  'beans',
+  'cappuccino',
+  'foam',
+  'raindrops',
+  'bindings',
+  'pages',
+  'dew',
+  'roses',
+  'turntable',
+  'rapeseed field',
 ];
 
 function isBlacklistedBackground(rawTags = '', title = '') {
   const haystack = ` ${String(rawTags).toLowerCase()} ${String(title).toLowerCase()} `;
   return BLACKLIST_TOKENS.some((token) => {
     const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // Match whole word or comma/space-delimited phrase (avoid blocking e.g. 'romance' by 'man')
+    // Match whole word or comma/space-delimited phrase
+    return new RegExp(`(?:^|[,\\s/_-])${escaped}(?:$|[,\\s/_-])`, 'i').test(haystack);
+  });
+}
+
+function matchesRequiredSubject(rawTags = '', title = '', requiredTokens = []) {
+  if (!requiredTokens || requiredTokens.length === 0) return true;
+  const haystack = ` ${String(rawTags).toLowerCase()} ${String(title).toLowerCase()} `;
+  return requiredTokens.some((token) => {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`(?:^|[,\\s/_-])${escaped}(?:$|[,\\s/_-])`, 'i').test(haystack);
   });
 }
@@ -174,21 +248,19 @@ function hasValidLandscapeRatio(width, height, minWidth = 1600) {
 }
 
 const WIKI_QUERIES = [
-  { q: 'cherry blossom park japan', tags: ['sakura', 'nature', 'anime'] },
-  { q: 'cozy coffee shop interior', tags: ['cafe', 'lofi', 'window'] },
-  { q: 'scenic train landscape', tags: ['train', 'nature', 'lofi'] },
-  { q: 'rain on window night', tags: ['rain', 'window', 'lofi'] },
-  { q: 'quiet library architecture', tags: ['library', 'lofi', 'minimal'] },
-  { q: 'misty pine forest', tags: ['nature', 'minimal', 'zen'] },
-  { q: 'tokyo night street', tags: ['city', 'cyberpunk', 'night'] },
-  { q: 'ocean sunset horizon', tags: ['beach', 'nature', 'zen'] },
-  { q: 'galaxy milky way night', tags: ['space', 'nature', 'night'] },
-  { q: 'minimalist architecture concrete', tags: ['minimal', 'city', 'study'] },
-  { q: 'aurora borealis northern lights', tags: ['space', 'nature', 'night'] },
-  { q: 'japanese garden waterfall', tags: ['nature', 'anime', 'zen'] },
+  { q: 'kyoto cherry blossom street', tags: ['sakura', 'nature', 'anime'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'] },
+  { q: 'coffee shop interior', tags: ['cafe', 'lofi', 'window'], requireAny: ['cafe', 'coffee', 'bistro'] },
+  { q: 'mountain railway train', tags: ['train', 'nature', 'lofi'], requireAny: ['train', 'railway', 'railroad', 'locomotive'] },
+  { q: 'rainy city street night', tags: ['rain', 'city', 'lofi'], requireAny: ['rain', 'rainy', 'wet'] },
+  { q: 'window mountain view interior', tags: ['window', 'lofi', 'minimal'], requireAny: ['window', 'room', 'interior'] },
+  { q: 'library hall architecture', tags: ['library', 'lofi', 'minimal'], requireAny: ['library', 'reading room'] },
+  { q: 'misty pine forest valley', tags: ['nature', 'minimal', 'zen'], requireAny: ['forest', 'valley', 'mountain', 'pine'] },
+  { q: 'tokyo night skyline', tags: ['city', 'cyberpunk', 'night'], requireAny: ['tokyo', 'skyline', 'city', 'night'] },
+  { q: 'ocean sunset horizon', tags: ['beach', 'nature', 'zen'], requireAny: ['ocean', 'beach', 'sea', 'coast'] },
+  { q: 'milky way galaxy mountain', tags: ['space', 'nature', 'night'], requireAny: ['galaxy', 'milky way', 'stars', 'nebula'] },
 ];
 
-async function fetchWikimediaImages(query, tags, limit = 35) {
+async function fetchWikimediaImages(query, tags, limit = 35, requireAny = []) {
   const params = new URLSearchParams({
     action: 'query',
     generator: 'search',
@@ -215,6 +287,7 @@ async function fetchWikimediaImages(query, tags, limit = 35) {
     if (/NC|ND|SA/i.test(lic)) continue;
     const rawTitle = String(page.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
     if (isBlacklistedBackground(rawTitle, rawTitle)) continue;
+    if (!matchesRequiredSubject(rawTitle, rawTitle, requireAny)) continue;
     const artist = String(info.extmetadata?.Artist?.value || 'Wikimedia Commons')
       .replace(/<[^>]+>/g, '')
       .trim()
@@ -238,7 +311,7 @@ async function fetchPixabayImages(
   apiKey,
   query,
   baseTags,
-  { perPage = 100, page = 1, editorsChoice = false } = {}
+  { perPage = 100, page = 1, editorsChoice = false, requireAny = [], requireWide = [] } = {}
 ) {
   if (!apiKey) return [];
   const params = new URLSearchParams({
@@ -271,13 +344,15 @@ async function fetchPixabayImages(
       .join(' · ')
       .slice(0, 56) || query;
     if (isBlacklistedBackground(rawTagsStr, title)) continue;
+    if (!matchesRequiredSubject(rawTagsStr, title, requireAny)) continue;
+    if (requireWide.length > 0 && !matchesRequiredSubject(rawTagsStr, title, requireWide)) continue;
 
     const hitTags = rawTagsStr
       .split(',')
       .map((t) => t.trim().toLowerCase())
       .filter((t) => t && /^[a-z0-9-]+$/.test(t));
     const mergedTags = [...new Set([...baseTags, ...hitTags])].slice(0, 4);
-    const thumb = String(hit.webformatURL).replace(/_640(\.[a-z]+)$/i, '_340$1');
+    const thumb = String(hit.webformatURL);
     out.push({
       id: `pixabay-img-${hit.id}`,
       title,
@@ -294,7 +369,7 @@ async function fetchPixabayImages(
   return out;
 }
 
-async function fetchPixabayVideos(apiKey, query, baseTags, perPage = 40) {
+async function fetchPixabayVideos(apiKey, query, baseTags, { perPage = 40, requireAny = [], requireWide = [] } = {}) {
   if (!apiKey) return [];
   const params = new URLSearchParams({
     key: apiKey,
@@ -327,6 +402,8 @@ async function fetchPixabayVideos(apiKey, query, baseTags, perPage = 40) {
       .join(' · ')
       .slice(0, 52) || `${query} (Video)`;
     if (isBlacklistedBackground(rawTagsStr, title)) continue;
+    if (!matchesRequiredSubject(rawTagsStr, title, requireAny)) continue;
+    if (requireWide.length > 0 && !matchesRequiredSubject(rawTagsStr, title, requireWide)) continue;
 
     const hitTags = rawTagsStr
       .split(',')
@@ -455,18 +532,23 @@ async function fetchKeylessVideos() {
   return out;
 }
 
-async function verifyUrl(url) {
+async function verifyUrl(url, attempt = 0) {
   if (url.startsWith('/') || url.startsWith('#') || url.startsWith('linear-gradient')) return true;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 8000);
   try {
-    let res = await fetch(url, { method: 'HEAD', signal: ctrl.signal });
+    const headers = { 'User-Agent': 'PomoFocusCatalogSync/1.0 (https://pomofocus-workspace.vercel.app)' };
+    let res = await fetch(url, { method: 'HEAD', headers, signal: ctrl.signal });
     if (res.status === 405 || res.status === 403) {
       res = await fetch(url, {
         method: 'GET',
-        headers: { Range: 'bytes=0-64' },
+        headers: { ...headers, Range: 'bytes=0-64' },
         signal: ctrl.signal,
       });
+    }
+    if (res.status === 429 && attempt < 2) {
+      await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
+      return verifyUrl(url, attempt + 1);
     }
     return res.status >= 200 && res.status < 300;
   } catch {
@@ -476,7 +558,7 @@ async function verifyUrl(url) {
   }
 }
 
-async function verifyPool(items, concurrency = 20) {
+async function verifyPool(items, concurrency = 10) {
   const results = new Array(items.length);
   let idx = 0;
   async function worker() {
@@ -484,7 +566,18 @@ async function verifyPool(items, concurrency = 20) {
       const i = idx++;
       const item = items[i];
       const thumbOk = await verifyUrl(item.thumbnailUrl);
-      const urlOk = item.url === item.thumbnailUrl ? thumbOk : await verifyUrl(item.url);
+      if (!thumbOk) {
+        results[i] = null;
+        continue;
+      }
+      const isSameOriginPixabayImg =
+        item.id.startsWith('pixabay-img-') &&
+        item.thumbnailUrl.includes('pixabay.com/get/') &&
+        item.url.includes('pixabay.com/get/');
+      const urlOk =
+        item.url === item.thumbnailUrl || isSameOriginPixabayImg
+          ? thumbOk
+          : await verifyUrl(item.url);
       results[i] = thumbOk && urlOk ? item : null;
     }
   }
@@ -526,16 +619,17 @@ async function main() {
   // 3. Unsplash API (ưu tiên nếu có UNSPLASH_ACCESS_KEY)
   if (env.UNSPLASH_ACCESS_KEY) {
     const unsplashQueries = [
-      { q: 'cherry blossom park', tags: ['sakura', 'nature'] },
-      { q: 'cozy coffee shop interior', tags: ['cafe', 'lofi'] },
-      { q: 'scenic train landscape', tags: ['train', 'nature'] },
-      { q: 'rain on window night', tags: ['rain', 'window'] },
-      { q: 'quiet library architecture', tags: ['library', 'lofi'] },
-      { q: 'tokyo night street', tags: ['cyberpunk', 'city'] },
-      { q: 'minimalist dark desk', tags: ['minimal', 'lofi'] },
-      { q: 'misty pine forest', tags: ['nature', 'minimal'] },
-      { q: 'ocean sunset horizon', tags: ['beach', 'nature'] },
-      { q: 'galaxy milky way night', tags: ['space', 'nature'] },
+      { q: 'kyoto cherry blossom street', tags: ['sakura', 'nature'] },
+      { q: 'mount fuji cherry blossoms landscape', tags: ['sakura', 'nature'] },
+      { q: 'cozy coffee shop interior wide', tags: ['cafe', 'lofi'] },
+      { q: 'scenic mountain railway landscape', tags: ['train', 'nature'] },
+      { q: 'rainy city street night view', tags: ['rain', 'city'] },
+      { q: 'quiet library hall architecture', tags: ['library', 'lofi'] },
+      { q: 'tokyo night street skyline', tags: ['cyberpunk', 'city'] },
+      { q: 'minimalist interior window view', tags: ['minimal', 'window'] },
+      { q: 'misty pine forest valley', tags: ['nature', 'minimal'] },
+      { q: 'ocean sunset coastline horizon', tags: ['beach', 'nature'] },
+      { q: 'galaxy milky way mountain landscape', tags: ['space', 'nature'] },
     ];
     const uBatches = await Promise.all(
       unsplashQueries.map((u) => fetchUnsplashApiImages(env.UNSPLASH_ACCESS_KEY, u.q, u.tags, 30, 2))
@@ -543,40 +637,100 @@ async function main() {
     candidates.push(...uBatches.flat());
   }
 
-  // 4. Pixabay Images & Videos (image_type=photo, orientation=horizontal, order=popular, min_width=1920, ưu tiên editors_choice + likes>=40/downloads>=500)
+  // 4. Pixabay Images & Videos — Toàn cảnh / Khung cảnh rộng (Wide Establishing Scenes)
   if (env.PIXABAY_API_KEY) {
+    const WIDE_CONTEXT = [
+      'street', 'road', 'avenue', 'lane', 'path', 'trail', 'alley', 'park', 'garden',
+      'river', 'canal', 'lake', 'bridge', 'temple', 'pagoda', 'castle', 'shrine',
+      'landscape', 'scenery', 'architecture', 'city', 'town', 'village', 'building',
+      'interior', 'interior design', 'hall', 'room', 'station', 'railway', 'railroad',
+      'tracks', 'rail track', 'skyline', 'coast', 'coastline', 'beach', 'shore',
+      'forest', 'valley', 'mountain', 'mountains', 'aurora', 'galaxy', 'milky way',
+      'nebula', 'bookstore', 'cafeteria', 'tables', 'chairs', 'bistro', 'terrace',
+      'cabin', 'island', 'ocean', 'sea', 'waterfall', 'hills', 'kyoto', 'tokyo', 'paris',
+    ];
     const pixabayQueries = [
-      { q: 'cherry blossom park', tags: ['sakura', 'nature'] },
-      { q: 'cozy coffee shop interior', tags: ['cafe', 'lofi'] },
-      { q: 'scenic train landscape', tags: ['train', 'nature'] },
-      { q: 'rain on window night', tags: ['rain', 'window'] },
-      { q: 'wooden desk window view', tags: ['window', 'lofi'] },
-      { q: 'quiet library architecture', tags: ['library', 'lofi'] },
-      { q: 'misty pine forest', tags: ['nature', 'minimal'] },
-      { q: 'tokyo night street', tags: ['city', 'cyberpunk'] },
-      { q: 'ocean sunset horizon', tags: ['beach', 'nature'] },
-      { q: 'minimalist dark desk', tags: ['lofi', 'minimal'] },
-      { q: 'galaxy milky way night', tags: ['space', 'nature'] },
-      { q: 'cyberpunk neon street', tags: ['cyberpunk', 'city'] },
-      { q: 'minimalist concrete architecture', tags: ['minimal', 'city'] },
-      { q: 'autumn forest mist', tags: ['nature', 'anime'] },
-      { q: 'northern lights aurora sky', tags: ['space', 'nature'] },
-      { q: 'snowy mountain landscape', tags: ['nature', 'minimal'] },
-      { q: 'japanese temple autumn', tags: ['anime', 'nature'] },
-      { q: 'mountain lake reflection', tags: ['nature', 'minimal'] },
-      { q: 'cozy cabin forest', tags: ['lofi', 'nature'] },
-      { q: 'city skyline night', tags: ['city', 'cyberpunk'] },
-      { q: 'library bookshelves study', tags: ['library', 'lofi'] },
-      { q: 'coastal waves sunset', tags: ['beach', 'nature'] },
+      // sakura (bắt buộc đúng chủ đề hoa anh đào + có bối cảnh rộng)
+      { q: 'sakura park', tags: ['sakura', 'nature'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'], requireWide: WIDE_CONTEXT },
+      { q: 'cherry blossom park', tags: ['sakura', 'nature'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'], requireWide: WIDE_CONTEXT },
+      { q: 'sakura street japan', tags: ['sakura', 'city'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'], requireWide: WIDE_CONTEXT },
+      { q: 'cherry blossom temple', tags: ['sakura', 'anime'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'], requireWide: WIDE_CONTEXT },
+      { q: 'cherry blossom river', tags: ['sakura', 'nature'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'], requireWide: WIDE_CONTEXT },
+      { q: 'sakura landscape japan', tags: ['sakura', 'nature'], requireAny: ['sakura', 'cherry blossom', 'cherry blossoms'], requireWide: WIDE_CONTEXT },
+      // cafe
+      { q: 'coffee shop interior', tags: ['cafe', 'lofi'], requireAny: ['cafe', 'coffee shop', 'cafeteria', 'bistro'], requireWide: WIDE_CONTEXT },
+      { q: 'cafe street', tags: ['cafe', 'city'], requireAny: ['cafe', 'coffee shop', 'cafeteria', 'bistro'], requireWide: WIDE_CONTEXT },
+      { q: 'cafe interior', tags: ['cafe', 'lofi'], requireAny: ['cafe', 'coffee shop', 'cafeteria', 'bistro'], requireWide: WIDE_CONTEXT },
+      { q: 'paris cafe', tags: ['cafe', 'street'], requireAny: ['cafe', 'coffee shop', 'bistro'], requireWide: WIDE_CONTEXT },
+      { q: 'outdoor cafe terrace', tags: ['cafe', 'city'], requireAny: ['cafe', 'coffee shop', 'bistro', 'terrace'], requireWide: WIDE_CONTEXT },
+      // train
+      { q: 'train landscape', tags: ['train', 'nature'], requireAny: ['train', 'railway', 'railroad', 'locomotive', 'tram'], requireWide: WIDE_CONTEXT },
+      { q: 'railway mountain', tags: ['train', 'nature'], requireAny: ['train', 'railway', 'railroad', 'locomotive', 'rail track', 'railway tracks'], requireWide: WIDE_CONTEXT },
+      { q: 'train station', tags: ['train', 'city'], requireAny: ['train', 'railway', 'station', 'subway', 'tram'], requireWide: ['station', 'platform', 'city', 'architecture', 'railway', 'tracks'] },
+      { q: 'steam train', tags: ['train', 'nature'], requireAny: ['train', 'railway', 'locomotive'], requireWide: WIDE_CONTEXT },
+      // rain & window
+      { q: 'rainy street night', tags: ['rain', 'city'], requireAny: ['rain', 'rainy', 'wet', 'puddle', 'umbrella'], requireWide: ['street', 'city', 'alley', 'road', 'night', 'town', 'building', 'tokyo', 'paris'] },
+      { q: 'rain city', tags: ['rain', 'city'], requireAny: ['rain', 'rainy', 'rainstorm', 'umbrella'], requireWide: WIDE_CONTEXT },
+      { q: 'window room view', tags: ['window', 'lofi'], requireAny: ['window', 'windows'], requireWide: ['room', 'interior', 'interior design', 'architecture', 'cabin', 'house', 'view', 'building'] },
+      { q: 'minimalist interior window', tags: ['window', 'minimal'], requireAny: ['window', 'windows', 'interior'], requireWide: ['room', 'interior', 'interior design', 'architecture', 'living room'] },
+      // library & lofi
+      { q: 'library interior', tags: ['library', 'lofi'], requireAny: ['library', 'bookstore', 'bookcases', 'bookshelves'], requireWide: ['interior', 'interior design', 'architecture', 'room', 'building', 'hall', 'gallery', 'university', 'bookstore', 'study'] },
+      { q: 'bookshelf library', tags: ['library', 'minimal'], requireAny: ['library', 'bookstore', 'bookcases', 'bookshelves'], requireWide: ['interior', 'architecture', 'room', 'building', 'hall', 'university', 'bookstore', 'school'] },
+      { q: 'bookstore interior', tags: ['library', 'lofi'], requireAny: ['library', 'bookstore', 'bookshop', 'bookcases', 'bookshelves'], requireWide: ['interior', 'architecture', 'room', 'building', 'shop', 'store', 'hall'] },
+      { q: 'study room desk', tags: ['lofi', 'minimal'], requireAny: ['study', 'desk', 'room', 'interior'], requireWide: ['room', 'interior', 'interior design', 'home', 'office', 'library'] },
+      { q: 'cozy cabin forest', tags: ['lofi', 'nature'], requireAny: ['cabin', 'cottage', 'chalet'], requireWide: WIDE_CONTEXT },
+      // nature, city, beach, space
+      { q: 'misty forest', tags: ['nature', 'minimal'], requireAny: ['forest', 'woods', 'pine', 'trees'], requireWide: WIDE_CONTEXT },
+      { q: 'autumn forest road', tags: ['nature', 'lofi'], requireAny: ['forest', 'trees', 'woods', 'autumn'], requireWide: ['road', 'path', 'street', 'lane', 'trail', 'valley', 'landscape'] },
+      { q: 'mountain lake', tags: ['nature', 'minimal'], requireAny: ['mountain', 'mountains', 'lake', 'valley'], requireWide: WIDE_CONTEXT },
+      { q: 'waterfall landscape', tags: ['nature', 'zen'], requireAny: ['waterfall', 'river', 'canyon'], requireWide: WIDE_CONTEXT },
+      { q: 'sunset lake', tags: ['nature', 'minimal'], requireAny: ['lake', 'river', 'reflection'], requireWide: WIDE_CONTEXT },
+      { q: 'zen garden japan', tags: ['nature', 'zen'], requireAny: ['garden', 'temple', 'kyoto', 'japan'], requireWide: WIDE_CONTEXT },
+      { q: 'tokyo night street', tags: ['city', 'cyberpunk'], requireAny: ['tokyo', 'japan', 'city', 'street', 'skyline'], requireWide: WIDE_CONTEXT },
+      { q: 'kyoto street night', tags: ['city', 'lofi'], requireAny: ['kyoto', 'japan', 'street', 'alley'], requireWide: WIDE_CONTEXT },
+      { q: 'neon city night', tags: ['cyberpunk', 'city'], requireAny: ['city', 'skyline', 'street', 'neon', 'urban'], requireWide: WIDE_CONTEXT },
+      { q: 'europe old town', tags: ['city', 'street'], requireAny: ['street', 'town', 'city', 'alley', 'architecture'], requireWide: WIDE_CONTEXT },
+      { q: 'ocean sunset', tags: ['beach', 'nature'], requireAny: ['ocean', 'sea', 'beach', 'coast'], requireWide: WIDE_CONTEXT },
+      { q: 'tropical beach', tags: ['beach', 'nature'], requireAny: ['beach', 'ocean', 'coast', 'island'], requireWide: WIDE_CONTEXT },
+      { q: 'ocean cliff coast', tags: ['beach', 'nature'], requireAny: ['ocean', 'sea', 'coast', 'coastline', 'cliff'], requireWide: WIDE_CONTEXT },
+      { q: 'milky way mountain', tags: ['space', 'nature'], requireAny: ['milky way', 'galaxy', 'stars', 'night sky'], requireWide: WIDE_CONTEXT },
+      { q: 'northern lights', tags: ['space', 'nature'], requireAny: ['aurora', 'northern lights', 'night sky'], requireWide: WIDE_CONTEXT },
+      { q: 'starry night mountain', tags: ['space', 'nature'], requireAny: ['stars', 'milky way', 'night sky', 'galaxy'], requireWide: WIDE_CONTEXT },
+      { q: 'nebula space', tags: ['space', 'minimal'], requireAny: ['nebula', 'galaxy', 'cosmos', 'space'], requireWide: ['nebula', 'galaxy', 'cosmos', 'stars', 'milky way'] },
     ];
     for (let i = 0; i < pixabayQueries.length; i += 4) {
       const batch = pixabayQueries.slice(i, i + 4);
       const res = await Promise.all([
-        ...batch.map((b) => fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, { perPage: 100, page: 1, editorsChoice: true })),
-        ...batch.map((b) => fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, { perPage: 100, page: 1, editorsChoice: false })),
-        ...batch.map((b) => fetchPixabayVideos(env.PIXABAY_API_KEY, b.q, b.tags, 25)),
+        ...batch.map((b) =>
+          fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, {
+            perPage: 100,
+            page: 1,
+            editorsChoice: false,
+            requireAny: b.requireAny,
+            requireWide: b.requireWide,
+          })
+        ),
+        ...batch.filter((_, idx) => (i + idx) % 2 === 0).map((b) =>
+          fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, {
+            perPage: 100,
+            page: 2,
+            editorsChoice: false,
+            requireAny: b.requireAny,
+            requireWide: b.requireWide,
+          })
+        ),
+        ...batch.filter((_, idx) => (i + idx) % 2 === 0).map((b) =>
+          fetchPixabayVideos(env.PIXABAY_API_KEY, b.q, b.tags, {
+            perPage: 30,
+            requireAny: b.requireAny,
+            requireWide: b.requireWide,
+          })
+        ),
       ]);
       candidates.push(...res.flat());
+      if (i + 4 < pixabayQueries.length) {
+        await new Promise((r) => setTimeout(r, 800));
+      }
     }
   }
 
@@ -584,7 +738,7 @@ async function main() {
   const [nasaSpace, nasaEarth, ...wikiBatches] = await Promise.all([
     fetchNasaImages('nebula galaxy stars', ['space', 'nature', 'night'], 25),
     fetchNasaImages('earth aurora from space', ['space', 'nature', 'aurora'], 20),
-    ...WIKI_QUERIES.slice(0, 6).map((w) => fetchWikimediaImages(w.q, w.tags, 25)),
+    ...WIKI_QUERIES.slice(0, 8).map((w) => fetchWikimediaImages(w.q, w.tags, 25, w.requireAny)),
   ]);
   candidates.push(...nasaSpace, ...nasaEarth, ...wikiBatches.flat());
   candidates.push(...(await fetchKeylessVideos()));
@@ -603,8 +757,31 @@ async function main() {
     deduped.push(item);
   }
 
-  console.log(`[syncSpacesCatalog] Verifying ${deduped.length} candidate URLs for HTTP 200...`);
-  const verified = await verifyPool(deduped, 20);
+  // Cap deduped pool cleanly to ~1,450 highest-scored items (balanced across all themes) before HTTP verification
+  const balancedPool = [];
+  const pickedSet = new Set();
+  for (const theme of CORE_THEMES) {
+    let count = 0;
+    for (const item of deduped) {
+      if (pickedSet.has(item.id)) continue;
+      if (item.tags.includes(theme)) {
+        balancedPool.push(item);
+        pickedSet.add(item.id);
+        count++;
+        if (count >= 60) break;
+      }
+    }
+  }
+  for (const item of deduped) {
+    if (balancedPool.length >= 1450) break;
+    if (!pickedSet.has(item.id)) {
+      balancedPool.push(item);
+      pickedSet.add(item.id);
+    }
+  }
+
+  console.log(`[syncSpacesCatalog] Verifying ${balancedPool.length} (from ${deduped.length} deduped) URLs for HTTP 200...`);
+  const verified = await verifyPool(balancedPool, 10);
 
   // Assign Free vs PRO: ensure >= 100 Free across >= 10 CORE_THEMES (about 10 per theme), rest PRO
   const freeIds = new Set();
