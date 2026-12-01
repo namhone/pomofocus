@@ -129,27 +129,63 @@ async function fetchNasaImages(query, tags, limit = 30) {
   return out;
 }
 
+const BLACKLIST_TOKENS = [
+  'portrait',
+  'face',
+  'selfie',
+  'woman',
+  'man',
+  'girl',
+  'boy',
+  'person',
+  'people',
+  'couple',
+  'business',
+  'office',
+  'meeting',
+  'handshake',
+  'crowd',
+  'wedding',
+  'close-up',
+  'closeup',
+  'food',
+  'coffee cup',
+  'text',
+  'sign',
+  'logo',
+  'banner',
+  'mockup',
+  'cartoon',
+  'medical',
+];
+
+function isBlacklistedBackground(rawTags = '', title = '') {
+  const haystack = ` ${String(rawTags).toLowerCase()} ${String(title).toLowerCase()} `;
+  return BLACKLIST_TOKENS.some((token) => {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Match whole word or comma/space-delimited phrase (avoid blocking e.g. 'romance' by 'man')
+    return new RegExp(`(?:^|[,\\s/_-])${escaped}(?:$|[,\\s/_-])`, 'i').test(haystack);
+  });
+}
+
+function hasValidLandscapeRatio(width, height, minWidth = 1600) {
+  if (!width || !height || width < minWidth) return false;
+  return width / height >= 1.4;
+}
+
 const WIKI_QUERIES = [
-  { q: 'cherry blossom sakura japan', tags: ['sakura', 'nature', 'anime'] },
-  { q: 'coffee shop cafe interior', tags: ['cafe', 'lofi', 'window'] },
-  { q: 'train station railway scenic', tags: ['train', 'city', 'lofi'] },
-  { q: 'rain drops window street', tags: ['rain', 'window', 'lofi'] },
-  { q: 'window desk study room', tags: ['window', 'lofi', 'minimal'] },
-  { q: 'library books reading room', tags: ['library', 'lofi', 'study'] },
-  { q: 'forest mountain lake mist', tags: ['nature', 'minimal', 'zen'] },
-  { q: 'tokyo night neon street', tags: ['city', 'cyberpunk', 'night'] },
-  { q: 'ocean beach sunset waves', tags: ['beach', 'nature', 'zen'] },
-  { q: 'night sky milky way stars', tags: ['space', 'nature', 'night'] },
+  { q: 'cherry blossom park japan', tags: ['sakura', 'nature', 'anime'] },
+  { q: 'cozy coffee shop interior', tags: ['cafe', 'lofi', 'window'] },
+  { q: 'scenic train landscape', tags: ['train', 'nature', 'lofi'] },
+  { q: 'rain on window night', tags: ['rain', 'window', 'lofi'] },
+  { q: 'quiet library architecture', tags: ['library', 'lofi', 'minimal'] },
+  { q: 'misty pine forest', tags: ['nature', 'minimal', 'zen'] },
+  { q: 'tokyo night street', tags: ['city', 'cyberpunk', 'night'] },
+  { q: 'ocean sunset horizon', tags: ['beach', 'nature', 'zen'] },
+  { q: 'galaxy milky way night', tags: ['space', 'nature', 'night'] },
   { q: 'minimalist architecture concrete', tags: ['minimal', 'city', 'study'] },
-  { q: 'kyoto temple autumn maple', tags: ['anime', 'nature', 'zen'] },
-  { q: 'snowy mountain alps winter', tags: ['nature', 'minimal', 'zen'] },
   { q: 'aurora borealis northern lights', tags: ['space', 'nature', 'night'] },
-  { q: 'vintage bookshop wooden shelves', tags: ['library', 'lofi', 'cafe'] },
-  { q: 'tokyo shibuya night lights', tags: ['city', 'cyberpunk', 'night'] },
   { q: 'japanese garden waterfall', tags: ['nature', 'anime', 'zen'] },
-  { q: 'espresso latte cup table', tags: ['cafe', 'lofi', 'study'] },
-  { q: 'coastal cliff ocean sunrise', tags: ['beach', 'nature', 'zen'] },
-  { q: 'modern minimalist interior', tags: ['minimal', 'window', 'study'] },
 ];
 
 async function fetchWikimediaImages(query, tags, limit = 35) {
@@ -173,11 +209,12 @@ async function fetchWikimediaImages(query, tags, limit = 35) {
   for (const page of pages) {
     const info = page.imageinfo?.[0];
     if (!info?.url || !info?.thumburl) continue;
-    if ((info.width || 0) < 800 || (info.height || 0) < 500) continue;
+    if (!hasValidLandscapeRatio(info.width, info.height, 1600)) continue;
     const lic = String(info.extmetadata?.LicenseShortName?.value || '');
     if (!/^(CC0|Public domain|CC BY)/i.test(lic)) continue;
     if (/NC|ND|SA/i.test(lic)) continue;
     const rawTitle = String(page.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    if (isBlacklistedBackground(rawTitle, rawTitle)) continue;
     const artist = String(info.extmetadata?.Artist?.value || 'Wikimedia Commons')
       .replace(/<[^>]+>/g, '')
       .trim()
@@ -197,23 +234,45 @@ async function fetchWikimediaImages(query, tags, limit = 35) {
   return out;
 }
 
-async function fetchPixabayImages(apiKey, query, baseTags, perPage = 100, page = 1) {
+async function fetchPixabayImages(
+  apiKey,
+  query,
+  baseTags,
+  { perPage = 100, page = 1, editorsChoice = false } = {}
+) {
   if (!apiKey) return [];
   const params = new URLSearchParams({
     key: apiKey,
     q: query,
     image_type: 'photo',
     orientation: 'horizontal',
+    order: 'popular',
+    min_width: '1920',
     safesearch: 'true',
     per_page: String(perPage),
     page: String(page),
+    ...(editorsChoice ? { editors_choice: 'true' } : {}),
   });
   const data = await fetchJson(`https://pixabay.com/api/?${params.toString()}`);
   const hits = data?.hits || [];
   const out = [];
   for (const hit of hits) {
     if (!hit?.id || !hit?.largeImageURL || !hit?.webformatURL) continue;
-    const hitTags = String(hit.tags || '')
+    if (!hasValidLandscapeRatio(hit.imageWidth, hit.imageHeight, 1600)) continue;
+    const meetsEngagement = Boolean(editorsChoice || (hit.likes ?? 0) >= 40 || (hit.downloads ?? 0) >= 500);
+    if (!meetsEngagement) continue;
+
+    const rawTagsStr = String(hit.tags || '');
+    const title = rawTagsStr
+      .split(',')
+      .slice(0, 2)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 56) || query;
+    if (isBlacklistedBackground(rawTagsStr, title)) continue;
+
+    const hitTags = rawTagsStr
       .split(',')
       .map((t) => t.trim().toLowerCase())
       .filter((t) => t && /^[a-z0-9-]+$/.test(t));
@@ -221,13 +280,7 @@ async function fetchPixabayImages(apiKey, query, baseTags, perPage = 100, page =
     const thumb = String(hit.webformatURL).replace(/_640(\.[a-z]+)$/i, '_340$1');
     out.push({
       id: `pixabay-img-${hit.id}`,
-      title: String(hit.tags || query)
-        .split(',')
-        .slice(0, 2)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(' · ')
-        .slice(0, 56) || query,
+      title,
       author: hit.user ? `${hit.user} (Pixabay)` : 'Pixabay',
       license: 'Pixabay License',
       category: 'image',
@@ -235,6 +288,7 @@ async function fetchPixabayImages(apiKey, query, baseTags, perPage = 100, page =
       url: hit.largeImageURL,
       fallbackUrl: 'linear-gradient(135deg, #090d16 0%, #18181b 100%)',
       tags: mergedTags.length >= 2 ? mergedTags : [...mergedTags, 'study'].slice(0, 4),
+      _score: (editorsChoice ? 100000 : 0) + (hit.likes || 0) * 10 + (hit.downloads || 0),
     });
   }
   return out;
@@ -245,6 +299,8 @@ async function fetchPixabayVideos(apiKey, query, baseTags, perPage = 40) {
   const params = new URLSearchParams({
     key: apiKey,
     q: query,
+    order: 'popular',
+    min_width: '1280',
     safesearch: 'true',
     per_page: String(perPage),
   });
@@ -256,20 +312,30 @@ async function fetchPixabayVideos(apiKey, query, baseTags, perPage = 40) {
     const large = hit?.videos?.large?.url ? hit.videos.large : vid;
     const thumb = vid?.thumbnail || hit?.videos?.tiny?.thumbnail;
     if (!hit?.id || !large?.url || !thumb) continue;
-    const hitTags = String(hit.tags || '')
+    const vW = large.width || vid?.width || 0;
+    const vH = large.height || vid?.height || 0;
+    if (vW > 0 && vH > 0 && (vW / vH < 1.4 || vW < 1280)) continue;
+    const meetsEngagement = Boolean((hit.likes ?? 0) >= 20 || (hit.downloads ?? 0) >= 300);
+    if (!meetsEngagement) continue;
+
+    const rawTagsStr = String(hit.tags || '');
+    const title = rawTagsStr
+      .split(',')
+      .slice(0, 2)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 52) || `${query} (Video)`;
+    if (isBlacklistedBackground(rawTagsStr, title)) continue;
+
+    const hitTags = rawTagsStr
       .split(',')
       .map((t) => t.trim().toLowerCase())
       .filter((t) => t && /^[a-z0-9-]+$/.test(t));
     const mergedTags = [...new Set(['video', ...baseTags, ...hitTags])].slice(0, 4);
     out.push({
       id: `pixabay-vid-${hit.id}`,
-      title: String(hit.tags || query)
-        .split(',')
-        .slice(0, 2)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(' · ')
-        .slice(0, 52) || `${query} (Video)`,
+      title,
       author: hit.user ? `${hit.user} (Pixabay)` : 'Pixabay',
       license: 'Pixabay License',
       category: 'video',
@@ -277,35 +343,47 @@ async function fetchPixabayVideos(apiKey, query, baseTags, perPage = 40) {
       url: large.url,
       fallbackUrl: thumb,
       tags: mergedTags.length >= 2 ? mergedTags : ['video', ...baseTags].slice(0, 4),
+      _score: (hit.likes || 0) * 10 + (hit.downloads || 0),
     });
   }
   return out;
 }
 
-async function fetchUnsplashApiImages(apiKey, query, baseTags, perPage = 30) {
+async function fetchUnsplashApiImages(apiKey, query, baseTags, perPage = 30, pages = 2) {
   if (!apiKey) return [];
-  const params = new URLSearchParams({
-    query,
-    orientation: 'landscape',
-    per_page: String(perPage),
-  });
-  const data = await fetchJson(`https://api.unsplash.com/search/photos?${params.toString()}`, {
-    Authorization: `Client-ID ${apiKey}`,
-  });
-  const results = data?.results || [];
-  return results
-    .filter((r) => r?.id && r?.urls?.raw)
-    .map((r) => ({
-      id: `unsplash-api-${r.id}`,
-      title: String(r.alt_description || r.description || query).slice(0, 56),
-      author: r.user?.name || 'Unsplash',
-      license: 'Unsplash',
-      category: 'image',
-      thumbnailUrl: `${r.urls.raw}&auto=format&fit=crop&w=400&q=70`,
-      url: `${r.urls.raw}&auto=format&fit=crop&w=1920&q=80`,
-      fallbackUrl: 'linear-gradient(135deg, #090d16 0%, #18181b 100%)',
-      tags: baseTags.slice(0, 4),
-    }));
+  const out = [];
+  for (let page = 1; page <= pages; page++) {
+    const params = new URLSearchParams({
+      query,
+      orientation: 'landscape',
+      per_page: String(perPage),
+      page: String(page),
+      order_by: 'relevant',
+    });
+    const data = await fetchJson(`https://api.unsplash.com/search/photos?${params.toString()}`, {
+      Authorization: `Client-ID ${apiKey}`,
+    });
+    const results = data?.results || [];
+    for (const r of results) {
+      if (!r?.id || !r?.urls?.raw) continue;
+      if (!hasValidLandscapeRatio(r.width, r.height, 1600)) continue;
+      const desc = String(r.alt_description || r.description || query);
+      if (isBlacklistedBackground(desc, desc)) continue;
+      out.push({
+        id: `unsplash-api-${r.id}`,
+        title: desc.slice(0, 56),
+        author: r.user?.name || 'Unsplash',
+        license: 'Unsplash',
+        category: 'image',
+        thumbnailUrl: `${r.urls.raw}&auto=format&fit=crop&w=400&q=70`,
+        url: `${r.urls.raw}&auto=format&fit=crop&w=1920&q=80`,
+        fallbackUrl: 'linear-gradient(135deg, #090d16 0%, #18181b 100%)',
+        tags: baseTags.slice(0, 4),
+        _score: 50000 + (r.likes || 0) * 20,
+      });
+    }
+  }
+  return out;
 }
 
 async function fetchKeylessVideos() {
@@ -440,66 +518,79 @@ async function main() {
     });
   }
 
-  // 2. Curated Unsplash catalog already in repo
-  candidates.push(...extractCuratedUnsplashIds());
+  // 2. Curated Unsplash catalog already in repo (ưu tiên cao nhất vì tuyển chọn thủ công)
+  candidates.push(
+    ...extractCuratedUnsplashIds().filter((i) => !isBlacklistedBackground(i.tags.join(','), i.title)).map((i) => ({ ...i, _score: 80000 }))
+  );
 
-  // 3. Pixabay Images & Videos (nếu có PIXABAY_API_KEY)
+  // 3. Unsplash API (ưu tiên nếu có UNSPLASH_ACCESS_KEY)
+  if (env.UNSPLASH_ACCESS_KEY) {
+    const unsplashQueries = [
+      { q: 'cherry blossom park', tags: ['sakura', 'nature'] },
+      { q: 'cozy coffee shop interior', tags: ['cafe', 'lofi'] },
+      { q: 'scenic train landscape', tags: ['train', 'nature'] },
+      { q: 'rain on window night', tags: ['rain', 'window'] },
+      { q: 'quiet library architecture', tags: ['library', 'lofi'] },
+      { q: 'tokyo night street', tags: ['cyberpunk', 'city'] },
+      { q: 'minimalist dark desk', tags: ['minimal', 'lofi'] },
+      { q: 'misty pine forest', tags: ['nature', 'minimal'] },
+      { q: 'ocean sunset horizon', tags: ['beach', 'nature'] },
+      { q: 'galaxy milky way night', tags: ['space', 'nature'] },
+    ];
+    const uBatches = await Promise.all(
+      unsplashQueries.map((u) => fetchUnsplashApiImages(env.UNSPLASH_ACCESS_KEY, u.q, u.tags, 30, 2))
+    );
+    candidates.push(...uBatches.flat());
+  }
+
+  // 4. Pixabay Images & Videos (image_type=photo, orientation=horizontal, order=popular, min_width=1920, ưu tiên editors_choice + likes>=40/downloads>=500)
   if (env.PIXABAY_API_KEY) {
     const pixabayQueries = [
-      { q: 'cherry blossom sakura', tags: ['sakura', 'nature'] },
-      { q: 'coffee shop cafe', tags: ['cafe', 'lofi'] },
-      { q: 'train railway scenic', tags: ['train', 'city'] },
-      { q: 'raindrops window rain', tags: ['rain', 'window'] },
-      { q: 'window desk study', tags: ['window', 'lofi'] },
-      { q: 'library books study', tags: ['library', 'lofi'] },
-      { q: 'forest mountain mist', tags: ['nature', 'minimal'] },
-      { q: 'night city neon', tags: ['city', 'cyberpunk'] },
-      { q: 'ocean beach sunset', tags: ['beach', 'nature'] },
-      { q: 'cozy room desk', tags: ['lofi', 'window'] },
-      { q: 'galaxy nebula stars', tags: ['space', 'nature'] },
-      { q: 'cyberpunk neon street', tags: ['cyberpunk', 'city'] },
-      { q: 'minimalist architecture', tags: ['minimal', 'city'] },
-      { q: 'autumn maple forest', tags: ['nature', 'anime'] },
-      { q: 'northern lights aurora', tags: ['space', 'nature'] },
+      { q: 'cherry blossom park', tags: ['sakura', 'nature'] },
+      { q: 'cozy coffee shop interior', tags: ['cafe', 'lofi'] },
+      { q: 'scenic train landscape', tags: ['train', 'nature'] },
+      { q: 'rain on window night', tags: ['rain', 'window'] },
+      { q: 'wooden desk window view', tags: ['window', 'lofi'] },
+      { q: 'quiet library architecture', tags: ['library', 'lofi'] },
+      { q: 'misty pine forest', tags: ['nature', 'minimal'] },
       { q: 'tokyo night street', tags: ['city', 'cyberpunk'] },
-      { q: 'winter cabin snow', tags: ['nature', 'lofi'] },
-      { q: 'japanese garden temple', tags: ['anime', 'nature'] },
+      { q: 'ocean sunset horizon', tags: ['beach', 'nature'] },
+      { q: 'minimalist dark desk', tags: ['lofi', 'minimal'] },
+      { q: 'galaxy milky way night', tags: ['space', 'nature'] },
+      { q: 'cyberpunk neon street', tags: ['cyberpunk', 'city'] },
+      { q: 'minimalist concrete architecture', tags: ['minimal', 'city'] },
+      { q: 'autumn forest mist', tags: ['nature', 'anime'] },
+      { q: 'northern lights aurora sky', tags: ['space', 'nature'] },
+      { q: 'snowy mountain landscape', tags: ['nature', 'minimal'] },
+      { q: 'japanese temple autumn', tags: ['anime', 'nature'] },
+      { q: 'mountain lake reflection', tags: ['nature', 'minimal'] },
+      { q: 'cozy cabin forest', tags: ['lofi', 'nature'] },
+      { q: 'city skyline night', tags: ['city', 'cyberpunk'] },
+      { q: 'library bookshelves study', tags: ['library', 'lofi'] },
+      { q: 'coastal waves sunset', tags: ['beach', 'nature'] },
     ];
     for (let i = 0; i < pixabayQueries.length; i += 4) {
       const batch = pixabayQueries.slice(i, i + 4);
       const res = await Promise.all([
-        ...batch.map((b) => fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, 90, 1)),
+        ...batch.map((b) => fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, { perPage: 100, page: 1, editorsChoice: true })),
+        ...batch.map((b) => fetchPixabayImages(env.PIXABAY_API_KEY, b.q, b.tags, { perPage: 100, page: 1, editorsChoice: false })),
         ...batch.map((b) => fetchPixabayVideos(env.PIXABAY_API_KEY, b.q, b.tags, 25)),
       ]);
       candidates.push(...res.flat());
     }
   }
 
-  // 4. Unsplash API (nếu có UNSPLASH_ACCESS_KEY)
-  if (env.UNSPLASH_ACCESS_KEY) {
-    const unsplashQueries = [
-      { q: 'cherry blossom japan', tags: ['sakura', 'nature'] },
-      { q: 'cozy coffee shop', tags: ['cafe', 'lofi'] },
-      { q: 'scenic train window', tags: ['train', 'window'] },
-      { q: 'rain window night', tags: ['rain', 'window'] },
-      { q: 'study library desk', tags: ['library', 'lofi'] },
-      { q: 'cyberpunk neon city', tags: ['cyberpunk', 'city'] },
-      { q: 'minimalist desk setup', tags: ['minimal', 'lofi'] },
-    ];
-    const uBatches = await Promise.all(
-      unsplashQueries.map((u) => fetchUnsplashApiImages(env.UNSPLASH_ACCESS_KEY, u.q, u.tags, 30))
-    );
-    candidates.push(...uBatches.flat());
-  }
-
   // 5. Keyless NASA, Wikimedia Commons & Video fallback
   const [nasaSpace, nasaEarth, ...wikiBatches] = await Promise.all([
-    fetchNasaImages('nebula galaxy stars', ['space', 'nature', 'night'], 35),
-    fetchNasaImages('earth aurora from space', ['space', 'nature', 'aurora'], 25),
-    ...WIKI_QUERIES.slice(0, 8).map((w) => fetchWikimediaImages(w.q, w.tags, 30)),
+    fetchNasaImages('nebula galaxy stars', ['space', 'nature', 'night'], 25),
+    fetchNasaImages('earth aurora from space', ['space', 'nature', 'aurora'], 20),
+    ...WIKI_QUERIES.slice(0, 6).map((w) => fetchWikimediaImages(w.q, w.tags, 25)),
   ]);
   candidates.push(...nasaSpace, ...nasaEarth, ...wikiBatches.flat());
   candidates.push(...(await fetchKeylessVideos()));
+
+  // Sort high quality / curated / editors_choice first before deduplicating & verifying
+  candidates.sort((a, b) => (b._score || 0) - (a._score || 0));
 
   // Deduplicate by id & url
   const deduped = [];
@@ -533,7 +624,7 @@ async function main() {
     freeIds.add(item.id);
   }
 
-  const finalItems = verified.map((item) => ({
+  const finalItems = verified.map(({ _score, ...item }) => ({
     ...item,
     isPro: !freeIds.has(item.id),
   }));
