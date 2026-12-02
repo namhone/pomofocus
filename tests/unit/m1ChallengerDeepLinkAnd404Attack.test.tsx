@@ -201,7 +201,7 @@ describe('Milestone M1 Challenger Adversarial Attack Suite: Deep Links, 404 & Bu
         );
       });
       // In terms, LegalViews renders
-      expect(screen.getByText('Điều khoản dịch vụ')).toBeDefined();
+      expect(screen.getAllByText('Điều khoản dịch vụ').length).toBeGreaterThanOrEqual(1);
 
       unmount();
     });

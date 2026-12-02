@@ -63,7 +63,7 @@ describe('Multi-Channel Audio Engine & Comprehensive Ambient Suite (v6.3)', () =
         { id: 'thunder', name: 'Sấm Sét Xa Dịu', url: 'https://actions.google.com/sounds/v1/weather/thunder_crack_far.ogg' },
         { id: 'library_pages', name: 'Lật Trang Sách Thư Viện', url: 'https://actions.google.com/sounds/v1/household/paper_rustling.ogg' },
         { id: 'wind_chimes', name: 'Chuông Gió Phong Linh', url: 'https://actions.google.com/sounds/v1/household/wind_chimes.ogg' },
-        { id: 'coastal_breeze', name: 'Gió Thoảng Ven Biển', url: 'https://actions.google.com/sounds/v1/ambiences/crickets_with_distant_traffic.ogg' },
+        { id: 'coastal_breeze', name: 'Gió Thoảng Ven Biển', url: '' },
       ];
 
       for (const exp of expectedLife) {

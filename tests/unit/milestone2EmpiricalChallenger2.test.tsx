@@ -86,26 +86,23 @@ describe('Milestone 2 Empirical Challenger 2: Adversarial & Stress Test Suite', 
       const downloadBtn = screen.getByTestId('central-apk-download-btn');
       const classList = downloadBtn.className;
 
-      // Emerald breathing glow classes
-      expect(classList).toContain('shadow-[0_12px_32px_rgba(255,255,255,0.45)]');
-      expect(classList).toContain('animate-pulse');
+      // Cool-Slate primary glow & touch target height
+      expect(classList).toContain('shadow-[0_8px_28px_rgba(96,165,250,0.25)]');
+      expect(classList).toContain('h-14');
+      expect(classList).toContain('min-h-[54px]');
 
-      // 56px+ touch target height
-      expect(classList).toContain('h-16');
-      expect(classList).toContain('min-h-[56px]');
-
-      // Gradient background
-      expect(classList).toContain('bg-zinc-100');
-      expect(classList).toContain('text-zinc-950');
+      // Cool-Slate CTA background
+      expect(classList).toContain('bg-[#60A5FA]');
+      expect(classList).toContain('text-[#0B1120]');
     });
 
     it('1.3 displays Android-specific smart detection hint when user is on Android', () => {
       mockUserAgent(ANDROID_UA);
       render(<WebDownloadHub />);
 
-      expect(screen.getByText(/Phát hiện bạn đang dùng Android/i)).toBeDefined();
+      expect(screen.getByText(/Đang dùng Android/i)).toBeDefined();
       expect(
-        screen.getByText(/Chạm nút trên để tải và cài đặt ngay/i)
+        screen.getByText(/chạm nút trên để tải và cài đặt ngay/i)
       ).toBeDefined();
     });
 
@@ -114,7 +111,7 @@ describe('Milestone 2 Empirical Challenger 2: Adversarial & Stress Test Suite', 
       render(<WebDownloadHub />);
 
       const downloadBtn = screen.getByTestId('central-apk-download-btn');
-      expect(downloadBtn.textContent).toContain(`Tải PomoFocus APK (v${apkRelease.version})`);
+      expect(downloadBtn.textContent).toContain(`Tải PomoFocus Android (v${apkRelease.version}`);
     });
 
     it('1.5 rapid sequential clicks on download button maintain href and download integrity', () => {
@@ -485,7 +482,7 @@ describe('Milestone 2 Empirical Challenger 2: Adversarial & Stress Test Suite', 
 
       const expectedBadges = [
         'Chạy nền ổn định',
-        'Thân thiện oled',
+        'Thân thiện OLED',
         'Phản hồi nhẹ',
         'Vừa màn hình',
         'Bảo mật cao',

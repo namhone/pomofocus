@@ -296,9 +296,9 @@ describe('Empirical Challenger 2 — Milestone 2 Identity, Header, Profile & Roo
       render(<PlatformHeader isDownloadPage={false} />);
 
       const aiBtn = screen.getByTestId('header-ai-btn');
-      expect(aiBtn.className).toContain('bg-white/[0.03]');
-      expect(aiBtn.className).toContain('text-zinc-200');
-      expect(aiBtn.className).toContain('border-white/10');
+      expect(aiBtn.className).toContain('bg-[#1F242D]');
+      expect(aiBtn.className).toContain('text-[#ECEFF4]');
+      expect(aiBtn.className).toContain('border-[#2A303C]');
       expect(aiBtn.className).not.toContain('bg-cyan-950/40');
       expect(aiBtn.className).not.toContain('text-cyan-300');
     });

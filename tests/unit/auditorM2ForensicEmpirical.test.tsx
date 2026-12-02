@@ -180,9 +180,9 @@ describe('Auditor Independent Forensic Suite: Milestone 2', () => {
       expect(downloadBtn.getAttribute('download')).toBe('PomoFocus-v8.1.apk');
 
       const classList = downloadBtn.getAttribute('class') || '';
-      expect(classList).toContain('h-16');
-      expect(classList).toContain('min-h-[56px]');
-      expect(classList).toContain('shadow-[0_12px_32px_rgba(255,255,255,0.45)]');
+      expect(classList).toContain('h-14');
+      expect(classList).toContain('min-h-[54px]');
+      expect(classList).toContain('shadow-[0_8px_28px_rgba(96,165,250,0.25)]');
     });
 
     it('WebDownloadHub renders phone mockup preview and dynamic QR code container', () => {

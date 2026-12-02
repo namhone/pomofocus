@@ -1202,10 +1202,10 @@ describe('Pomofocus v7.0 Native Android — Liquid Zen Architecture (Tiers 1 to 
           />
         );
         const row = screen.getByTestId('stepper-long-title');
-        const labelSpan = row.querySelector('span.truncate');
+        const labelSpan = row.querySelector('span.break-words');
         expect(labelSpan).not.toBeNull();
         expect(labelSpan?.textContent).toBe(longTitle);
-        expect(labelSpan?.className).toContain('truncate');
+        expect(labelSpan?.className).toContain('whitespace-normal');
       });
     });
 

@@ -102,11 +102,11 @@ describe('Challenger 2: Adversarial Stress Test Suite for Milestone 3 (Mobile Sh
       expect(screen.queryByTestId('mobile-bottom-nav')).toBeNull();
     });
 
-    it('1.2 Mobile (<= 768px): renders MobileAppShell and completely suppresses desktop workspace', () => {
+    it('1.2 Mobile (<= 639px Web): renders MobileWebPortal and completely suppresses desktop workspace', () => {
       window.history.pushState({}, '', '/app');
 
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query.includes('768px'), // Matches mobile breakpoint
+        matches: query.includes('639px') || query.includes('768px'), // Matches mobile breakpoint
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -122,17 +122,14 @@ describe('Challenger 2: Adversarial Stress Test Suite for Milestone 3 (Mobile Sh
         </RouterProvider>
       );
 
-      // MobileAppShell must exist
-      expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
-      expect(screen.getByTestId('mobile-top-header')).toBeDefined();
-      expect(screen.getByTestId('mobile-bottom-nav')).toBeDefined();
+      expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
 
       // Desktop artifacts must be 100% suppressed
       expect(screen.queryByTestId('workspace-root')).toBeNull();
       expect(screen.queryByTestId('dock-bar')).toBeNull();
     });
 
-    it('1.3 Mobile userAgent trigger: even on wide viewport, Android/iPhone UA triggers MobileAppShell', () => {
+    it('1.3 Native Capacitor trigger: even on wide viewport, Capacitor native runtime renders MobileAppShell', () => {
       window.history.pushState({}, '', '/app');
 
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -146,21 +143,23 @@ describe('Challenger 2: Adversarial Stress Test Suite for Milestone 3 (Mobile Sh
         dispatchEvent: vi.fn()
       }));
 
-      // Simulate Android tablet UA
-      Object.defineProperty(navigator, 'userAgent', {
-        value: 'Mozilla/5.0 (Linux; Android 14; Pixel Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        writable: true,
-        configurable: true
-      });
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android'
+      };
 
-      render(
+      const { unmount } = render(
         <RouterProvider>
           <App />
         </RouterProvider>
       );
 
       expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
+      expect(screen.getByTestId('mobile-top-header')).toBeDefined();
+      expect(screen.getByTestId('mobile-bottom-nav')).toBeDefined();
       expect(screen.queryByTestId('workspace-root')).toBeNull();
+      unmount();
+      delete (window as any).Capacitor;
     });
   });
 

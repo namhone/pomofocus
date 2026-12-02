@@ -50,7 +50,7 @@ describe('WCAG 2.1 AA Accessibility & Talos Compliance Specification', () => {
     // MobileBottomNav.tsx
     const mobileNavPath = path.resolve('src/components/MobileBottomNav.tsx');
     const mobileNavContent = fs.readFileSync(mobileNavPath, 'utf8');
-    expect(mobileNavContent).toContain('aria-label="Đồng hồ pomodoro tập trung"');
+    expect(mobileNavContent).toContain('aria-label="Đồng hồ Pomodoro tập trung"');
     expect(mobileNavContent).toContain('aria-label="Danh sách công việc"');
     expect(mobileNavContent).toContain('aria-label="Thư viện âm thanh và không gian nền"');
     expect(mobileNavContent).toContain('aria-label="Trợ lý AI companion"');
@@ -75,20 +75,20 @@ describe('WCAG 2.1 AA Accessibility & Talos Compliance Specification', () => {
     expect(headerContent).toContain('aria-haspopup="menu"');
   });
 
-  it('3. High-Tech Emerald Focus Rings are configured in index.css for WCAG keyboard navigation', () => {
+  it('3. High-Tech Focus Rings are configured in index.css for WCAG keyboard navigation', () => {
     const cssPath = path.resolve('src/index.css');
     const cssContent = fs.readFileSync(cssPath, 'utf8');
     expect(cssContent).toContain('.focus-ring');
     expect(cssContent).toContain('focus-visible:ring-white/80');
     expect(cssContent).toContain('button:focus-visible');
-    expect(cssContent).toContain('rgba(255, 255, 255, 0.8)');
+    expect(cssContent).toContain('#93C5FD');
   });
 
-  it('4. Text contrast in LandingPage and BillingView complies with WCAG AA (text-zinc-400/300 over zinc-500)', () => {
+  it('4. Text contrast in LandingPage and BillingView complies with WCAG AA (#A1A9B8 / text-zinc-400 over zinc-500)', () => {
     const landingPath = path.resolve('src/components/LandingPage.tsx');
     const landingContent = fs.readFileSync(landingPath, 'utf8');
-    expect(landingContent).toContain('text-[11px] sm:text-xs text-zinc-400 font-mono');
-    expect(landingContent).toContain('text-xs font-normal text-zinc-400');
+    expect(landingContent).toContain('text-[11px] sm:text-xs text-[#A1A9B8] font-mono');
+    expect(landingContent).toContain('text-xs font-normal text-[#A1A9B8]');
     expect(landingContent).not.toContain('text-zinc-500');
 
     const billingPath = path.resolve('src/components/BillingView.tsx');

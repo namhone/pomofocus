@@ -52,7 +52,7 @@ describe('Milestone 2: Top Clearance (y=8px), Compact Home Nav, and AI Collision
       );
       expect(widgetContainerCode).toContain('Math.max(8, Math.min(nextY, maxY))');
       expect(widgetContainerCode).toContain('Math.max(8, Math.min(snappedY, maxY))');
-      expect(widgetContainerCode).toContain('north ? 8 : start.startY');
+      expect(widgetContainerCode).toContain('north ? 72 : start.startY');
     });
 
     it('App.tsx desktop main container có padding top pt-2 (8px)', () => {
@@ -98,9 +98,9 @@ describe('Milestone 2: Top Clearance (y=8px), Compact Home Nav, and AI Collision
         path.resolve(__dirname, '../../src/components/AiCompanionWidget.tsx'),
         'utf-8'
       );
-      expect(aiCode).toContain('z-40');
+      expect(aiCode).toContain('z-[80]');
       expect(aiCode).toContain('top-0');
-      expect(aiCode).toContain('z-30');
+      expect(aiCode).toContain('z-[75]');
     });
 
     it('PlatformHeader nhường không gian cho AI drawer khi isOpen === true', () => {

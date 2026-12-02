@@ -112,15 +112,15 @@ describe('CHALLENGER ADVERSARIAL SUITE: M4 Mobile UI Layout & Text Wrapping Atta
   // VECTOR 1: Viewport Stress Attack on MobileSettingsView (320px, 360px, 390px, 280px)
   // =========================================================================
   describe('Vector 1: Tools grid replaces the removed Settings shortcuts', () => {
-    it.each([280, 320, 360, 390])('keeps four tools in two columns at %ipx', width => {
+    it.each([280, 320, 360, 390])('keeps core tools in two columns at %ipx', width => {
       setViewport(width);
       render(<MobileToolsView onOpenNotes={() => {}} />);
-      const section = screen.getByRole('heading', { name: 'Tiện ích' }).closest('section')!;
-      const grid = section.querySelector('.grid')!;
+      const section = screen.getByRole('heading', { name: 'Tiện ích học tập' }).closest('section')!;
+      const grid = section.querySelectorAll('.grid')[1]!;
       expect(grid.className).toContain('grid-cols-2');
       expect(grid.className).not.toContain('overflow-x-auto');
-      expect(grid.querySelectorAll('button')).toHaveLength(4);
-      for (const label of ['Meet', 'Ghi chú', 'Lịch', 'Thống kê']) {
+      expect(grid.querySelectorAll('button')).toHaveLength(6);
+      for (const label of ['Phòng học Meet', 'Kho không gian', 'Lịch học', 'Thống kê', 'Ghi chú nhanh', 'Cài đặt']) {
         const button = screen.getByRole('button', { name: new RegExp(label) });
         expect(button.textContent).toContain(label);
         expect(button.querySelector('span')?.className).not.toContain('truncate');
@@ -130,12 +130,12 @@ describe('CHALLENGER ADVERSARIAL SUITE: M4 Mobile UI Layout & Text Wrapping Atta
       const push = vi.spyOn(window.history, 'pushState');
       const openNotes = vi.fn();
       render(<MobileToolsView onOpenNotes={openNotes} />);
-      for (const [label, path] of [['Meet', '/rooms'], ['Lịch', '/calendar'], ['Thống kê', '/dashboard']]) {
+      for (const [label, path] of [['Phòng học Meet', '/rooms'], ['Lịch học', '/calendar'], ['Thống kê', '/dashboard']]) {
         fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
         expect(push).toHaveBeenCalledWith({}, '', path);
       }
       const calls = push.mock.calls.length;
-      fireEvent.click(screen.getByRole('button', { name: /Ghi chú/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Ghi chú nhanh/ }));
       expect(openNotes).toHaveBeenCalledOnce();
       expect(push).toHaveBeenCalledTimes(calls);
     });
@@ -362,7 +362,7 @@ describe('CHALLENGER ADVERSARIAL SUITE: M4 Mobile UI Layout & Text Wrapping Atta
 
       // Shortcuts grid intact
       render(<MobileToolsView onOpenNotes={() => {}} />);
-      const grid = screen.getByRole('heading', { name: 'Tiện ích' }).closest('section')!.querySelector('.grid')!;
+      const grid = screen.getByRole('heading', { name: 'Tiện ích học tập' }).closest('section')!.querySelectorAll('.grid')[1]!;
       expect(grid.className).toContain('grid-cols-2');
     });
 
@@ -379,11 +379,11 @@ describe('CHALLENGER ADVERSARIAL SUITE: M4 Mobile UI Layout & Text Wrapping Atta
       // Upgrade banner rendered for free users
       expect(screen.getByText(/Nâng cấp để mở khóa tính năng Pro/i)).toBeDefined();
 
-      // Shortcuts grid remains 3-column
+      // Shortcuts grid remains 2-column Bento
       render(<MobileToolsView onOpenNotes={() => {}} />);
-      const grid = screen.getByRole('heading', { name: 'Tiện ích' }).closest('section')!.querySelector('.grid')!;
+      const grid = screen.getByRole('heading', { name: 'Tiện ích học tập' }).closest('section')!.querySelectorAll('.grid')[1]!;
       expect(grid.className).toContain('grid-cols-2');
-      expect(grid.querySelectorAll('button').length).toBe(4);
+      expect(grid.querySelectorAll('button').length).toBe(6);
     });
   });
 });

@@ -394,7 +394,7 @@ describe('CHALLENGER HARNESS: Milestone 3 Mobile App Shell & Root Routing Guard 
       window.history.pushState({}, '', '/app');
 
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query.includes('768px'),
+        matches: query.includes('639px') || query.includes('768px'),
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -410,9 +410,8 @@ describe('CHALLENGER HARNESS: Milestone 3 Mobile App Shell & Root Routing Guard 
         </RouterProvider>
       );
 
-      // Verify MobileAppShell is present
-      expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
-      // Verify desktop elements are NOT present
+      // Compact Web renders MobileWebPortal without desktop workspace or native shell collisions
+      expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
       expect(screen.queryByTestId('workspace-root')).toBeNull();
       expect(screen.queryByTestId('dockbar')).toBeNull();
       expect(screen.queryByTestId('mac-traffic-lights')).toBeNull();
@@ -457,7 +456,7 @@ describe('CHALLENGER HARNESS: Milestone 3 Mobile App Shell & Root Routing Guard 
       let mediaListeners: Array<(e: any) => void> = [];
 
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query.includes('768px') ? currentMatches : false,
+        matches: (query.includes('639px') || query.includes('768px')) ? currentMatches : false,
         media: query,
         onchange: null,
         addListener: vi.fn((fn) => mediaListeners.push(fn)),
@@ -477,8 +476,8 @@ describe('CHALLENGER HARNESS: Milestone 3 Mobile App Shell & Root Routing Guard 
         </RouterProvider>
       );
 
-      // Initially mobile
-      expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
+      // Initially mobile web
+      expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
 
       // Simulate viewport expanding to desktop (> 768px)
       act(() => {

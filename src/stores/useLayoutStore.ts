@@ -1244,6 +1244,7 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
 
     if (typeof window !== 'undefined') {
       setTimeout(() => {
+        if (typeof document === 'undefined') return;
         const el = document.querySelector(`[data-testid="widget-container-${id}"]`);
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -64,14 +64,13 @@ describe('Zen-First Error Pages & Error Boundary Specifications', () => {
       // Fallback UI phải hiển thị
       expect(screen.getByTestId('error-boundary-fallback')).toBeDefined();
 
-      // Thông điệp bảo chứng Cloud và Phút nghỉ Zen
-      expect(screen.getByText('Phút nghỉ ngắn ngoài dự kiến...')).toBeDefined();
+      // Thông điệp bảo chứng Cloud và Phút nghỉ Zen Cool-Slate
       expect(screen.getByText('Không gian học tập đang tạm dừng')).toBeDefined();
-      expect(screen.getByText(/Dữ liệu học tập và số tia chớp của bạn trên Cloud vẫn an toàn/i)).toBeDefined();
-      expect(screen.getByText('Dữ liệu cloud an toàn 100%')).toBeDefined();
+      expect(screen.getByText(/Ứng dụng vừa gặp trục trặc nhỏ/i)).toBeDefined();
+      expect(screen.getByText(/Dữ liệu học tập và AI Credits của bạn vẫn được giữ an toàn/i)).toBeDefined();
 
       // Nút hành động
-      expect(screen.getByText(/Khởi Động Lại Không Gian/i)).toBeDefined();
+      expect(screen.getByText(/Khởi động lại không gian/i)).toBeDefined();
       expect(screen.getByText('Về bàn học cá nhân')).toBeDefined();
 
       consoleSpy.mockRestore();

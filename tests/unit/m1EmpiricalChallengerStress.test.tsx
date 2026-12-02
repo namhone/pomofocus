@@ -75,15 +75,15 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       // Invariant 1: Position is fixed
       expect(className).toContain('fixed');
 
-      // Invariant 2: Bottom positioning calculates 56px bottom nav + safe area + 12px margin
-      expect(className).toContain('bottom-[calc(56px+env(safe-area-inset-bottom,0px)+12px)]');
+      // Invariant 2: Bottom positioning cleanly anchors at bottom-3 with z-40
+      expect(className).toContain('bottom-3');
 
       // Invariant 3: Z-index layer hierarchy is z-40
       expect(className).toContain('z-40');
 
-      // Invariant 4: On mobile (< sm), left-4 right-4 for 390px viewport fit
-      expect(className).toContain('left-4');
-      expect(className).toContain('right-4');
+      // Invariant 4: On mobile (< sm), left-3 right-3 for 390px viewport fit
+      expect(className).toContain('left-3');
+      expect(className).toContain('right-3');
 
       // Invariant 5: On desktop (sm:), positioned bottom-4 sm:right-6 sm:max-w-md
       expect(className).toContain('sm:bottom-4');
@@ -116,8 +116,8 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       });
 
       const acceptBtn = screen.getByTestId('consent-accept-btn');
-      expect(acceptBtn.className).toContain('bg-white');
-      expect(acceptBtn.className).toContain('text-zinc-950');
+      expect(acceptBtn.className).toContain('bg-[#60A5FA]');
+      expect(acceptBtn.className).toContain('text-[#0B1120]');
 
       vi.useRealTimers();
     });

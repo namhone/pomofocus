@@ -417,8 +417,8 @@ describe('EMPIRICAL ADVERSARIAL CHALLENGER 1 — Milestone 2: Web Download Hub &
       expect(downloadBtn).not.toBeNull();
       expect(downloadBtn.getAttribute('href')).toBe(PUBLIC_APK_URL);
       expect(downloadBtn.getAttribute('download')).toBe('PomoFocus-v8.1.apk');
-      expect(downloadBtn.className).toContain('animate-pulse');
-      expect(downloadBtn.className).toContain('min-h-[56px]');
+      expect(downloadBtn.className).toContain('bg-[#60A5FA]');
+      expect(downloadBtn.className).toContain('min-h-[54px]');
     });
 
     it('4.2 WebDownloadHub renders phone mockup and dynamic SVG QR code in desktop view', () => {
@@ -455,7 +455,7 @@ describe('EMPIRICAL ADVERSARIAL CHALLENGER 1 — Milestone 2: Web Download Hub &
       });
 
       expect(writeTextMock).toHaveBeenCalledWith(PUBLIC_APK_URL);
-      expect(screen.getByText('Đã sao chép liên kết APK!')).not.toBeNull();
+      expect(screen.getAllByText('Đã sao chép liên kết APK!').length).toBeGreaterThanOrEqual(1);
     });
 
     it('4.4 LiquidUpdateBanner renders at z-40 and dismisses properly', async () => {

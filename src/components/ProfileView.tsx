@@ -3,8 +3,8 @@ import { UiLabel } from './common/UiSymbol';
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useRouter } from '../services/router';
-import { getEffectiveAvatarUrl, isValidAvatarUrl } from '../services/authService';
-import { ProfileService } from '../services/profileService';
+import { authService, getEffectiveAvatarUrl, isValidAvatarUrl } from '../services/authService';
+import { ProfileService, localProfileCache } from '../services/profileService';
 import { processAndSaveCustomAvatar } from '../services/avatarUploadService';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
@@ -204,16 +204,24 @@ export const ProfileView: React.FC = () => {
         setAvatarUrl(user.avatarUrl || '');
         return;
       }
-      useAuthStore.setState((state) => ({
-        user: state.user?.id === user.id
-          ? {
-              ...state.user,
-              avatarUrl: svgDataUri,
-              customAvatarUrl: svgDataUri,
-              hasCustomAvatar: true
-            }
-          : state.user
-      }));
+      let updatedSnapshot = user;
+      useAuthStore.setState((state) => {
+        if (state.user?.id !== user.id) return state;
+        updatedSnapshot = {
+          ...state.user,
+          avatarUrl: svgDataUri,
+          customAvatarUrl: svgDataUri,
+          hasCustomAvatar: true
+        };
+        return { user: updatedSnapshot };
+      });
+      authService.saveSession(updatedSnapshot);
+      const cachedProf = localProfileCache.get(user.id) || (user.email ? localProfileCache.get(user.email.trim().toLowerCase()) : undefined);
+      if (cachedProf) {
+        cachedProf.avatar_url = svgDataUri;
+        cachedProf.custom_avatar_url = svgDataUri;
+        cachedProf.has_custom_avatar = true;
+      }
     }
   };
 

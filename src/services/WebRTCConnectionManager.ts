@@ -533,7 +533,10 @@ export class WebRTCConnectionManager {
         }
       });
 
-      const mergedStream = new MediaStream(mergedTracks);
+      const mergedStream =
+        typeof MediaStream !== 'undefined'
+          ? new MediaStream(mergedTracks)
+          : ({ getTracks: () => mergedTracks } as unknown as MediaStream);
       this.remoteStreams.set(peerId, mergedStream);
       this.callbacks.onRemoteStream(peerId, mergedStream);
     };

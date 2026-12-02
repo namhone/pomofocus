@@ -222,7 +222,7 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
       const spyDeduct = vi.spyOn(ProfileService, 'deductCreditsCloud').mockResolvedValue({ success: true, remainingCredits: 49 });
       localStorage.setItem('pomodoro_study_auth_session', JSON.stringify({ id: 'active_student' }));
 
-      useAiStore.setState({ aiCreditsBalance: 50 });
+      useAiStore.setState({ freeCredits: 50, purchasedCredits: 0, aiCreditsBalance: 50 });
       const success = useAiStore.getState().deductCredits(1);
 
       expect(success).toBe(true);
@@ -234,7 +234,7 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
       const spyAdd = vi.spyOn(ProfileService, 'addCreditsCloud').mockResolvedValue({ success: true, newBalance: 5049 });
       localStorage.setItem('pomodoro_study_auth_session', JSON.stringify({ id: 'active_student' }));
 
-      useAiStore.setState({ aiCreditsBalance: 49 });
+      useAiStore.setState({ freeCredits: 49, purchasedCredits: 0, aiCreditsBalance: 49 });
       useAiStore.getState().addCredits(5000);
 
       expect(useAiStore.getState().aiCreditsBalance).toBe(5049);

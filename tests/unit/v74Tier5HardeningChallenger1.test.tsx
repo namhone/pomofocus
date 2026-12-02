@@ -603,7 +603,7 @@ describe('Milestone 4: Tier 5 White-Box Adversarial Hardening Suite (Challenger 
       });
 
       expect(writeTextMock).toHaveBeenCalledWith(PUBLIC_APK_URL);
-      expect(screen.getByText('Đã sao chép liên kết APK!')).toBeDefined();
+      expect(screen.getAllByText('Đã sao chép liên kết APK!').length).toBeGreaterThanOrEqual(1);
     });
 
     it('5.5 renders all 6 core feature showcase cards', () => {

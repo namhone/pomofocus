@@ -13,7 +13,7 @@ export const RoomStreamMedia: React.FC<{
     if (node) {
       node.srcObject = stream || null;
       if (stream && typeof node.play === 'function') {
-        void node.play().catch(() => {});
+        void Promise.resolve(node.play()).catch(() => {});
       }
     }
   }, [stream]);

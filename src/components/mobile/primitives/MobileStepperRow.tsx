@@ -134,12 +134,12 @@ export const MobileStepperRow: React.FC<MobileStepperRowProps> = ({
       aria-disabled={disabled}
       data-testid={effectiveTestId}
       onKeyDown={handleKeyDown}
-      className={`min-h-[56px] w-full flex items-center justify-between px-4 py-2.5 bg-zinc-900/60 backdrop-blur-md rounded-2xl border border-white/5 select-none transition-opacity ${
+      className={`min-h-[56px] w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-zinc-900/60 backdrop-blur-md rounded-2xl border border-white/5 select-none transition-opacity ${
         disabled ? 'opacity-50' : 'hover:border-white/10'
       }`}
     >
       {/* Left side: Category Icon pill, label/subtitle, stacked value + unit with 120Hz rolling digit morph */}
-      <div className="flex items-center gap-2 min-w-0 flex-1 mr-1">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         {icon && (
           <div className="w-7 h-7 rounded-xl bg-zinc-800/80 border border-white/10 flex items-center justify-center text-zinc-300 shrink-0">
             {icon}
@@ -147,7 +147,7 @@ export const MobileStepperRow: React.FC<MobileStepperRowProps> = ({
         )}
         <div className="flex items-center justify-between gap-1.5 min-w-0 flex-1">
           <div className="min-w-0 flex-1 flex flex-col justify-center">
-            <span className="text-[13px] font-medium text-zinc-200 truncate leading-tight">{label}</span>
+            <span className="text-[13px] font-medium text-zinc-200 whitespace-normal break-words leading-snug">{label}</span>
             {subtitle ? (
               <span
                 data-testid={`${effectiveTestId}-subtitle`}

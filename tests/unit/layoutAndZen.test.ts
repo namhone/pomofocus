@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useLayoutStore, DEFAULT_WIDGETS, LAYOUT_STORAGE_KEY } from '../../src/stores/useLayoutStore';
+import {
+  useLayoutStore,
+  DEFAULT_WIDGETS,
+  LAYOUT_STORAGE_KEY,
+  computeBalancedDefaultLayout
+} from '../../src/stores/useLayoutStore';
 import { isTypingTarget } from '../../src/hooks/useGlobalShortcuts';
 
 describe('Layout Store & Zen Mode Unit Tests', () => {
@@ -10,12 +15,13 @@ describe('Layout Store & Zen Mode Unit Tests', () => {
 
   it('1. Khởi tạo giá trị mặc định cho 4 widget và Zen Mode tắt', () => {
     const state = useLayoutStore.getState();
+    const expectedLayout = computeBalancedDefaultLayout(window.innerWidth, window.innerHeight);
     expect(state.isZenMode).toBe(false);
     expect(state.widgets.timer.isOpen).toBe(true);
     expect(state.widgets.tasks.isOpen).toBe(true);
     expect(state.widgets.notes.isOpen).toBe(true);
     expect(state.widgets.calendar.isOpen).toBe(false);
-    expect(state.widgets.timer.x).toBe(DEFAULT_WIDGETS.timer.x);
+    expect(state.widgets.timer.x).toBe(expectedLayout.timer.x);
   });
 
   it('2. Bật/tắt widget và kiểm tra cập nhật isOpen', () => {
@@ -103,9 +109,10 @@ describe('Layout Store & Zen Mode Unit Tests', () => {
     resetLayout();
 
     const state = useLayoutStore.getState();
+    const expectedLayout = computeBalancedDefaultLayout(window.innerWidth, window.innerHeight);
     expect(state.isZenMode).toBe(false);
-    expect(state.widgets.timer.x).toBe(DEFAULT_WIDGETS.timer.x);
-    expect(state.widgets.timer.y).toBe(DEFAULT_WIDGETS.timer.y);
+    expect(state.widgets.timer.x).toBe(expectedLayout.timer.x);
+    expect(state.widgets.timer.y).toBe(expectedLayout.timer.y);
     expect(state.widgets.notes.isOpen).toBe(true);
   });
 

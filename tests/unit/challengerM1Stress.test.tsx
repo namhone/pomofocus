@@ -234,9 +234,9 @@ describe('CHALLENGER STRESS SUITE: Milestone 1 Primitives & Hook', () => {
       expect(minusBtn).toBeDefined();
       expect(plusBtn).toBeDefined();
 
-      // Label container has truncate / min-w-0 to yield space to the buttons
+      // Label container yields cleanly via break-words / min-w-0 wrapper without truncate ellipsis
       const labelElement = screen.getByText(longLabel);
-      expect(labelElement.classList.contains('truncate')).toBe(true);
+      expect(labelElement.classList.contains('break-words')).toBe(true);
     });
   });
 

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const compiler = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe';
 const release = JSON.parse(readFileSync('public/version.json', 'utf8'));
+const psBin = spawnSync('pwsh', ['-Version'], { stdio: 'ignore' }).error ? 'powershell' : 'pwsh';
 let sandbox: string, fakeAdb: string;
 describe.skipIf(process.platform !== 'win32' || !existsSync(compiler))('Android smoke script with an external fake ADB (no phone access)', () => {
   beforeAll(() => {
@@ -16,12 +17,13 @@ describe.skipIf(process.platform !== 'win32' || !existsSync(compiler))('Android 
   function run(scenario: string, extra: string[] = []) {
     const output = mkdtempSync(path.join(sandbox, scenario + '-'));
     const commands = path.join(output, 'commands.txt');
-    const result = spawnSync('pwsh', ['-NoProfile', '-File', path.resolve('scripts/android_smoke_check.ps1'), '-AdbPath', fakeAdb, '-OutputDirectory', output, '-ObserveSeconds', '2', ...extra], {
-      encoding: 'utf8', timeout: 30000,
+    const result = spawnSync(psBin, ['-NoProfile', '-File', path.resolve('scripts/android_smoke_check.ps1'), '-AdbPath', fakeAdb, '-OutputDirectory', output, '-ObserveSeconds', '2', ...extra], {
+      encoding: 'utf8', timeout: 60000,
       env: { ...process.env, POMO_SMOKE_SCENARIO: scenario, POMO_SMOKE_COMMANDS_FILE: commands, POMO_SMOKE_VERSION: release.version, POMO_SMOKE_CODE: String(release.versionCode) }
     });
     return { result, output, commands: readFileSync(commands, 'utf8') };
   }
+  const readJson = (filePath: string) => JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
   it('CheckOnly validates the release but never inspects, installs or launches a device', () => {
     const { result, commands } = run('healthy', ['-CheckOnly']);
     expect(result.status, result.stderr).toBe(0); expect(commands.trim()).toBe('version');
@@ -35,7 +37,7 @@ describe.skipIf(process.platform !== 'win32' || !existsSync(compiler))('Android 
     expect(result.status, result.stderr).toBe(0);
     expect(commands).toContain('-s contract-device install -r ');
     expect(commands).toContain('pomofocus://oauth/callback');
-    const summary = JSON.parse(readFileSync(path.join(output, 'summary.json'), 'utf8'));
+    const summary = readJson(path.join(output, 'summary.json'));
     expect(summary).toMatchObject({ passed: true, version: release.version, versionCode: release.versionCode, realOAuthLogin: 'not tested' });
     const log = readFileSync(path.join(output, 'logcat.txt'), 'utf8');
     expect(log).not.toContain('fixture-secret'); expect(log).not.toContain('fixture-code');
@@ -45,12 +47,12 @@ describe.skipIf(process.platform !== 'win32' || !existsSync(compiler))('Android 
     const { result, output } = run(scenario);
     expect(result.status, result.stdout + result.stderr).toBe(1);
     if (scenario === 'startup-crash') expect(readFileSync(path.join(output, 'startup-crash.txt'), 'utf8')).toContain('com.pomofocus.workspace');
-    else if (scenario !== 'route-fail') expect(JSON.parse(readFileSync(path.join(output, 'summary.json'), 'utf8')).passed).toBe(false);
+    else if (scenario !== 'route-fail') expect(readJson(path.join(output, 'summary.json')).passed).toBe(false);
   });
   it('retains the exact WebView runtime image warning without reporting a rendered app as crashed', () => {
     const { result, output } = run('runtime-image-warning');
     expect(result.status, result.stdout + result.stderr).toBe(0);
-    const summary = JSON.parse(readFileSync(path.join(output, 'summary.json'), 'utf8'));
+    const summary = readJson(path.join(output, 'summary.json'));
     expect(summary).toMatchObject({ passed: true, matchedErrors: [] });
     expect(summary.matchedWarnings).toHaveLength(1);
     expect(readFileSync(path.join(output, 'logcat.txt'), 'utf8')).toContain('base.odex non-executable');

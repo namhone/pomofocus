@@ -175,7 +175,8 @@ describe('Adversarial Stress Test Suite — Milestone 1 Mobile Foundation', () =
     });
 
     it('1.6 Full App Integration: Trailing slashes (/app/, /rooms/) render target view without 404', () => {
-      // Test /app/
+      // Test /app/ in native Capacitor mode renders MobileAppShell, NOT NotFoundView
+      (window as any).Capacitor = { isNativePlatform: () => true };
       window.history.pushState({}, '', '/app/');
       const { unmount: unmountApp } = render(
         <RouterProvider>
@@ -183,10 +184,10 @@ describe('Adversarial Stress Test Suite — Milestone 1 Mobile Foundation', () =
         </RouterProvider>
       );
 
-      // On mobile it should render MobileAppShell, NOT NotFoundView!
       expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
       expect(screen.queryByTestId('not-found-page')).toBeNull();
       unmountApp();
+      delete (window as any).Capacitor;
 
       // Test /rooms/
       window.history.pushState({}, '', '/rooms/');
@@ -266,7 +267,7 @@ describe('Adversarial Stress Test Suite — Milestone 1 Mobile Foundation', () =
 
       // Verify that the inner ErrorBoundary catches the crash
       expect(screen.getByTestId('error-boundary-fallback')).toBeDefined();
-      expect(screen.getByText('Phút nghỉ ngắn ngoài dự kiến...')).toBeDefined();
+      expect(screen.getByText('Không gian học tập đang tạm dừng')).toBeDefined();
 
       // Crucial: The parent app header is STILL intact and rendered!
       expect(screen.getByTestId('global-header')).toBeDefined();

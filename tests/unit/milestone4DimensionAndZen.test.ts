@@ -10,12 +10,12 @@ describe('Milestone 4: Dimension Guardrails, Zen Minimalism & Cascade Logic', ()
   });
 
   describe('1. Dimension Guardrails for Core Widgets', () => {
-    it('khóa chặt biên độ Pomodoro Timer: 300x220px đến 440x340px', () => {
+    it('khóa chặt biên độ Pomodoro Timer: 300x220px đến 460x520px', () => {
       const { timer } = DEFAULT_WIDGETS;
       expect(timer.minWidth).toBe(300);
       expect(timer.minHeight).toBe(220);
-      expect(timer.maxWidth).toBe(440);
-      expect(timer.maxHeight).toBe(340);
+      expect(timer.maxWidth).toBe(460);
+      expect(timer.maxHeight).toBe(520);
 
       const { updateWidgetSize } = useLayoutStore.getState();
       updateWidgetSize('timer', 200, 100);
@@ -23,10 +23,10 @@ describe('Milestone 4: Dimension Guardrails, Zen Minimalism & Cascade Logic', ()
       expect(current.width).toBe(300);
       expect(current.height).toBe(220);
 
-      updateWidgetSize('timer', 600, 500);
+      updateWidgetSize('timer', 600, 700);
       current = useLayoutStore.getState().widgets.timer;
-      expect(current.width).toBe(440);
-      expect(current.height).toBe(340);
+      expect(current.width).toBe(460);
+      expect(current.height).toBe(520);
     });
 
     it('khóa chặt biên độ Task List: 320x280px đến 500x650px', () => {
@@ -159,7 +159,7 @@ describe('Milestone 4: Dimension Guardrails, Zen Minimalism & Cascade Logic', ()
       }
     });
 
-    it('openWidget tự động so le 24px khi mở widget có tọa độ trùng (<= 16px)', () => {
+    it('openWidget tự động dịch chuyển chống đè khi mở widget có tọa độ trùng', () => {
       const { updateWidgetPosition, openWidget, closeWidget } = useLayoutStore.getState();
       // Đặt timer tại (100, 100) và mở
       updateWidgetPosition('timer', 100, 100);
@@ -169,11 +169,11 @@ describe('Milestone 4: Dimension Guardrails, Zen Minimalism & Cascade Logic', ()
       closeWidget('media');
       updateWidgetPosition('media', 100, 100);
 
-      // Mở media -> phát hiện trùng timer tại (100, 100) -> so le sang (124, 124)
+      // Mở media -> phát hiện trùng timer tại (100, 100) -> dịch sang (132, 132)
       openWidget('media');
       const mediaWidget = useLayoutStore.getState().widgets.media;
-      expect(mediaWidget.x).toBe(124);
-      expect(mediaWidget.y).toBe(124);
+      expect(mediaWidget.x).toBe(132);
+      expect(mediaWidget.y).toBe(132);
     });
   });
 });

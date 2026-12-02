@@ -12,6 +12,8 @@ describe('AI Study Companion & Wallet Credits Specification', () => {
   beforeEach(() => {
     // Reset state về giá trị mặc định ban đầu
     useAiStore.setState({
+      freeCredits: 50,
+      purchasedCredits: 0,
       aiCreditsBalance: 50,
       aiPlan: 'free',
       lastWeeklyReset: Date.now(),
@@ -47,7 +49,7 @@ describe('AI Study Companion & Wallet Credits Specification', () => {
     });
 
     it('Ngăn chặn trừ điểm âm: Nếu số dư < chi phí, từ chối giao dịch nguyên tử', () => {
-      useAiStore.setState({ aiCreditsBalance: 8 });
+      useAiStore.setState({ freeCredits: 8, purchasedCredits: 0, aiCreditsBalance: 8 });
 
       // Cố gắng trừ 10⚡ cho quiz khi chỉ còn 8⚡
       const ok = useAiStore.getState().deductCredits(AI_CREDIT_COSTS.quiz);
@@ -105,6 +107,8 @@ describe('AI Study Companion & Wallet Credits Specification', () => {
       const fridayLastWeek = new Date('2026-10-30T10:00:00').getTime();
       useAiStore.setState({
         aiPlan: 'lifetime',
+        freeCredits: 200,
+        purchasedCredits: 0,
         aiCreditsBalance: 200,
         lastWeeklyReset: fridayLastWeek
       });
@@ -124,6 +128,8 @@ describe('AI Study Companion & Wallet Credits Specification', () => {
       const mondayMorning = new Date('2026-11-02T01:00:00').getTime();
       useAiStore.setState({
         aiPlan: 'lifetime',
+        freeCredits: 850,
+        purchasedCredits: 0,
         aiCreditsBalance: 850,
         lastWeeklyReset: mondayMorning
       });
@@ -171,6 +177,8 @@ describe('AI Study Companion & Wallet Credits Specification', () => {
       const octoberDate = new Date('2026-10-15T10:00:00').getTime();
       useAiStore.setState({
         aiPlan: 'free',
+        freeCredits: 5,
+        purchasedCredits: 0,
         aiCreditsBalance: 5,
         lastMonthlyReset: octoberDate
       });

@@ -182,7 +182,17 @@ describe('V7.5.3 Comprehensive Android APK Fixes', () => {
       expect(banner.textContent).toContain('Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng');
     });
 
-    it('3.4 Logging out resets AI chat messages & sessions to avoid cross-account leakage', () => {
+    it('3.4 Logging out resets AI chat messages & sessions to avoid cross-account leakage', async () => {
+      useAuthStore.setState({
+        user: {
+          id: 'u_logout_test',
+          email: 'logout@test.com',
+          displayName: 'Logout Tester',
+          plan: 'free',
+          createdAt: Date.now(),
+        },
+        isAuthenticated: true,
+      });
       useAiStore.setState({
         messages: [
           { id: 'u1', role: 'user', content: 'Private secret note', timestamp: Date.now() },
@@ -192,7 +202,7 @@ describe('V7.5.3 Comprehensive Android APK Fixes', () => {
         ],
       });
 
-      useAuthStore.getState().logout();
+      await useAuthStore.getState().logout();
       expect(useAiStore.getState().sessions.length).toBe(0);
       expect(useAiStore.getState().messages.some((m) => m.content.includes('Private secret note'))).toBe(false);
     });

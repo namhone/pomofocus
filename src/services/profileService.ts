@@ -190,6 +190,12 @@ export class ProfileService {
       } else if (!existing.avatar_url && user.avatarUrl) {
         existing.avatar_url = user.avatarUrl;
         existing.has_custom_avatar = false;
+        await this.upsertProfile({
+          id: canonicalId,
+          email: existing.email,
+          avatar_url: user.avatarUrl,
+          has_custom_avatar: false
+        });
       }
 
       // Lưu liên kết Google ID nếu có hoặc nếu chuyển từ Google sang Email/ngược lại
@@ -350,10 +356,49 @@ export class ProfileService {
         payload.has_custom_avatar = fields.has_custom_avatar !== undefined ? fields.has_custom_avatar : Boolean(fields.avatar_url);
       }
 
-      // Update by canonical id once; a secondary email write can hide a failed first write.
-      const { error } = await supabase.from('profiles').update(payload)
+      // Update by canonical id once; verify rows updated and recover if id differs from auth.uid().
+      const baseQuery: any = supabase
+        .from('profiles')
+        .update(payload)
         .eq(userId ? 'id' : 'email', userId || targetEmail);
+      const { data, error } =
+        typeof baseQuery?.select === 'function' ? await baseQuery.select('id') : await baseQuery;
       if (error) return false;
+
+      if (Array.isArray(data) && data.length === 0) {
+        const sess =
+          typeof supabase.auth?.getSession === 'function'
+            ? await supabase.auth.getSession().catch(() => null)
+            : null;
+        const authUid = sess?.data?.session?.user?.id;
+        if (authUid && authUid !== userId) {
+          const retryQ: any = supabase.from('profiles').update(payload).eq('id', authUid);
+          const { data: retryData, error: retryErr } =
+            typeof retryQ?.select === 'function' ? await retryQ.select('id') : await retryQ;
+          if (retryErr) return false;
+          if (!Array.isArray(retryData) || retryData.length === 0) {
+            const { error: upsertErr } = await supabase
+              .from('profiles')
+              .upsert(
+                { id: authUid, ...(targetEmail ? { email: targetEmail } : {}), ...payload },
+                { onConflict: 'id' }
+              );
+            if (upsertErr) return false;
+          }
+        } else if (authUid || targetEmail) {
+          const { error: upsertErr } = await supabase
+            .from('profiles')
+            .upsert(
+              {
+                id: authUid || userId,
+                ...(targetEmail ? { email: targetEmail } : {}),
+                ...payload
+              },
+              { onConflict: 'id' }
+            );
+          if (upsertErr) return false;
+        }
+      }
       const saved = { ...merged, ...payload } as CloudProfile;
       if (userId) localProfileCache.set(userId, saved);
       if (targetEmail) localProfileCache.set(targetEmail, saved);

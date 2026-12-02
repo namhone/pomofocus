@@ -216,15 +216,15 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
   return (
     <div
       data-testid="mobile-settings-view"
-      className={`w-full h-full overflow-y-auto pb-28 px-4 space-y-5 select-none bg-transparent scroll-pt-6 ${className}`}
+      className={`w-full h-full overflow-y-auto pt-3 pb-28 px-4 space-y-5 select-none bg-transparent scroll-pt-6 ${className}`}
     >
       {/* 1. USER ACCOUNT & STATUS CARD (Streamlined 2-Row Clean Design - Bug #34) */}
       <div
         data-testid="mobile-user-status-card"
         className="w-full p-4 rounded-2xl bg-zinc-900/60 backdrop-blur-md border border-white/[0.06] space-y-3 shadow-lg"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <UserAvatar
               user={user}
               size={40}
@@ -232,11 +232,11 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
               alt={userDisplayName}
               testId="mobile-settings-user-avatar"
             />
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-white truncate">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-white whitespace-normal break-words leading-snug">
                 {userDisplayName}
               </div>
-              <div className="text-xs text-zinc-400 truncate">
+              <div className="text-xs text-zinc-400 whitespace-normal break-all leading-snug">
                 {user?.email || 'Tài khoản khách cục bộ'}
               </div>
             </div>
@@ -244,19 +244,19 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
 
           <div className="shrink-0">
             {isOwner ? (
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-zinc-700/20 text-zinc-300 border border-zinc-500/30 shadow-sm flex items-center gap-1.5">
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-zinc-700/20 text-zinc-300 border border-zinc-500/30 shadow-sm flex items-center gap-1.5 whitespace-nowrap">
                 <Crown className="w-3.5 h-3.5 stroke-[1.5] text-zinc-300 inline" aria-hidden="true" />
                 <span className="sr-only"><UiSymbol name="👑" /></span>
                 <span>Founder VIP</span>
               </span>
             ) : isVip ? (
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-zinc-700/20 text-zinc-300 border border-zinc-500/30 shadow-sm flex items-center gap-1.5">
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-zinc-700/20 text-zinc-300 border border-zinc-500/30 shadow-sm flex items-center gap-1.5 whitespace-nowrap">
                 <Star className="w-3.5 h-3.5 stroke-[1.5] text-zinc-300 fill-zinc-300/30 inline" aria-hidden="true" />
                 <span className="sr-only"><UiSymbol name="⭐" /></span>
                 <span><UiLabel text={planLabel || 'Pro VIP'} /></span>
               </span>
             ) : (
-              <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-300 border border-white/10">
+              <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-300 border border-white/10 whitespace-nowrap">
                 Miễn phí
               </span>
             )}
@@ -264,12 +264,12 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
         </div>
 
         {/* AI Credits Balance & Cloud Sync Row */}
-        <div className="flex items-center justify-between pt-2.5 border-t border-white/5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/5">
           <div
             data-testid="mobile-user-credits-badge"
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-1.5 flex-wrap"
           >
-            <span className="text-xs text-zinc-400">Số dư AI:</span>
+            <span className="text-xs text-zinc-400 whitespace-nowrap">Số dư AI:</span>
             <span className="text-sm font-bold text-zinc-100 tabular-nums font-mono flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 stroke-[1.5] text-zinc-300 inline" />
               <span>{creditsBalance}</span>
@@ -283,7 +283,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
                 }
                 openTopupModal();
               }}
-              className="ml-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/15 text-zinc-200 border border-white/15 active:scale-95 transition-all cursor-pointer"
+              className="ml-1 px-2.5 py-1 min-h-[32px] rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/15 text-zinc-200 border border-white/15 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               Nạp thêm
             </button>
@@ -293,7 +293,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
             type="button"
             data-testid="mobile-settings-login-btn"
             onClick={() => onOpenAuth?.()}
-            className="text-xs font-semibold text-zinc-300 hover:text-white flex items-center gap-1 active:scale-95 transition cursor-pointer"
+            className="text-xs font-semibold text-zinc-300 hover:text-white flex items-center gap-1 min-h-[32px] active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>{user?.id ? 'Hồ sơ' : 'Đăng nhập'}</span>
             <span>→</span>
@@ -302,8 +302,8 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
 
         {/* Upgrade Banner for Free / Guest Users (Strictly 0 banner for Founder / VIP) */}
         {!isVip && !isOwner && (
-          <div className="pt-2.5 border-t border-white/5 flex items-center justify-between text-xs">
-            <span className="text-zinc-400">Nâng cấp để mở khóa tính năng Pro</span>
+          <div className="pt-2.5 border-t border-white/5 flex items-center justify-between gap-3 text-xs">
+            <span className="text-zinc-400 flex-1 min-w-0 leading-snug">Nâng cấp để mở khóa tính năng Pro</span>
             <button
               type="button"
               onClick={() => {
@@ -313,7 +313,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
                 }
                 router.navigate('/billing');
               }}
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-medium active:scale-95 transition cursor-pointer shadow-sm"
+              className="px-3 py-1.5 min-h-[34px] rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-medium active:scale-95 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0"
             >
               Nâng cấp
             </button>

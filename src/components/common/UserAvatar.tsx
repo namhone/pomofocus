@@ -3,8 +3,10 @@ import {
   UserProfile,
   getEffectiveAvatarUrl,
   getAvatarDisplayName,
-  generateInitialsAvatarSvg
+  generateInitialsAvatarSvg,
+  isCustomAvatarUrl
 } from '../../services/authService';
+import { MONOCHROME_GEOMETRIC_AVATARS } from '../../utils/monochromeAvatars';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 export type UserAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
@@ -70,11 +72,27 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
   // Peer props must never borrow the signed-in account's photo.
   const avatarUser = effectiveUser || { displayName: name, avatarUrl };
+  const isGeometricPreset =
+    typeof avatarUrl === 'string' &&
+    MONOCHROME_GEOMETRIC_AVATARS.some((g) => g.svgDataUri === avatarUrl);
+  const avatarInput =
+    avatarUrl !== undefined
+      ? {
+          ...(effectiveUser || {}),
+          displayName: name ?? effectiveUser?.displayName,
+          avatarUrl,
+          ...(avatarUrl === ''
+            ? { customAvatarUrl: '', hasCustomAvatar: false }
+            : isGeometricPreset || isCustomAvatarUrl(avatarUrl)
+            ? { customAvatarUrl: avatarUrl, hasCustomAvatar: true }
+            : effectiveUser && effectiveUser.avatarUrl === avatarUrl
+            ? {}
+            : { customAvatarUrl: undefined, hasCustomAvatar: false })
+        }
+      : avatarUser;
   const candidateUrl = isGuest && !name && avatarUrl === undefined
     ? null
-    : getEffectiveAvatarUrl(avatarUrl !== undefined
-      ? { displayName: name, avatarUrl }
-      : avatarUser);
+    : getEffectiveAvatarUrl(avatarInput);
   const effectiveDisplayName = getAvatarDisplayName(name ? { ...avatarUser, displayName: name } : avatarUser);
 
   const fallbackSvg = useMemo(() => {
@@ -131,6 +149,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
       <img
         src={activeSrc}
         alt={alt || effectiveDisplayName || (isGuest ? 'Khách' : 'User Avatar')}
+        referrerPolicy="no-referrer"
         className="w-full h-full object-cover rounded-full pointer-events-none"
         onError={() => {
           setImgError(true);

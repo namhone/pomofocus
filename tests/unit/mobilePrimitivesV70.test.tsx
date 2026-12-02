@@ -163,7 +163,8 @@ describe('v7.0 Native Android Liquid Zen Architecture — Milestone 1 Primitives
       expect(row.className).toContain('min-h-[56px]');
       expect(row.className).toContain('min-h-[56px]');
       expect(row.className).not.toContain('max-h-[56px]');
-      expect(row.className).toContain('flex items-center justify-between px-4');
+      expect(row.className).toContain('flex items-center justify-between');
+      expect(row.className).toContain('px-3');
 
       // Verifies icon, label, and value
       expect(screen.getByTestId('icon-clock')).not.toBeNull();

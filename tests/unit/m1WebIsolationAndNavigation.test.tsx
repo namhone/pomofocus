@@ -124,7 +124,7 @@ describe('Milestone M1: APK Navigation Shell & 100% Web Isolation', () => {
 
       render(<LegalViews initialTab="terms" />);
       expect(screen.getByTestId('mobile-subview-topbar')).toBeDefined();
-      expect(screen.getAllByText('Điều Khoản Dịch Vụ').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Điều khoản dịch vụ').length).toBeGreaterThanOrEqual(1);
       expect(screen.queryByText('Tải App Android (APK)')).toBeNull();
     });
   });

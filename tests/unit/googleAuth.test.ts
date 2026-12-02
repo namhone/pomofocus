@@ -1,6 +1,69 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const mockCloudProfiles = vi.hoisted(() => new Map<string, any>());
+vi.mock('../../src/lib/supabase', () => ({
+  supabase: {
+    auth: {
+      signUp: async () => ({ data: { user: null, session: null }, error: { message: 'Mocked offline' } }),
+      signInWithPassword: async () => ({ data: { user: null, session: null }, error: { message: 'Mocked offline' } }),
+      signOut: async () => ({ error: null }),
+      saveSession: () => undefined,
+      getSession: async () => ({ data: { session: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
+    },
+    from: () => {
+      let emailFilter: string | null = null;
+      let idFilter: string | null = null;
+      const query: any = {
+        select: () => query,
+        eq: (col: string, val: any) => {
+          if (col === 'email') emailFilter = String(val).toLowerCase();
+          if (col === 'id') idFilter = String(val);
+          return query;
+        },
+        maybeSingle: async () => {
+          const row = emailFilter
+            ? mockCloudProfiles.get(emailFilter) || null
+            : Array.from(mockCloudProfiles.values()).find((r) => r.id === idFilter) || null;
+          return { data: row, error: null };
+        },
+        single: async () => {
+          const row = emailFilter
+            ? mockCloudProfiles.get(emailFilter) || null
+            : Array.from(mockCloudProfiles.values()).find((r) => r.id === idFilter) || null;
+          return { data: row, error: row ? null : { message: 'Not found' } };
+        },
+        upsert: async (payload: any) => {
+          const key = String(payload?.email || payload?.id || '').toLowerCase();
+          if (key) {
+            mockCloudProfiles.set(key, { ...(mockCloudProfiles.get(key) || {}), ...payload });
+          }
+          return { data: payload, error: null };
+        },
+        update: (payload: any) => {
+          const updQuery: any = {
+            eq: (_col: string, val: any) => {
+              const entry = Array.from(mockCloudProfiles.entries()).find(([, r]) => r.id === val || r.email === val);
+              if (entry) {
+                mockCloudProfiles.set(entry[0], { ...entry[1], ...payload });
+              }
+              return {
+                select: async () => ({ data: entry ? [mockCloudProfiles.get(entry[0])] : [], error: null }),
+                then: (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve),
+              };
+            },
+          };
+          return updQuery;
+        },
+      };
+      return query;
+    },
+  },
+}));
+
 import { googleAuthService, GoogleUserPayload } from '../../src/services/googleAuthService';
 import { authService } from '../../src/services/authService';
+import { localProfileCache } from '../../src/services/profileService';
 import { momoService } from '../../src/services/momoService';
 
 // Helper tạo JWT mock hợp lệ
@@ -23,6 +86,8 @@ describe('Google Authentication & Identity Binding Unit Tests', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    mockCloudProfiles.clear();
+    localProfileCache.clear();
     vi.restoreAllMocks();
   });
 

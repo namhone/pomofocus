@@ -411,12 +411,12 @@ describe('Challenger 2 Empirical Stress Test — Milestone 1 Invariants', () => 
       expect(submitBtn).toBeDefined();
 
       const className = submitBtn.className;
-      expect(className).toContain('bg-white');
-      expect(className).toContain('text-zinc-950');
+      expect(className).toContain('bg-[#60A5FA]');
+      expect(className).toContain('text-[#0B1120]');
 
-      const whiteRGB: [number, number, number] = [255, 255, 255];
-      const zinc950RGB: [number, number, number] = [9, 9, 11];
-      const contrast = getContrastRatio(whiteRGB, zinc950RGB);
+      const accentBlueRGB: [number, number, number] = [96, 165, 250];
+      const deepInkRGB: [number, number, number] = [11, 17, 32];
+      const contrast = getContrastRatio(accentBlueRGB, deepInkRGB);
       expect(contrast).toBeGreaterThanOrEqual(4.5);
     });
 
@@ -433,12 +433,12 @@ describe('Challenger 2 Empirical Stress Test — Milestone 1 Invariants', () => 
       expect(submit2FaBtn).toBeDefined();
 
       const className = submit2FaBtn.className;
-      expect(className).toContain('bg-white');
-      expect(className).toContain('text-zinc-950');
+      expect(className).toContain('bg-[#60A5FA]');
+      expect(className).toContain('text-[#0B1120]');
 
-      const whiteRGB: [number, number, number] = [255, 255, 255];
-      const zinc950RGB: [number, number, number] = [9, 9, 11];
-      const contrast = getContrastRatio(whiteRGB, zinc950RGB);
+      const accentBlueRGB: [number, number, number] = [96, 165, 250];
+      const deepInkRGB: [number, number, number] = [11, 17, 32];
+      const contrast = getContrastRatio(accentBlueRGB, deepInkRGB);
       expect(contrast).toBeGreaterThanOrEqual(4.5);
     });
 

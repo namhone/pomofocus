@@ -91,9 +91,9 @@ describe('Milestone M4 — Mobile UI Polish & Focus Display Remediation (BUG-08,
       expect(screen.queryByTestId('mobile-settings-shortcuts-grid')).toBeNull();
       expect(screen.getByRole('button', { name: 'Gói cước', exact: true })).toBeDefined();
     });
-    it('1.2 exposes all four utilities with complete labels', () => {
+    it('1.2 exposes all core utilities with complete labels', () => {
       render(<MobileToolsView onOpenNotes={vi.fn()} />);
-      for (const label of ['Meet', 'Ghi chú', 'Lịch', 'Thống kê']) {
+      for (const label of ['Phòng học Meet', 'Kho không gian', 'Lịch học', 'Thống kê', 'Ghi chú nhanh', 'Cài đặt']) {
         expect(screen.getByRole('button', { name: new RegExp('^' + label) })).toBeDefined();
       }
     });
@@ -101,11 +101,11 @@ describe('Milestone M4 — Mobile UI Polish & Focus Display Remediation (BUG-08,
       const pushStateSpy = vi.spyOn(window.history, 'pushState');
       const onOpenNotes = vi.fn();
       render(<MobileToolsView onOpenNotes={onOpenNotes} />);
-      for (const [label, route] of [['Meet', '/rooms'], ['Lịch', '/calendar'], ['Thống kê', '/dashboard']]) {
+      for (const [label, route] of [['Phòng học Meet', '/rooms'], ['Lịch học', '/calendar'], ['Thống kê', '/dashboard']]) {
         fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + label) }));
         expect(pushStateSpy).toHaveBeenCalledWith({}, '', route);
       }
-      fireEvent.click(screen.getByRole('button', { name: /^Ghi chú/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Ghi chú nhanh/ }));
       expect(onOpenNotes).toHaveBeenCalledOnce();
     });
   });

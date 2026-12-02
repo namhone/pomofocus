@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { ProfileService, localProfileCache } from './profileService';
 import { useAuthStore } from '../stores/useAuthStore';
-import { isValidAvatarUrl } from './authService';
+import { authService, isValidAvatarUrl } from './authService';
 
 export interface ProcessAvatarResult {
   success: boolean;
@@ -405,24 +405,30 @@ export const processAndSaveCustomAvatar = async (
     if (useAuthStore.getState().user?.id !== userId) throw new Error('Phiên đăng nhập đã thay đổi.');
     if (!await ProfileService.updateAvatar(userId, finalAvatarUrl, email)) throw new Error('Không thể lưu ảnh đại diện.');
 
-    // 4. Đồng bộ tức thì vào State Zustand (Header, Capsule, ProfileView)
-    useAuthStore.setState((state) => ({
-      user: state.user?.id === userId
-        ? {
-            ...state.user,
-            avatarUrl: finalAvatarUrl,
-            customAvatarUrl: finalAvatarUrl,
-            hasCustomAvatar: true
-          }
-        : state.user
-    }));
+    // 4. Đồng bộ tức thì vào State Zustand (Header, Capsule, ProfileView) và session localStorage
+    let updatedUserSnapshot = useAuthStore.getState().user;
+    useAuthStore.setState((state) => {
+      if (state.user?.id !== userId) return state;
+      updatedUserSnapshot = {
+        ...state.user,
+        avatarUrl: finalAvatarUrl,
+        customAvatarUrl: finalAvatarUrl,
+        hasCustomAvatar: true
+      };
+      return { user: updatedUserSnapshot };
+    });
+    if (updatedUserSnapshot?.id === userId) {
+      authService.saveSession(updatedUserSnapshot);
+    }
 
-    // Cập nhật cả cache local
-    const cached = localProfileCache.get(userId);
+    // Cập nhật cả cache local theo cả id và email
+    const cached = localProfileCache.get(userId) || (email ? localProfileCache.get(email.trim().toLowerCase()) : undefined);
     if (cached) {
       cached.avatar_url = finalAvatarUrl;
       cached.custom_avatar_url = finalAvatarUrl;
       cached.has_custom_avatar = true;
+      localProfileCache.set(userId, cached);
+      if (email) localProfileCache.set(email.trim().toLowerCase(), cached);
     }
 
     return {

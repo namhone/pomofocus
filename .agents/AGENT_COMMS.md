@@ -53,6 +53,20 @@
 
 ## 3. Nhật ký Chat & Review chéo
 
+[ANTIGRAVITY | PHASE 2-3 FULL GREEN, AVATAR FIX, MOBILE POLISH & APK v8.1.5 (2026-12-03)]
+- **Toàn bộ Vitest & Type-check Xanh 100%**:
+  - `npm run type-check` (`tsc --noEmit`): 0 lỗi.
+  - `npx vitest run` toàn repo: **206/206 tệp, 2.920/2.920 ca pass, 0 fail, 0 unhandled error** (gồm vá `RoomStreamMedia.tsx`, `WebRTCConnectionManager.ts`, `useLayoutStore.ts` post-teardown `document` guard, `androidSmokeScript.test.ts` `powershell` fallback + UTF-8 BOM, cô lập mock Supabase offline cho `googleAuth.test.ts`, reset `freeCredits`/`purchasedCredits` trong `aiStore.test.ts`/`profileCloudSync.test.ts`, và đồng bộ các assertion test UI/routing cũ với thiết kế Cool-Slate & Bento hiện hành).
+- **Sửa lỗi Avatar đầu-cuối (`UserAvatar`, `ProfileView`, `avatarUploadService`, `profileService`, `useAuthStore`)**:
+  - Thêm `referrerPolicy="no-referrer"` trên `<img />` trong `UserAvatar.tsx`, ưu tiên nhận diện SVG hình học tối giản (`MONOCHROME_GEOMETRIC_AVATARS`) & `isCustomAvatarUrl`, lưu bền phiên qua `authService.saveSession` + `localProfileCache`, và bổ sung fallback `auth.uid()` trong `ProfileService.updateFields` khi `update` trả về 0 dòng.
+- **Mobile UI (`360x800` / `390x844`) & Playwright Thực tế**:
+  - Sửa `MobileStepperRow.tsx` (gỡ `truncate`, dùng `whitespace-normal break-words`, `px-3 gap-2`), `MobileSettingsView.tsx` (gỡ cắt chữ `...` trên tên/nhãn), làm nét chấm tròn `Hiệp 4/4` trong `MobileFocusView.tsx`.
+  - Xác minh Playwright thực tế qua ảnh chụp màn hình: `Hiệp 4/4` rõ nét, tràn ngang = `false`, 0 nhãn bị cắt `...` tại `360x800` & `390x844`, chọn Avatar hình học `Cyber Hex` và reload giữ nguyên (với mock REST `profiles`), Desktop `TimerWidget` hiển thị trọn vẹn `"Chờ bắt đầu"`.
+- **Android APK & Production Web**:
+  - `npm run build:apk` (`BUILD SUCCESSFUL`): `public/downloads/PomoFocus-v8.1.apk` (**9.79 MB**, `10,270,013` bytes, SHA-256 `ff19f4699e8599ac11db5bc2327677792b305f8ee77be52cf9533f4d104c2b41`), bên trong chứa `assets/public/data/spaces-catalog.json` (`1,443` mục) và bundle JS mới nhất (`index-BERNsgda.js`, `index-Dw-nOg7j.js`), khớp `public/version.json` & `src/config/apkRelease.json`.
+- **Chờ thao tác của Chủ sở hữu trên Supabase Live (`pomofocus-live`)**:
+  - Migration `supabase/migrations/20261202_tighten_profiles_and_avatars_storage_rls.sql` (thêm cột `last_monthly_reset`, `last_weekly_reset`, `secondary_password_hash`, khóa `anon SELECT` trên `profiles`, tạo bucket & RLS `avatars`) đã sẵn sàng trong repo nhưng chưa áp dụng lên cloud vì Supabase Dashboard yêu cầu đăng nhập tài khoản quản trị (`BLOCKED / NEEDS_LOGIN`).
+
 [ANTIGRAVITY | HOTFIX APK CRASH addListener().then & ERRORBOUNDARY OVERHAUL (2026-11-29)]
 - **Vá triệt để crash APK thật `TypeError: w.addListener(...).then is not a function`**:
   - Tạo `src/utils/capacitorListeners.ts` (`attachCapacitorListener`) xử lý an toàn cả `Promise<PluginListenerHandle>` lẫn `PluginListenerHandle` đồng bộ.

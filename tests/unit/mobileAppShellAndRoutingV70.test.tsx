@@ -383,9 +383,9 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
       // Set path to /app
       window.history.pushState({}, '', '/app');
 
-      // Mobile Web is compact below 768px.
+      // Mobile Web is compact below 640px/768px.
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query.includes('767px'),
+        matches: query.includes('639px') || query.includes('767px'),
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -425,7 +425,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
 
     it('explicit desktop override opens full workspace on a compact browser', () => {
       window.history.replaceState({}, '', '/app?desktop=1');
-      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('767px'),
+      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('639px') || query.includes('767px'),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       render(<RouterProvider><App /></RouterProvider>);
       expect(screen.getByTestId('workspace-root')).toBeDefined();
@@ -434,7 +434,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
 
     it.each(['/rooms', '/rooms/room-invite', '/calendar', '/dashboard'])('compact Web guards %s before study components mount', path => {
       window.history.replaceState({}, '', path);
-      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('767px'),
+      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('639px') || query.includes('767px'),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       render(<RouterProvider><App /></RouterProvider>);
       expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
@@ -443,7 +443,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
 
     it('an unknown room prefix cannot bypass the Mobile Web guard into Meet', () => {
       window.history.replaceState({}, '', '/rooms-other');
-      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('767px'),
+      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('639px') || query.includes('767px'),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       render(<RouterProvider><App /></RouterProvider>);
       expect(screen.getByText('404')).toBeDefined();
@@ -454,7 +454,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
       window.history.replaceState({}, '', '/rooms');
       const previousUa = navigator.userAgent;
       Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (Linux; Android 15; Tablet)' });
-      window.matchMedia = vi.fn((query: string) => ({ matches: width < 768 && query.includes('767px'),
+      window.matchMedia = vi.fn((query: string) => ({ matches: width < 768 && (query.includes('639px') || query.includes('767px')),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       const view = render(<RouterProvider><App /></RouterProvider>);
       expect(screen.getByRole('heading', { name: /Học cùng bạn bè tại/ })).toBeDefined();
@@ -464,7 +464,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
 
     it.each(['/profile', '/account-security', '/login', '/signup', '/billing'])('compact Web keeps %s reachable', path => {
       window.history.replaceState({}, '', path);
-      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('767px'),
+      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('639px') || query.includes('767px'),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       render(<RouterProvider><App /></RouterProvider>);
       expect(screen.queryByTestId('mobile-web-portal')).toBeNull();
@@ -475,7 +475,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
 
     it('guest top-up intent on Mobile Web opens Web login instead of a missing native avatar sheet', async () => {
       window.history.replaceState({}, '', '/billing');
-      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('767px'),
+      window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('639px') || query.includes('767px'),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       useAiStore.setState({ isTopupModalOpen: true });
       render(<RouterProvider><App /></RouterProvider>);

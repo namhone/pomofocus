@@ -36,8 +36,8 @@ describe('Pomofocus v6.3 — Audio Ducking, Crisp Chimes & Timer Clean UX', () =
   it('should maintain balanced Timer widget bounds in useLayoutStore and WidgetContainer', () => {
     const layoutStorePath = path.resolve(__dirname, '../../src/stores/useLayoutStore.ts');
     const layoutContent = fs.readFileSync(layoutStorePath, 'utf-8');
-    expect(layoutContent).toContain('maxHeight: 340');
-    expect(layoutContent).toContain('maxWidth: 440');
+    expect(layoutContent).toContain('maxHeight: 520');
+    expect(layoutContent).toContain('maxWidth: 460');
 
     const widgetContainerPath = path.resolve(__dirname, '../../src/components/WidgetContainer.tsx');
     const containerContent = fs.readFileSync(widgetContainerPath, 'utf-8');

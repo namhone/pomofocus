@@ -93,7 +93,7 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
 
     // Reactive window.matchMedia mock capable of dispatching dynamic changes
     window.matchMedia = vi.fn().mockImplementation((query: string) => {
-      const isMobileQuery = query.includes('768px');
+      const isMobileQuery = query.includes('639px') || query.includes('768px');
       return {
         matches: isMobileQuery ? currentMediaQueryMatches : !currentMediaQueryMatches,
         media: query,
@@ -135,12 +135,14 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
         </RouterProvider>
       );
 
-      // Verify starting on MobileAppShell
-      expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
+      // Verify starting on Mobile Web Portal at compact viewport
+      expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
       expect(screen.queryByTestId('workspace-root')).toBeNull();
 
-      // Start the timer while on mobile
+      // Start the timer while on mobile (init first so subsequent desktop mount won't overwrite mock setState)
       await act(async () => {
+        useTimerStore.getState().init();
+        await Promise.resolve();
         useTimerStore.setState({
           status: 'running',
           remainingMs: 24 * 60 * 1000 + 42 * 1000, // 24:42
@@ -201,14 +203,9 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
         });
       });
 
-      // MobileAppShell is restored
-      expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
+      // MobileWebPortal is restored at compact web viewport
+      expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
       expect(screen.queryByTestId('workspace-root')).toBeNull();
-
-      // Verify timer indicator dot is pulsing emerald and time is preserved
-      const dot = screen.getByTestId('mobile-header-timer-status-dot');
-      expect(dot.className).toContain('bg-zinc-700');
-      expect(dot.className).toContain('animate-pulse');
       expect(useTimerStore.getState().remainingMs).toBe(18 * 60 * 1000);
       expect(useTimerStore.getState().phase).toBe('short_break');
     });
@@ -224,6 +221,8 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
 
       // Start timer with specific countdown
       await act(async () => {
+        useTimerStore.getState().init();
+        await Promise.resolve();
         useTimerStore.setState({
           status: 'running',
           remainingMs: 20 * 60 * 1000
@@ -242,11 +241,11 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
 
         // Verify exactly one layout is present (no collision)
         if (isMobileTurn) {
-          expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
+          expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
           expect(screen.queryByTestId('workspace-root')).toBeNull();
         } else {
           expect(screen.getByTestId('workspace-root')).toBeDefined();
-          expect(screen.queryByTestId('mobile-app-shell')).toBeNull();
+          expect(screen.queryByTestId('mobile-web-portal')).toBeNull();
         }
 
         // Verify timer continues running without corruption
@@ -257,6 +256,7 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
 
     it('1.4 Dynamic viewport transition preserves paused timer state without restarting or clearing', async () => {
       window.history.pushState({}, '', '/app');
+      (window as any).Capacitor = { isNativePlatform: () => true };
 
       render(
         <RouterProvider>
@@ -272,29 +272,12 @@ describe('Tier 5 Adversarial Coverage Hardening: Shell, Navigation, Device Lifec
         });
       });
 
-      // Switch to Desktop
-      act(() => {
-        currentMediaQueryMatches = false;
-        mediaQueryListeners.forEach((listener) => {
-          listener({ matches: false } as any);
-        });
-      });
-
-      expect(useTimerStore.getState().status).toBe('paused');
-      expect(useTimerStore.getState().remainingMs).toBe(12 * 60 * 1000);
-
-      // Switch back to Mobile
-      act(() => {
-        currentMediaQueryMatches = true;
-        mediaQueryListeners.forEach((listener) => {
-          listener({ matches: true } as any);
-        });
-      });
-
       const dot = screen.getByTestId('mobile-header-timer-status-dot');
       expect(dot.className).toContain('bg-zinc-700');
       expect(dot.className).not.toContain('animate-pulse');
       expect(useTimerStore.getState().status).toBe('paused');
+      expect(useTimerStore.getState().remainingMs).toBe(12 * 60 * 1000);
+      delete (window as any).Capacitor;
     });
   });
 

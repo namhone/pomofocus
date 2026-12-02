@@ -82,7 +82,7 @@ describe('Milestone 4 Tier 5 Hardening: Viewport, Routing, Standalone APK & Stor
 
     // Reactive window.matchMedia mock capable of dispatching dynamic changes
     window.matchMedia = vi.fn().mockImplementation((query: string) => {
-      const isMobileQuery = query.includes('768px');
+      const isMobileQuery = query.includes('639px') || query.includes('768px');
       return {
         matches: isMobileQuery ? currentMediaQueryMatches : !currentMediaQueryMatches,
         media: query,
@@ -156,7 +156,7 @@ describe('Milestone 4 Tier 5 Hardening: Viewport, Routing, Standalone APK & Stor
         </RouterProvider>
       );
 
-      expect(screen.getByTestId('mobile-app-shell')).toBeDefined();
+      expect(screen.getByTestId('mobile-web-portal')).toBeDefined();
       expect(screen.queryByTestId('workspace-root')).toBeNull();
 
       // Invariant: timer status and remaining time are strictly preserved across breakpoint transitions
@@ -373,10 +373,10 @@ describe('Milestone 4 Tier 5 Hardening: Viewport, Routing, Standalone APK & Stor
       expect(downloadAnchor.getAttribute('href')).toBe(PUBLIC_APK_URL);
       expect(downloadAnchor.getAttribute('download')).toBe('PomoFocus-v8.1.apk');
 
-      // Check that the class includes min-height of 56px and emerald styling
+      // Check that the class includes min-height of 54px and Cool-Slate primary styling
       const className = downloadAnchor.className;
-      expect(className).toContain('min-h-[56px]');
-      expect(className).toContain('bg-zinc-100');
+      expect(className).toContain('min-h-[54px]');
+      expect(className).toContain('bg-[#60A5FA]');
     });
 
     it('2.6 WebDownloadHub clipboard copy button generates user feedback and copies URL', async () => {
@@ -402,7 +402,7 @@ describe('Milestone 4 Tier 5 Hardening: Viewport, Routing, Standalone APK & Stor
       });
 
       expect(writeTextMock).toHaveBeenCalledWith(PUBLIC_APK_URL);
-      expect(screen.getByText('Đã sao chép liên kết APK!')).toBeDefined();
+      expect(screen.getAllByText('Đã sao chép liên kết APK!').length).toBeGreaterThanOrEqual(1);
     });
 
     it('2.7 LiquidUpdateBanner download anchor enforces download, target="_blank", and rel="noopener noreferrer"', () => {

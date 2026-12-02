@@ -1135,11 +1135,11 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
           {/* Completed Cycle Dots & Round Indicator */}
           <div
             data-testid="mobile-cycle-status-pill"
-            className="pomo-glass flex items-center gap-2.5 mt-4 sm:mt-5 px-3 py-1 rounded-full"
+            className="pomo-glass flex items-center gap-2.5 mt-4 sm:mt-5 px-3.5 py-1.5 rounded-full"
           >
             <span
               data-testid="mobile-cycle-round-label"
-              className="text-[11px] font-mono font-medium text-white"
+              className="text-[11px] font-mono font-semibold text-white whitespace-nowrap tabular-nums"
             >
               Hiệp {currentRound}/{totalRounds}
             </span>
@@ -1163,10 +1163,10 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
                     data-state={isPast ? 'completed' : isCurrent ? 'active' : 'upcoming'}
                     className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
                       isPast
-                        ? 'bg-zinc-200'
+                        ? 'bg-zinc-200 shadow-[0_0_6px_rgba(255,255,255,0.4)]'
                         : isCurrent
-                        ? 'bg-white/10 border-2 border-white'
-                        : 'bg-zinc-800 border border-white/10'
+                        ? 'bg-white/10 border-2 border-white ring-2 ring-white/30 shadow-[0_0_8px_rgba(255,255,255,0.55)]'
+                        : 'bg-zinc-800 border border-white/25'
                     }`}
                     aria-label={`Hiệp ${roundNum}: ${isPast ? 'Đã hoàn thành' : isCurrent ? 'Đang diễn ra' : 'Chưa diễn ra'}`}
                   />

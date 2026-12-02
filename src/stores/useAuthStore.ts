@@ -14,7 +14,8 @@ import {
   getPlanLabel,
   getEffectiveAvatarUrl,
   getAvatarState,
-  getAvatarDisplayName
+  getAvatarDisplayName,
+  isValidAvatarUrl
 } from '../services/authService';
 import { smsSecurityService } from '../services/smsSecurityService';
 import { totpService } from '../services/totpService';
@@ -507,7 +508,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
         id: profile.id,
         email: profile.email,
         displayName: profile.displayName,
-        avatarUrl: hasCustom ? resolvedAvatar : undefined,
+        avatarUrl: hasCustom
+          ? resolvedAvatar
+          : isValidAvatarUrl(resolvedAvatar) && !resolvedAvatar.startsWith('data:image/svg')
+          ? resolvedAvatar
+          : undefined,
         customAvatarUrl: hasCustom ? resolvedAvatar : undefined,
         hasCustomAvatar: hasCustom,
         googleId: supabaseUser.id,

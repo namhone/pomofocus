@@ -6,6 +6,7 @@ import { getAvatarState, getEffectiveAvatarUrl, generateInitialsAvatarSvg, authS
 import { ProfileService, localProfileCache } from '../../src/services/profileService';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { UserAvatar } from '../../src/components/common/UserAvatar';
+import { MONOCHROME_GEOMETRIC_AVATARS } from '../../src/utils/monochromeAvatars';
 
 const m = vi.hoisted(() => ({ profile: null as any, error: null as any, writes: [] as any[], listener: null as any }));
 vi.mock('../../src/lib/supabase', () => ({ supabase: {
@@ -93,5 +94,16 @@ describe('Avatar identity contract (real resolver/store/profile writer, mocked C
   });
   it('a server reset overrides stale custom fields but retains OAuth fallback', () => {
     expect(getAvatarState({ ...person, customAvatarUrl: geometric, hasCustomAvatar: true }, { has_custom_avatar: false, avatar_url: '', custom_avatar_url: '' })).toEqual({ avatarUrl: google, customAvatarUrl: undefined, hasCustomAvatar: false });
+  });
+  it('renders Monochrome Geometric SVG preset immediately and attaches referrerPolicy="no-referrer" for Google photos', () => {
+    const preset = MONOCHROME_GEOMETRIC_AVATARS[0].svgDataUri;
+    const { rerender } = render(<UserAvatar user={person} avatarUrl={preset} />);
+    const img = screen.getByTestId('user-avatar-img');
+    expect(img.getAttribute('src')).toBe(preset);
+    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+
+    rerender(<UserAvatar user={{ ...person, avatarUrl: google, user_metadata: { avatar_url: google } }} />);
+    expect(screen.getByTestId('user-avatar-img').getAttribute('src')).toBe(google);
+    expect(screen.getByTestId('user-avatar-img').getAttribute('referrerpolicy')).toBe('no-referrer');
   });
 });
