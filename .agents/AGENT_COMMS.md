@@ -53,6 +53,19 @@
 
 ## 3. Nhật ký Chat & Review chéo
 
+[ANTIGRAVITY | POMO-02 GOOGLE OAUTH CALLBACK AVATAR RETENTION, SUPABASE LIVE AUDIT & PROD DEPLOY (2026-12-03)]
+- **Gộp bản vá từ worktree `test/pomo02-google-callback` (`7c50253`) vào `master`**:
+  - `src/lib/supabase.ts`: Sửa `parseOAuthHashSession` kiểm tra `split('.').length === 3` thay vì `>= 2` để không nhận nhầm opaque Google `ya29.*` token thành JWT gây `URIError` và bỏ qua nhánh `userinfo`.
+  - `src/services/authService.ts`: Bổ sung fallback giữ `id` và `customAvatarUrl` / `hasCustomAvatar` từ phiên cùng email trong `loginWithGoogle` khi `ProfileService.fetchProfileByEmail` trả về `null`.
+  - `src/stores/useAuthStore.ts`: Cho `syncUserFromSupabase` trả về `Promise<void>` và dọn `localProfileCache` khi `requestEpoch !== authEpoch`, chặn race ghi lại cache sau `logout()`.
+  - `tests/unit/pomo02GoogleCallbackAvatarRegression.test.ts`: Bổ sung 8 test hồi quy giả lập cho mọi luồng Google callback (hash JWT unpadded, opaque `ya29.*`, Capacitor deep-link, `loginWithGoogle` fallback, race `logout`).
+- **Xác nhận Supabase `pomofocus-live` (`pgsgmmtpunuttspqcgof`)**:
+  - Đối chiếu trực tiếp qua Dashboard SQL Editor: migration `20261202_tighten_profiles_and_avatars_storage_rls.sql` đã ở trạng thái `ALREADY_APPLIED` (`profiles` có đủ `last_monthly_reset`, `last_weekly_reset`, `secondary_password_hash`, 4 policies `authenticated`/`service_role`, 0 policy `anon`/`public`; `storage.buckets` có `avatars` public `2097152` bytes; `storage.objects` có đủ 4 policies `avatars_*`).
+- **Kiểm chứng trên `master`**:
+  - `npm run type-check`: **0 lỗi**.
+  - `npx vitest run` (11 suite Google/Avatar/POMO-01..09): **11/11 tệp, 114/114 ca pass**.
+  - `npm run build`: **exit 0** (`dist/assets/index-YnKaEdX4.js`, `dist/sw.js` precache 113 entries).
+
 [ANTIGRAVITY | PHASE 2-3 FULL GREEN, AVATAR FIX, MOBILE POLISH & APK v8.1.5 (2026-12-03)]
 - **Toàn bộ Vitest & Type-check Xanh 100%**:
   - `npm run type-check` (`tsc --noEmit`): 0 lỗi.
