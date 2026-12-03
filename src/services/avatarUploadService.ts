@@ -436,9 +436,13 @@ export const uploadAvatarToStorage = async (
 ): Promise<string | null> => {
   if (!userId) return null;
 
+  if (!isTestRuntime() && typeof supabase.auth?.getSession === 'function') {
+    await supabase.auth.getSession().catch(() => null);
+  }
+
   const jwtToken = getActiveThreePartJwt();
   if (!jwtToken && !isTestRuntime()) {
-    console.warn('[AvatarUpload] Phiên hiện tại không có JWT 3 phần hợp lệ để ghi Supabase Storage bucket "avatars"; chuyển sang lưu Data URI chuẩn hóa.');
+    console.warn('[AvatarUpload] Phiên hiện tại không có JWT 3 phần hợp lệ để ghi Supabase Storage bucket "avatars"; cần đăng nhập lại.');
     return null;
   }
 
@@ -505,6 +509,15 @@ export const processAndSaveCustomAvatar = async (
     });
 
     // 2. Thử upload lên Supabase Storage bucket 'avatars'
+    if (!isTestRuntime() && typeof supabase.auth?.getSession === 'function') {
+      await supabase.auth.getSession().catch(() => null);
+    }
+    if (!isTestRuntime() && !getActiveThreePartJwt()) {
+      throw new Error(
+        'Phiên đăng nhập hiện tại chưa có mã xác thực Supabase hợp lệ (JWT). Vui lòng Đăng xuất và Đăng nhập lại để đồng bộ ảnh đại diện.'
+      );
+    }
+
     const extForUpload = compressed.blob?.type?.includes('webp')
       ? 'webp'
       : compressed.blob?.type?.includes('png')
@@ -526,7 +539,14 @@ export const processAndSaveCustomAvatar = async (
 
     // 3. Đồng bộ Database `public.profiles` trên Supabase Cloud
     if (useAuthStore.getState().user?.id !== userId) throw new Error('Phiên đăng nhập đã thay đổi.');
-    if (!await ProfileService.updateAvatar(userId, finalAvatarUrl, email)) throw new Error('Không thể lưu ảnh đại diện.');
+    if (!await ProfileService.updateAvatar(userId, finalAvatarUrl, email)) {
+      const dbErr = ProfileService.lastUpdateError;
+      if (dbErr) {
+        const formattedDb = formatSupabaseStorageError(dbErr);
+        throw new Error(`Không thể lưu ảnh đại diện (${formattedDb.code}: ${formattedDb.message})`);
+      }
+      throw new Error('Không thể lưu ảnh đại diện.');
+    }
 
     // 4. Đồng bộ tức thì vào State Zustand (Header, Capsule, ProfileView) và session localStorage
     let updatedUserSnapshot = useAuthStore.getState().user;

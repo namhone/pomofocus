@@ -43,6 +43,8 @@ export interface CloudProfile {
 export const localProfileCache = new Map<string, CloudProfile>();
 
 export class ProfileService {
+  static lastUpdateError: any = null;
+
   /**
    * Tải hồ sơ người dùng từ bảng public.profiles trên Supabase Cloud
    */
@@ -263,8 +265,7 @@ export class ProfileService {
       google_id: user.googleId,
       is_google_linked: user.isGoogleLinked || Boolean(user.googleId),
       last_weekly_reset: new Date().toISOString(),
-      last_monthly_reset: new Date().toISOString(),
-      total_ai_queries: 0
+      last_monthly_reset: new Date().toISOString()
     };
 
     const saved = await this.upsertProfile(initialProfile);
@@ -334,6 +335,7 @@ export class ProfileService {
    * Cập nhật các trường thông tin cơ bản (full_name, handle, avatar_url, bio)
    */
   static async updateFields(userId: string, fields: Partial<CloudProfile>, email?: string): Promise<boolean> {
+    this.lastUpdateError = null;
     if (!userId && !email) return false;
 
     const existing: Partial<CloudProfile> = localProfileCache.get(userId) || (email ? localProfileCache.get(email.toLowerCase().trim()) : null) || (fields.email ? localProfileCache.get(fields.email.toLowerCase().trim()) : null) || {};
@@ -363,7 +365,11 @@ export class ProfileService {
         .eq(userId ? 'id' : 'email', userId || targetEmail);
       const { data, error } =
         typeof baseQuery?.select === 'function' ? await baseQuery.select('id') : await baseQuery;
-      if (error) return false;
+      if (error) {
+        this.lastUpdateError = error;
+        console.warn('[ProfileService] Lỗi updateFields:', error);
+        return false;
+      }
 
       if (Array.isArray(data) && data.length === 0) {
         const sess =
@@ -375,7 +381,10 @@ export class ProfileService {
           const retryQ: any = supabase.from('profiles').update(payload).eq('id', authUid);
           const { data: retryData, error: retryErr } =
             typeof retryQ?.select === 'function' ? await retryQ.select('id') : await retryQ;
-          if (retryErr) return false;
+          if (retryErr) {
+            this.lastUpdateError = retryErr;
+            return false;
+          }
           if (!Array.isArray(retryData) || retryData.length === 0) {
             const { error: upsertErr } = await supabase
               .from('profiles')
@@ -383,7 +392,10 @@ export class ProfileService {
                 { id: authUid, ...(targetEmail ? { email: targetEmail } : {}), ...payload },
                 { onConflict: 'id' }
               );
-            if (upsertErr) return false;
+            if (upsertErr) {
+              this.lastUpdateError = upsertErr;
+              return false;
+            }
           }
         } else if (authUid || targetEmail) {
           const { error: upsertErr } = await supabase
@@ -396,7 +408,10 @@ export class ProfileService {
               },
               { onConflict: 'id' }
             );
-          if (upsertErr) return false;
+          if (upsertErr) {
+            this.lastUpdateError = upsertErr;
+            return false;
+          }
         }
       }
       const saved = { ...merged, ...payload } as CloudProfile;
@@ -503,7 +518,6 @@ export class ProfileService {
           .from('profiles')
           .update({
             ai_credits_balance: remaining,
-            total_ai_queries: (profile.total_ai_queries || 0) + 1,
             updated_at: new Date().toISOString()
           })
           .eq('id', userId);

@@ -1409,7 +1409,16 @@ export const supabase = {
             contentType = 'application/octet-stream';
           }
 
-          const token = getRestAuthToken();
+          let token = getRestAuthToken();
+          if (typeof supabase.auth?.getSession === 'function') {
+            try {
+              const { data: sessData } = await supabase.auth.getSession();
+              const candidate = sessData?.session?.access_token;
+              if (typeof candidate === 'string' && candidate.split('.').length === 3) {
+                token = candidate;
+              }
+            } catch {}
+          }
 
           const res = await fetch(url, {
             method: 'POST',

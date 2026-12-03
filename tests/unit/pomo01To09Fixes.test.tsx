@@ -216,6 +216,34 @@ describe('POMO-01 to POMO-09 Fixes & Apple HIG / WCAG 2.2 AA Verification', () =
       expect(stored.access_token).toBe(realJwt);
       expect(stored.access_token.split('.')).toHaveLength(3);
     });
+
+    it('ensureProfileForUser omits removed total_ai_queries column to avoid Supabase 400 schema cache errors', async () => {
+      const { ProfileService, localProfileCache } = await import('../../src/services/profileService');
+      localProfileCache.clear();
+      const upsertPayloads: any[] = [];
+
+      vi.spyOn(supabase, 'from').mockImplementation(() => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+            single: async () => ({ data: null, error: null })
+          })
+        }),
+        upsert: (payload: any) => {
+          upsertPayloads.push(payload);
+          return Promise.resolve({ data: [payload], error: null });
+        }
+      }) as any);
+
+      await ProfileService.ensureProfileForUser({
+        id: 'new-user-1',
+        email: 'newuser@example.com',
+        displayName: 'New User'
+      });
+
+      expect(upsertPayloads).toHaveLength(1);
+      expect(upsertPayloads[0]).not.toHaveProperty('total_ai_queries');
+    });
   });
 
   describe('POMO-03: Accurate 1-minute Pomodoro duration reporting', () => {
