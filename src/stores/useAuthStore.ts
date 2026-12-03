@@ -63,7 +63,7 @@ export interface AuthState {
   loginAsFounder: () => Promise<boolean>;
   signup: (email: string, pass: string, name: string) => Promise<boolean>;
   loginWithGoogle: (payload: GoogleUserPayload, totpCode?: string) => Promise<boolean>;
-  syncUserFromSupabase: (supabaseUser: any) => void;
+  syncUserFromSupabase: (supabaseUser: any) => Promise<void>;
   logout: () => void;
   updateProfile: (updatesOrName: ProfileUpdates | string, avatarUrl?: string) => Promise<boolean>;
   changePassword: (oldPass: string, newPass: string) => Promise<boolean>;
@@ -349,7 +349,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     syncUserFromSupabase: (supabaseUser: any) => {
-      if (!supabaseUser) return;
+      if (!supabaseUser) return Promise.resolve();
       const requestEpoch = authEpoch;
       const requestId = ++syncProfileRequestId;
 
@@ -477,7 +477,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           badge: profile.badge,
           credits: profile.credits
         });
-        return;
+        return Promise.resolve();
       }
 
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -504,7 +504,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       get().syncEntitlementsFromCloud();
 
       // Đồng bộ / khởi tạo 100% trên Supabase Cloud public.profiles
-      ProfileService.ensureProfileForUser({
+      return ProfileService.ensureProfileForUser({
         id: profile.id,
         email: profile.email,
         displayName: profile.displayName,
@@ -518,7 +518,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
         googleId: supabaseUser.id,
         isGoogleLinked: true
       }).then((cloudProf) => {
-        if (requestEpoch !== authEpoch || requestId !== syncProfileRequestId || get().user?.id !== profile.id) return;
+        if (requestEpoch !== authEpoch) {
+          try {
+            localProfileCache.clear();
+          } catch {}
+          return;
+        }
+        if (requestId !== syncProfileRequestId || get().user?.id !== profile.id) return;
         if (cloudProf) {
           const canonicalId = cloudProf.id || profile.id;
 

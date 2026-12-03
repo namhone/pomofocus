@@ -673,10 +673,10 @@ function parseOAuthHashSession(): any {
       const accessToken = params.get('access_token');
       const refreshToken = params.get('refresh_token') || '';
 
-      // Ưu tiên id_token vì là JWT chuẩn mang payload user profile
-      const jwtToken = (idToken && idToken.split('.').length >= 2)
+      // Ưu tiên id_token vì là JWT 3 phần chuẩn mang payload user profile (opaque ya29.* token có thể chứa dấu chấm nên không coi là JWT)
+      const jwtToken = (idToken && idToken.split('.').length === 3)
         ? idToken
-        : (accessToken && accessToken.split('.').length >= 2 ? accessToken : null);
+        : (accessToken && accessToken.split('.').length === 3 ? accessToken : null);
 
       if (jwtToken) {
         const parts = jwtToken.split('.');

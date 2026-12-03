@@ -670,15 +670,28 @@ export const authService = {
       cloudProfile = await ProfileService.fetchProfileByEmail(normalized);
     } catch {}
 
-    const userId = cloudProfile?.id || generateUUID();
-    // BẢO VỆ AVATAR BẤT BIẾN: Nếu đã có custom avatar trong cloudProfile thì giữ nguyên 100%, KHÔNG bị Google đè lên!
+    const currentSession = this.getCurrentSession();
+    const sameEmailSession =
+      currentSession && currentSession.email?.trim().toLowerCase() === normalized
+        ? currentSession
+        : null;
+
+    const userId = cloudProfile?.id || sameEmailSession?.id || generateUUID();
+    // BẢO VỆ AVATAR BẤT BIẾN: Nếu đã có custom avatar trong cloudProfile (hoặc session cục bộ cùng email khi cloudProfile tạm thời không khả dụng) thì giữ nguyên 100%, KHÔNG bị Google đè lên!
     const isCloudCustom = Boolean(
       cloudProfile?.custom_avatar_url ||
       cloudProfile?.has_custom_avatar ||
       (cloudProfile?.avatar_url && isCustomAvatarUrl(cloudProfile.avatar_url))
     );
+    const isSessionCustom = Boolean(
+      sameEmailSession?.customAvatarUrl ||
+      sameEmailSession?.hasCustomAvatar ||
+      (sameEmailSession?.avatarUrl && isCustomAvatarUrl(sameEmailSession.avatarUrl))
+    );
     const customAvatar = isCloudCustom
       ? (cloudProfile?.custom_avatar_url || cloudProfile?.avatar_url || null)
+      : isSessionCustom
+      ? (sameEmailSession?.customAvatarUrl || sameEmailSession?.avatarUrl || null)
       : null;
     const googlePhoto = payload.picture || (payload as any).avatarUrl;
     const resolvedAvatar = customAvatar || googlePhoto || cloudProfile?.avatar_url || undefined;
