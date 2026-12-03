@@ -469,14 +469,21 @@ export const authService = {
 
     // BẢO VỆ AVATAR BẤT BIẾN: Lấy avatar_url chuẩn xác từ Cloud Profile hoặc Google OAuth
     const resolvedAvatar = getEffectiveAvatarUrl(sbUser, cloudProfile);
-    const hasCustom = Boolean(cloudProfile?.custom_avatar_url || cloudProfile?.has_custom_avatar);
+    const hasCustom = Boolean(
+      cloudProfile?.custom_avatar_url ||
+      cloudProfile?.has_custom_avatar ||
+      (cloudProfile?.avatar_url && isCustomAvatarUrl(cloudProfile.avatar_url))
+    );
+    const resolvedCustomAvatar = hasCustom
+      ? (cloudProfile?.custom_avatar_url || cloudProfile?.avatar_url || resolvedAvatar)
+      : undefined;
 
     const baseProfile: UserProfile = {
       id: userId,
       email: normalized,
       displayName: cloudProfile?.full_name || cloudProfile?.display_name || sbUser?.user_metadata?.full_name || normalized.split('@')[0],
       avatarUrl: resolvedAvatar,
-      customAvatarUrl: cloudProfile?.custom_avatar_url || cloudProfile?.avatar_url || undefined,
+      customAvatarUrl: resolvedCustomAvatar,
       hasCustomAvatar: hasCustom,
       plan: isOwner ? 'pro_lifetime' : (cloudProfile?.plan || 'pro_beta'),
       role: isOwner ? 'founder' : (cloudProfile?.role || 'user'),
@@ -521,7 +528,8 @@ export const authService = {
       email: baseProfile.email,
       displayName: baseProfile.displayName,
       avatarUrl: baseProfile.avatarUrl,
-      customAvatarUrl: baseProfile.customAvatarUrl
+      customAvatarUrl: baseProfile.customAvatarUrl,
+      hasCustomAvatar: baseProfile.hasCustomAvatar
     });
 
     if (password) {
@@ -702,6 +710,7 @@ export const authService = {
       displayName: googleProfile.displayName,
       avatarUrl: googleProfile.avatarUrl,
       customAvatarUrl: googleProfile.customAvatarUrl,
+      hasCustomAvatar: googleProfile.hasCustomAvatar,
       googleId: googleProfile.googleId,
       isGoogleLinked: true
     });

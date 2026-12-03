@@ -5,6 +5,7 @@ import { useTimerStore } from './useTimerStore';
 import { TaskCloudService } from '../services/taskCloudService';
 import { useAuthStore } from './useAuthStore';
 import { generateUUID } from '../utils/uuid';
+import { publishCrossTabSync, subscribeCrossTabSync } from '../utils/crossTabSync';
 
 interface TaskStoreState {
   tasks: Task[];
@@ -180,23 +181,29 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
       tasks: [newTask, ...state.tasks],
       statusFilter: state.statusFilter === 'completed' ? 'all' : state.statusFilter
     }));
+    publishCrossTabSync('TASKS_SYNC', { action: 'upsert_task', task: newTask });
     return newTask;
   },
 
   updateTask: async (id: string, updates: Partial<Task>) => {
     const now = Date.now();
     const updatePayload = { ...updates, updatedAt: now };
+    const existingTask = get().tasks.find((t) => t.id === id);
+    const syncedTask = existingTask ? ({ ...existingTask, ...updatePayload } as Task) : null;
 
     await db.tasks.update(id, updatePayload);
     const userId = useAuthStore.getState().user?.id;
-    if (userId) {
-      const updated = { ...get().tasks.find((t) => t.id === id), ...updatePayload } as Task;
-      TaskCloudService.upsertTask(updated, userId).catch((err) => console.warn('Lỗi cập nhật Task lên Cloud:', err));
+    if (userId && syncedTask) {
+      TaskCloudService.upsertTask(syncedTask, userId).catch((err) => console.warn('Lỗi cập nhật Task lên Cloud:', err));
     }
 
     set((state) => ({
       tasks: state.tasks.map((t) => (t.id === id ? { ...t, ...updatePayload } : t))
     }));
+
+    if (syncedTask) {
+      publishCrossTabSync('TASKS_SYNC', { action: 'upsert_task', task: syncedTask });
+    }
 
     // V8.1 (Feature 23): Nếu task đang liên kết với Timer bị sửa tên, cập nhật tên sang Timer
     // Kiểm tra cả activeTaskId lẫn linkedTaskId của useTimerStore để tránh lệch trạng thái
@@ -214,6 +221,7 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
     const nextStatus: TaskStatus = isNowCompleted ? 'completed' : 'todo';
     const now = Date.now();
     const completedAt = isNowCompleted ? now : null;
+    const syncedTask: Task = { ...task, status: nextStatus, completedAt, updatedAt: now };
 
     await db.tasks.update(id, {
       status: nextStatus,
@@ -222,14 +230,15 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
     });
     const userId = useAuthStore.getState().user?.id;
     if (userId) {
-      TaskCloudService.upsertTask({ ...task, status: nextStatus, completedAt, updatedAt: now }, userId).catch((err) => console.warn('Lỗi toggle Task lên Cloud:', err));
+      TaskCloudService.upsertTask(syncedTask, userId).catch((err) => console.warn('Lỗi toggle Task lên Cloud:', err));
     }
 
     set((state) => ({
       tasks: state.tasks.map((t) =>
-        t.id === id ? { ...t, status: nextStatus, completedAt, updatedAt: now } : t
+        t.id === id ? syncedTask : t
       )
     }));
+    publishCrossTabSync('TASKS_SYNC', { action: 'upsert_task', task: syncedTask });
   },
 
   deleteTask: async (id: string, hardDelete = false) => {
@@ -263,6 +272,7 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
     set((state) => ({
       tasks: state.tasks.filter((t) => t.id !== id)
     }));
+    publishCrossTabSync('TASKS_SYNC', { action: 'delete_task', id });
 
     // Ghi chú liên kết không bị xóa theo, chuyển thành ghi chú độc lập
     try {
@@ -309,6 +319,7 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
     set((state) => ({
       tasks: state.tasks.filter((t) => !completedIds.has(t.id))
     }));
+    publishCrossTabSync('TASKS_SYNC', { action: 'archive_tasks', ids: Array.from(completedIds) });
   },
 
   linkTaskToTimer: (id: string | null) => {
@@ -385,6 +396,7 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
     }
 
     set({ tasks: currentTasks });
+    publishCrossTabSync('TASKS_SYNC', { action: 'reorder_tasks', tasks: currentTasks });
   },
 
   createProject: async (name: string, colorHex = '#6366f1') => {
@@ -408,6 +420,7 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
     set((state) => ({
       projects: [newProject, ...state.projects]
     }));
+    publishCrossTabSync('TASKS_SYNC', { action: 'upsert_project', project: newProject });
     return newProject;
   },
 
@@ -434,6 +447,7 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
       tasks: state.tasks.map((t) => (t.projectId === id ? { ...t, projectId: null } : t)),
       selectedProjectId: state.selectedProjectId === id ? null : state.selectedProjectId
     }));
+    publishCrossTabSync('TASKS_SYNC', { action: 'delete_project', id });
   },
 
   setStatusFilter: (filter: 'all' | 'todo' | 'completed') => {
@@ -447,4 +461,80 @@ export const useTaskStore = create<TaskStoreState>((set, get) => ({
 
 if (typeof window !== 'undefined') {
   (window as unknown as { useTaskStore: typeof useTaskStore }).useTaskStore = useTaskStore;
+
+  subscribeCrossTabSync('TASKS_SYNC', (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+
+    if (payload.action === 'upsert_task' && payload.task) {
+      const incoming = payload.task as Task;
+      useTaskStore.setState((state) => {
+        const exists = state.tasks.some((t) => t.id === incoming.id);
+        return {
+          tasks: exists
+            ? state.tasks.map((t) => (t.id === incoming.id ? incoming : t))
+            : [incoming, ...state.tasks]
+        };
+      });
+      const linkedId = useTimerStore.getState().linkedTaskId;
+      if (linkedId === incoming.id && incoming.title) {
+        useTimerStore.getState().setLinkedTask(incoming.id, incoming.title);
+      }
+      return;
+    }
+
+    if (payload.action === 'delete_task' && payload.id) {
+      useTaskStore.setState((state) => ({
+        tasks: state.tasks.filter((t) => t.id !== payload.id),
+        activeTaskId: state.activeTaskId === payload.id ? null : state.activeTaskId
+      }));
+      if (useTimerStore.getState().linkedTaskId === payload.id) {
+        useTimerStore.getState().setLinkedTask(null, null);
+      }
+      return;
+    }
+
+    if (payload.action === 'archive_tasks' && Array.isArray(payload.ids)) {
+      const idSet = new Set<string>(payload.ids);
+      useTaskStore.setState((state) => ({
+        tasks: state.tasks.filter((t) => !idSet.has(t.id)),
+        activeTaskId: state.activeTaskId && idSet.has(state.activeTaskId) ? null : state.activeTaskId
+      }));
+      const linkedId = useTimerStore.getState().linkedTaskId;
+      if (linkedId && idSet.has(linkedId)) {
+        useTimerStore.getState().setLinkedTask(null, null);
+      }
+      return;
+    }
+
+    if (payload.action === 'reorder_tasks' && Array.isArray(payload.tasks)) {
+      useTaskStore.setState({ tasks: payload.tasks as Task[] });
+      return;
+    }
+
+    if (payload.action === 'upsert_project' && payload.project) {
+      const incoming = payload.project as Project;
+      useTaskStore.setState((state) => {
+        const exists = state.projects.some((p) => p.id === incoming.id);
+        return {
+          projects: exists
+            ? state.projects.map((p) => (p.id === incoming.id ? incoming : p))
+            : [incoming, ...state.projects]
+        };
+      });
+      return;
+    }
+
+    if (payload.action === 'delete_project' && payload.id) {
+      useTaskStore.setState((state) => ({
+        projects: state.projects.filter((p) => p.id !== payload.id),
+        tasks: state.tasks.map((t) => (t.projectId === payload.id ? { ...t, projectId: null } : t)),
+        selectedProjectId: state.selectedProjectId === payload.id ? null : state.selectedProjectId
+      }));
+      return;
+    }
+
+    if (payload.action === 'reload') {
+      useTaskStore.getState().loadTasksAndProjects().catch(() => {});
+    }
+  });
 }

@@ -231,8 +231,8 @@ export const DEFAULT_WIDGETS: Record<WidgetId, WidgetState> = {
     title: 'Lịch biểu & Sự kiện',
     isOpen: false,
     isCollapsed: false,
-    x: 520,
-    y: 75,
+    x: 876,
+    y: 96,
     width: 380,
     height: 460,
     minWidth: 300,
@@ -247,8 +247,8 @@ export const DEFAULT_WIDGETS: Record<WidgetId, WidgetState> = {
     title: 'Không gian nền',
     isOpen: false,
     isCollapsed: false,
-    x: 500,
-    y: 75,
+    x: 916,
+    y: 76,
     width: 340,
     height: 480,
     minWidth: 320,
@@ -263,8 +263,8 @@ export const DEFAULT_WIDGETS: Record<WidgetId, WidgetState> = {
     title: 'Bảng âm thanh & chuông',
     isOpen: false,
     isCollapsed: false,
-    x: 460,
-    y: 70,
+    x: 856,
+    y: 112,
     width: 400,
     height: 500,
     minWidth: 300,
@@ -279,8 +279,8 @@ export const DEFAULT_WIDGETS: Record<WidgetId, WidgetState> = {
     title: 'Cài đặt hệ thống',
     isOpen: false,
     isCollapsed: false,
-    x: 480,
-    y: 65,
+    x: 876,
+    y: 88,
     width: 380,
     height: 500,
     minWidth: 320,
@@ -295,8 +295,8 @@ export const DEFAULT_WIDGETS: Record<WidgetId, WidgetState> = {
     title: 'Media',
     isOpen: false,
     isCollapsed: false,
-    x: 480,
-    y: 120,
+    x: 872,
+    y: 136,
     width: 384,
     height: 340,
     minWidth: 320,
@@ -755,7 +755,13 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
         nextX = freeSlot.x;
         nextY = freeSlot.y;
       } else {
-        nextX = nextX + 32 > maxX ? 24 : nextX + 32;
+        if (nextX + 32 <= maxX) {
+          nextX = nextX + 32;
+        } else if (nextX < maxX) {
+          nextX = maxX;
+        } else {
+          nextX = 24;
+        }
         nextY = Math.max(72, nextY + 32 > maxY ? 72 : nextY + 32);
       }
     }

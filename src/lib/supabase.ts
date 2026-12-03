@@ -931,11 +931,46 @@ export const supabase = {
 
     saveSession: (session: any) => {
       ++idTokenAuthEpoch;
+      let mergedSession = session;
       if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem('sb_auth_session', JSON.stringify(session));
+        try {
+          const hasValidJwt =
+            typeof session?.access_token === 'string' && session.access_token.split('.').length === 3;
+          if (!hasValidJwt) {
+            const rawPrev = localStorage.getItem('sb_auth_session');
+            if (rawPrev) {
+              const prev = JSON.parse(rawPrev);
+              const prevHasJwt =
+                typeof prev?.access_token === 'string' && prev.access_token.split('.').length === 3;
+              const prevEmail = prev?.user?.email?.toLowerCase?.().trim?.();
+              const nextEmail = session?.user?.email?.toLowerCase?.().trim?.();
+              const sameIdentity = !prevEmail || !nextEmail || prevEmail === nextEmail;
+              if (prevHasJwt && sameIdentity) {
+                mergedSession = {
+                  ...prev,
+                  ...session,
+                  access_token: prev.access_token,
+                  refresh_token: session?.refresh_token || prev.refresh_token,
+                  expires_at: session?.expires_at || prev.expires_at,
+                  user: {
+                    ...(prev.user || {}),
+                    ...(session?.user || {}),
+                    user_metadata: {
+                      ...(prev.user?.user_metadata || {}),
+                      ...(session?.user?.user_metadata || {})
+                    }
+                  }
+                };
+              }
+            }
+          }
+          localStorage.setItem('sb_auth_session', JSON.stringify(mergedSession));
+        } catch {
+          localStorage.setItem('sb_auth_session', JSON.stringify(session));
+        }
       }
       authSubscribers.forEach((cb) => {
-        try { cb('SIGNED_IN', session); } catch {}
+        try { cb('SIGNED_IN', mergedSession); } catch {}
       });
     },
 
@@ -1218,7 +1253,15 @@ export const supabase = {
           if (!res.ok) {
             let errBody: any;
             try { errBody = await res.json(); } catch { errBody = { message: `HTTP ${res.status}` }; }
-            return { data: null, error: errBody };
+            return {
+              data: null,
+              error: {
+                status: res.status,
+                statusCode: String(errBody?.statusCode ?? res.status),
+                error: errBody?.error || res.statusText || `HTTP_${res.status}`,
+                message: errBody?.message || errBody?.error || `HTTP ${res.status}`
+              }
+            };
           }
           const data = await res.json().catch(() => null);
           return { data: Array.isArray(rows) ? data : (data?.[0] || rows), error: null };
@@ -1246,7 +1289,15 @@ export const supabase = {
           if (!res.ok) {
             let errBody: any;
             try { errBody = await res.json(); } catch { errBody = { message: `HTTP ${res.status}` }; }
-            return { data: null, error: errBody };
+            return {
+              data: null,
+              error: {
+                status: res.status,
+                statusCode: String(errBody?.statusCode ?? res.status),
+                error: errBody?.error || res.statusText || `HTTP_${res.status}`,
+                message: errBody?.message || errBody?.error || `HTTP ${res.status}`
+              }
+            };
           }
           const data = await res.json().catch(() => null);
           return { data: Array.isArray(rows) ? data : (data?.[0] || rows), error: null };
@@ -1374,7 +1425,15 @@ export const supabase = {
           if (!res.ok) {
             let errBody: any;
             try { errBody = await res.json(); } catch { errBody = { message: `HTTP ${res.status}` }; }
-            return { data: null, error: errBody };
+            return {
+              data: null,
+              error: {
+                status: res.status,
+                statusCode: String(errBody?.statusCode ?? res.status),
+                error: errBody?.error || res.statusText || `HTTP_${res.status}`,
+                message: errBody?.message || errBody?.error || `HTTP ${res.status}`
+              }
+            };
           }
           const data = await res.json().catch(() => ({ Key: `${bucket}/${cleanPath}` }));
           return { data, error: null };

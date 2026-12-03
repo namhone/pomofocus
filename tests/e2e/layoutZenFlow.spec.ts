@@ -15,8 +15,8 @@ test.describe('Widget Layout & Zen Mode E2E Tests', () => {
     // 1. Mở Calendar placeholder từ DockBar
     await page.getByTestId('dock-btn-calendar').click();
     await expect(page.getByTestId('widget-container-calendar')).toBeVisible();
-    await expect(page.getByTestId('calendar-widget')).toContainText('Lịch Biểu & Sự Kiện', { timeout: 15000 });
-    await expect(page.getByText('Sắp ra mắt')).toBeVisible();
+    await expect(page.getByTestId('calendar-widget')).toContainText('Lịch biểu & sự kiện', { timeout: 15000 });
+    await expect(page.getByText('Sắp ra mắt')).not.toBeVisible();
 
     // 2. Đóng Calendar bằng nút X trên header của widget
     await page.getByTestId('close-widget-calendar').click();

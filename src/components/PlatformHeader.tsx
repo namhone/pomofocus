@@ -501,7 +501,9 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               title={
                 isVipOrOwner
                   ? 'Đặc quyền Chủ sở hữu: ⚡ ∞ / Vô Hạn'
-                  : `Mở Trợ lý AI Companion (${safeCreditsNum.toLocaleString()}⚡)`
+                  : isWorkspace
+                    ? `Mở Trợ lý AI Companion (${safeCreditsNum.toLocaleString('vi-VN')}⚡)`
+                    : `Xem số dư & nạp AI Credits (${safeCreditsNum.toLocaleString('vi-VN')}⚡)`
               }
             >
               <Zap size={13} className="text-[#60A5FA] fill-[#60A5FA]/20 shrink-0 stroke-[1.75]" />

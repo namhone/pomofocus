@@ -7,6 +7,7 @@ import { TimerEngine, loadStoredSettings, persistSettings } from '../services/ti
 import { FocusSessionRecord, TimerPhase, TimerSettings, TimerStatus } from '../types/timer';
 import { wakeLockManager } from '../utils/wakeLock';
 import { syncMediaSession, setupMediaSessionActionHandlers } from '../utils/mediaSession';
+import { publishCrossTabSync, subscribeCrossTabSync } from '../utils/crossTabSync';
 export { wakeLockManager } from '../utils/wakeLock';
 
 interface TimerStoreState {
@@ -46,6 +47,7 @@ let lastSyncTimestamp = 0;
 let lastMidnightCheck = 0;
 const recordedSessionIds = new Set<string>();
 let visibilitySyncHandler: (() => void) | null = null;
+let unsubscribeDailyStatsSync: (() => void) | null = null;
 
 let keepAliveGain: GainNode | null = null;
 let keepAliveOsc: OscillatorNode | null = null;
@@ -324,6 +326,12 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
                 dailyProgress: nextProgress,
                 todayFocusMinutes: nextMinutes
               }));
+              publishCrossTabSync('DAILY_STATS_SYNC', {
+                dateKey: todayStr,
+                dailyProgress: nextProgress,
+                todayFocusMinutes: nextMinutes,
+                taskId: record.taskId ?? null
+              });
             } catch {}
 
             setTimeout(() => {
@@ -348,6 +356,10 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
               try {
                 const { useTaskStore } = await import('./useTaskStore');
                 await useTaskStore.getState().loadTasksAndProjects();
+                publishCrossTabSync('TASKS_SYNC', {
+                  action: 'reload',
+                  taskId: record.taskId
+                });
               } catch (err) {
                 console.warn('Lỗi cập nhật task store sau phiên Pomodoro:', err);
               }
@@ -463,6 +475,38 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
           })
           .catch(() => {});
       } catch {}
+    }
+
+    if (!unsubscribeDailyStatsSync) {
+      unsubscribeDailyStatsSync = subscribeCrossTabSync('DAILY_STATS_SYNC', (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        const todayStr = getVietnamTodayDateKey();
+        if (payload.dateKey !== todayStr) return;
+
+        const incomingProgress = typeof payload.dailyProgress === 'number' ? payload.dailyProgress : 0;
+        const incomingMinutes = typeof payload.todayFocusMinutes === 'number' ? payload.todayFocusMinutes : 0;
+        if (incomingProgress >= get().dailyProgress) {
+          set({
+            dailyProgress: incomingProgress,
+            todayFocusMinutes: incomingMinutes
+          });
+          try {
+            localStorage.setItem(
+              `pomodoro_daily_stats_${todayStr}`,
+              JSON.stringify({
+                dailyProgress: incomingProgress,
+                todayFocusMinutes: incomingMinutes
+              })
+            );
+          } catch {}
+        }
+
+        if (payload.taskId) {
+          import('./useTaskStore')
+            .then(({ useTaskStore }) => useTaskStore.getState().loadTasksAndProjects())
+            .catch(() => {});
+        }
+      });
     }
 
     // Đồng bộ tức thì Anchor Timestamp Engine & Screen Wake Lock khi mở khóa màn hình / quay lại app từ background (MIUI/Android)
@@ -739,6 +783,18 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
             const count = pomodoros.length;
             const minutes = pomodoros.reduce((sum, s) => sum + (s.durationMinutes || 25), 0);
             set({ dailyProgress: count, todayFocusMinutes: minutes });
+            try {
+              localStorage.setItem(`pomodoro_daily_stats_${todayStr}`, JSON.stringify({
+                dailyProgress: count,
+                todayFocusMinutes: minutes
+              }));
+              publishCrossTabSync('DAILY_STATS_SYNC', {
+                dateKey: todayStr,
+                dailyProgress: count,
+                todayFocusMinutes: minutes,
+                taskId: null
+              });
+            } catch {}
           })
           .catch(() => {});
         return true;
@@ -792,6 +848,10 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
   },
 
   destroy: () => {
+    if (unsubscribeDailyStatsSync) {
+      unsubscribeDailyStatsSync();
+      unsubscribeDailyStatsSync = null;
+    }
     if (visibilitySyncHandler) {
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', visibilitySyncHandler);

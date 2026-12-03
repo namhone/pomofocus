@@ -27,6 +27,7 @@ export const TasksWidget: React.FC = () => {
 
   const timerDailyProgress = useTimerStore((s) => s.dailyProgress);
   const timerTodayMinutes = useTimerStore((s) => s.todayFocusMinutes);
+  const pomodoroMinutes = useTimerStore((s) => s.settings.pomodoroMinutes);
 
   const submittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -162,7 +163,12 @@ export const TasksWidget: React.FC = () => {
 
   const taskCompletedPomodoros = tasks.reduce((sum, t) => sum + (t.completedPomodoros || 0), 0);
   const totalCompleted = Math.max(timerDailyProgress || 0, taskCompletedPomodoros);
-  const totalMinutes = Math.max(timerTodayMinutes || 0, totalCompleted * 25);
+  const totalMinutes =
+    timerTodayMinutes > 0
+      ? timerTodayMinutes
+      : totalCompleted > 0
+        ? totalCompleted * Math.max(1, pomodoroMinutes || 25)
+        : 0;
   const completedTasksCount = tasks.filter((t) => t.status === 'completed').length;
 
   return (
@@ -436,6 +442,7 @@ export const TasksWidget: React.FC = () => {
                     <input
                       data-testid={`toggle-task-${task.id}`}
                       type="checkbox"
+                      aria-label={`Đánh dấu hoàn thành: ${task.title}`}
                       checked={isCompleted}
                       onChange={() => {
                         if (!isCompleted) {

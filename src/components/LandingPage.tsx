@@ -277,7 +277,7 @@ export const LandingPage: React.FC = () => {
               Lịch học Time-Blocking
             </h4>
             <p className="text-xs text-[#A1A9B8] leading-relaxed font-normal text-pretty">
-              Lập thời gian biểu theo ngày, tuần, tháng từ 07:00 đến 22:00. Liên kết trực tiếp từng phiên học với nhiệm vụ Pomodoro tương ứng.
+              Lập thời gian biểu theo Ngày / Tuần từ 06:00 đến 23:00. Liên kết trực tiếp từng phiên học với nhiệm vụ Pomodoro tương ứng.
             </p>
           </div>
 

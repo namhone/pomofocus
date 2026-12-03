@@ -1,33 +1,88 @@
 import { create } from 'zustand';
 import { db } from '../db';
-import { Note, NoteSaveStatus } from '../types/notes';
+import { Note, NoteConflict, NoteDirtyFields, NotePatch, NoteSaveStatus } from '../types/notes';
 import { NoteCloudService } from '../services/noteCloudService';
 import { useAuthStore } from './useAuthStore';
 import { generateUUID } from '../utils/uuid';
+import { publishCrossTabSync, subscribeCrossTabSync } from '../utils/crossTabSync';
 
 interface NoteStoreState {
   notes: Note[];
   activeNoteId: string | null;
   saveStatus: NoteSaveStatus;
   isLoading: boolean;
+  dirtyFieldsByNoteId: Record<string, NoteDirtyFields>;
+  baseUpdatedAtByNoteId: Record<string, number>;
+  baseSnapshotsByNoteId: Record<string, { title: string; contentMarkdown: string }>;
+  conflictsByNoteId: Record<string, NoteConflict>;
 
   // Actions
   loadNotes: () => Promise<void>;
   createNote: (title?: string, linkedTaskId?: string | null) => Promise<Note>;
+  updateNoteTitle: (id: string, title: string) => void;
+  updateNoteBody: (id: string, contentMarkdown: string) => void;
   updateNoteContent: (id: string, contentMarkdown: string, title?: string) => void;
   saveNow: (id?: string) => Promise<void>;
+  resolveConflict: (noteId: string, resolution: 'keep_local' | 'accept_remote') => Promise<void>;
   deleteNote: (id: string, hardDelete?: boolean) => Promise<void>;
   setActiveNoteId: (id: string | null) => void;
   unlinkDeletedTask: (taskId: string) => Promise<void>;
 }
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+const perNoteDebounceTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+
+function clearNoteDebounce(noteId: string) {
+  if (perNoteDebounceTimers[noteId]) {
+    clearTimeout(perNoteDebounceTimers[noteId]);
+    delete perNoteDebounceTimers[noteId];
+  }
+}
+
+function buildBaselineMaps(notes: Note[]) {
+  const baseUpdatedAtByNoteId: Record<string, number> = {};
+  const baseSnapshotsByNoteId: Record<string, { title: string; contentMarkdown: string }> = {};
+  for (const n of notes) {
+    baseUpdatedAtByNoteId[n.id] = n.updatedAt || 0;
+    baseSnapshotsByNoteId[n.id] = {
+      title: n.title,
+      contentMarkdown: n.contentMarkdown
+    };
+  }
+  return { baseUpdatedAtByNoteId, baseSnapshotsByNoteId };
+}
+
+function detectConflictingFields(
+  dirty: NoteDirtyFields,
+  localDraft: Note,
+  remoteNote: Note,
+  baseSnapshot?: { title: string; contentMarkdown: string }
+): ('title' | 'contentMarkdown')[] {
+  const conflicts: ('title' | 'contentMarkdown')[] = [];
+  if (dirty.title) {
+    const remoteChanged = baseSnapshot
+      ? remoteNote.title !== baseSnapshot.title && remoteNote.title !== localDraft.title
+      : remoteNote.title !== localDraft.title;
+    if (remoteChanged) conflicts.push('title');
+  }
+  if (dirty.contentMarkdown) {
+    const remoteChanged = baseSnapshot
+      ? remoteNote.contentMarkdown !== baseSnapshot.contentMarkdown &&
+        remoteNote.contentMarkdown !== localDraft.contentMarkdown
+      : remoteNote.contentMarkdown !== localDraft.contentMarkdown;
+    if (remoteChanged) conflicts.push('contentMarkdown');
+  }
+  return conflicts;
+}
 
 export const useNoteStore = create<NoteStoreState>((set, get) => ({
   notes: [],
   activeNoteId: null,
   saveStatus: 'saved',
   isLoading: false,
+  dirtyFieldsByNoteId: {},
+  baseUpdatedAtByNoteId: {},
+  baseSnapshotsByNoteId: {},
+  conflictsByNoteId: {},
 
   loadNotes: async () => {
     set({ isLoading: true });
@@ -59,18 +114,27 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       if (sorted.length === 0 && currentUserId !== 'guest') {
         const cloudNotes = await NoteCloudService.syncFromCloud(currentUserId);
         if (useAuthStore.getState().user?.id !== currentUserId) return;
-        const notes = cloudNotes.filter(note => note.userId === currentUserId && !note.deletedAt)
+        const notes = cloudNotes
+          .filter((note) => note.userId === currentUserId && !note.deletedAt)
           .sort((a, b) => b.updatedAt - a.updatedAt);
-        set({ notes, activeNoteId: notes[0]?.id || null, isLoading: false, saveStatus: 'saved' });
+        const baselines = buildBaselineMaps(notes);
+        set({
+          notes,
+          activeNoteId: notes[0]?.id || null,
+          isLoading: false,
+          saveStatus: 'saved',
+          ...baselines
+        });
         return;
       }
+
       if (sorted.length === 0) {
         // Khởi tạo ghi chú mẫu ban đầu nếu cơ sở dữ liệu trống
         const defaultNote: Note = {
           id: generateUUID(),
           userId: currentUserId,
           title: 'Ý tưởng tập trung hôm nay',
-          contentMarkdown: `# Chào mừng bạn đến với Không gian ghi chú!\n\n- [x] Thiết lập Pomodoro Timer\n- [ ] Lập kế hoạch 3 việc quan trọng nhất hôm nay\n- [ ] Dành 25 phút tập trung không xao nhãng\n\n> *\"Tập trung là nghệ thuật biết từ chối 1000 điều tốt khác.\"*`,
+          contentMarkdown: `# Chào mừng bạn đến với Không gian ghi chú!\n\n- [x] Thiết lập Pomodoro Timer\n- [ ] Lập kế hoạch 3 việc quan trọng nhất hôm nay\n- [ ] Dành 25 phút tập trung không xao nhãng\n\n> *"Tập trung là nghệ thuật biết từ chối 1000 điều tốt khác."*`,
           linkedTaskId: null,
           linkedProjectId: null,
           createdAt: Date.now(),
@@ -78,32 +142,54 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
           deletedAt: null
         };
         await db.notes.add(defaultNote);
+        const baselines = buildBaselineMaps([defaultNote]);
         set({
           notes: [defaultNote],
           activeNoteId: defaultNote.id,
           isLoading: false,
-          saveStatus: 'saved'
+          saveStatus: 'saved',
+          ...baselines
         });
       } else {
         const userId = useAuthStore.getState().user?.id;
         if (userId) {
-          NoteCloudService.syncFromCloud(userId).then((cloudNotes) => {
-            if (useAuthStore.getState().user?.id !== userId) return;
-            const activeCloudNotes = cloudNotes.filter((n) => n.userId === userId && (!n.deletedAt || n.deletedAt <= 0));
-            if (activeCloudNotes.length > 0) {
-              set({
-                notes: activeCloudNotes.sort((a, b) => b.updatedAt - a.updatedAt),
-                activeNoteId: get().activeNoteId || activeCloudNotes[0].id
-              });
-            }
-          }).catch((err) => console.warn('Lỗi đồng bộ Notes từ Cloud:', err));
+          NoteCloudService.syncFromCloud(userId)
+            .then((cloudNotes) => {
+              if (useAuthStore.getState().user?.id !== userId) return;
+              const activeCloudNotes = cloudNotes
+                .filter((n) => n.userId === userId && (!n.deletedAt || n.deletedAt <= 0))
+                .sort((a, b) => b.updatedAt - a.updatedAt);
+              if (activeCloudNotes.length > 0) {
+                const { dirtyFieldsByNoteId } = get();
+                const mergedNotes = activeCloudNotes.map((cn) => {
+                  const dirty = dirtyFieldsByNoteId[cn.id];
+                  if (!dirty || (!dirty.title && !dirty.contentMarkdown)) return cn;
+                  const local = get().notes.find((ln) => ln.id === cn.id);
+                  if (!local) return cn;
+                  return {
+                    ...cn,
+                    title: dirty.title ? local.title : cn.title,
+                    contentMarkdown: dirty.contentMarkdown ? local.contentMarkdown : cn.contentMarkdown
+                  };
+                });
+                const baselines = buildBaselineMaps(activeCloudNotes);
+                set({
+                  notes: mergedNotes,
+                  activeNoteId: get().activeNoteId || mergedNotes[0].id,
+                  ...baselines
+                });
+              }
+            })
+            .catch((err) => console.warn('Lỗi đồng bộ Notes từ Cloud:', err));
         }
 
+        const baselines = buildBaselineMaps(sorted);
         set({
           notes: sorted,
           activeNoteId: sorted[0].id,
           isLoading: false,
-          saveStatus: 'saved'
+          saveStatus: 'saved',
+          ...baselines
         });
       }
     } catch (err) {
@@ -136,8 +222,14 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       set((state) => ({
         notes: [newNote, ...state.notes],
         activeNoteId: newNote.id,
-        saveStatus: 'saved'
+        saveStatus: 'saved',
+        baseUpdatedAtByNoteId: { ...state.baseUpdatedAtByNoteId, [newNote.id]: now },
+        baseSnapshotsByNoteId: {
+          ...state.baseSnapshotsByNoteId,
+          [newNote.id]: { title: newNote.title, contentMarkdown: newNote.contentMarkdown }
+        }
       }));
+      publishCrossTabSync('NOTES_SYNC', { action: 'create', note: newNote, userId: currentUserId });
       return newNote;
     } catch (err) {
       console.warn('Lỗi khi tạo ghi chú mới:', err);
@@ -146,31 +238,113 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     }
   },
 
+  updateNoteTitle: (id: string, title: string) => {
+    const now = Date.now();
+    const prevNote = get().notes.find((n) => n.id === id);
+    if (!prevNote) return;
+
+    set((state) => {
+      const existingBaseUpdatedAt = state.baseUpdatedAtByNoteId[id] ?? prevNote.updatedAt;
+      const existingBaseSnap = state.baseSnapshotsByNoteId[id] ?? {
+        title: prevNote.title,
+        contentMarkdown: prevNote.contentMarkdown
+      };
+      return {
+        saveStatus: 'saving',
+        baseUpdatedAtByNoteId: { ...state.baseUpdatedAtByNoteId, [id]: existingBaseUpdatedAt },
+        baseSnapshotsByNoteId: { ...state.baseSnapshotsByNoteId, [id]: existingBaseSnap },
+        dirtyFieldsByNoteId: {
+          ...state.dirtyFieldsByNoteId,
+          [id]: { ...(state.dirtyFieldsByNoteId[id] || {}), title: true }
+        },
+        notes: state.notes.map((n) => (n.id === id ? { ...n, title, updatedAt: now } : n))
+      };
+    });
+
+    clearNoteDebounce(id);
+    perNoteDebounceTimers[id] = setTimeout(() => {
+      get().saveNow(id);
+    }, 400);
+  },
+
+  updateNoteBody: (id: string, contentMarkdown: string) => {
+    const now = Date.now();
+    const prevNote = get().notes.find((n) => n.id === id);
+    if (!prevNote) return;
+
+    set((state) => {
+      const existingBaseUpdatedAt = state.baseUpdatedAtByNoteId[id] ?? prevNote.updatedAt;
+      const existingBaseSnap = state.baseSnapshotsByNoteId[id] ?? {
+        title: prevNote.title,
+        contentMarkdown: prevNote.contentMarkdown
+      };
+      return {
+        saveStatus: 'saving',
+        baseUpdatedAtByNoteId: { ...state.baseUpdatedAtByNoteId, [id]: existingBaseUpdatedAt },
+        baseSnapshotsByNoteId: { ...state.baseSnapshotsByNoteId, [id]: existingBaseSnap },
+        dirtyFieldsByNoteId: {
+          ...state.dirtyFieldsByNoteId,
+          [id]: { ...(state.dirtyFieldsByNoteId[id] || {}), contentMarkdown: true }
+        },
+        notes: state.notes.map((n) => (n.id === id ? { ...n, contentMarkdown, updatedAt: now } : n))
+      };
+    });
+
+    clearNoteDebounce(id);
+    perNoteDebounceTimers[id] = setTimeout(() => {
+      get().saveNow(id);
+    }, 400);
+  },
+
   updateNoteContent: (id: string, contentMarkdown: string, title?: string) => {
     const now = Date.now();
+    const prevNote = get().notes.find((n) => n.id === id);
 
-    // 1. Cập nhật state trong RAM ngay lập tức để render 60fps
-    set((state) => ({
-      saveStatus: 'saving',
-      notes: state.notes.map((n) => {
-        if (n.id === id) {
-          return {
-            ...n,
-            contentMarkdown,
-            title: title !== undefined ? title.trim() : n.title,
-            updatedAt: now
-          };
-        }
-        return n;
-      })
-    }));
+    set((state) => {
+      const target = state.notes.find((n) => n.id === id);
+      const prevDirty = state.dirtyFieldsByNoteId[id] || {};
+      const bodyChanged = !target || target.contentMarkdown !== contentMarkdown;
+      const trimmedTitle = title !== undefined ? title.trim() : undefined;
+      const titleChanged = trimmedTitle !== undefined && (!target || target.title !== trimmedTitle);
 
-    // 2. Debounce ghi xuống IndexedDB (400ms)
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
+      const nextDirty: NoteDirtyFields = {
+        ...prevDirty,
+        ...(bodyChanged ? { contentMarkdown: true } : {}),
+        ...(titleChanged ? { title: true } : {})
+      };
+      if (!nextDirty.title && !nextDirty.contentMarkdown) {
+        nextDirty.contentMarkdown = true;
+      }
 
-    debounceTimer = setTimeout(() => {
+      const existingBaseUpdatedAt = state.baseUpdatedAtByNoteId[id] ?? prevNote?.updatedAt ?? 0;
+      const existingBaseSnap =
+        state.baseSnapshotsByNoteId[id] ??
+        (prevNote ? { title: prevNote.title, contentMarkdown: prevNote.contentMarkdown } : { title: '', contentMarkdown: '' });
+
+      return {
+        saveStatus: 'saving',
+        baseUpdatedAtByNoteId: { ...state.baseUpdatedAtByNoteId, [id]: existingBaseUpdatedAt },
+        baseSnapshotsByNoteId: { ...state.baseSnapshotsByNoteId, [id]: existingBaseSnap },
+        dirtyFieldsByNoteId: {
+          ...state.dirtyFieldsByNoteId,
+          [id]: nextDirty
+        },
+        notes: state.notes.map((n) => {
+          if (n.id === id) {
+            return {
+              ...n,
+              contentMarkdown,
+              title: trimmedTitle !== undefined ? trimmedTitle : n.title,
+              updatedAt: now
+            };
+          }
+          return n;
+        })
+      };
+    });
+
+    clearNoteDebounce(id);
+    perNoteDebounceTimers[id] = setTimeout(() => {
       get().saveNow(id);
     }, 400);
   },
@@ -179,29 +353,207 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     const targetId = id || get().activeNoteId;
     if (!targetId) return;
 
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
+    clearNoteDebounce(targetId);
 
     const note = get().notes.find((n) => n.id === targetId);
     if (!note) return;
 
+    const dirty: NoteDirtyFields = get().dirtyFieldsByNoteId[targetId] || {
+      title: true,
+      contentMarkdown: true
+    };
+    const baseUpdatedAt = get().baseUpdatedAtByNoteId[targetId] ?? 0;
+    const baseSnapshot = get().baseSnapshotsByNoteId[targetId];
+
+    // Build strict field-level patch: only include fields modified in THIS tab
+    const patch: NotePatch = {};
+    if (dirty.title) patch.title = note.title.trim();
+    if (dirty.contentMarkdown) patch.contentMarkdown = note.contentMarkdown;
+    if (patch.title === undefined && patch.contentMarkdown === undefined) {
+      set({ saveStatus: 'saved' });
+      return;
+    }
+
+    const nextUpdatedAt = Math.max(Date.now(), baseUpdatedAt + 1);
+
     try {
-      await db.notes.put(note);
+      const existingLocal = await db.notes.get(targetId);
+
+      // Local multi-tab conflict check against IndexedDB before writing
+      if (existingLocal && baseUpdatedAt > 0 && existingLocal.updatedAt > baseUpdatedAt) {
+        const conflictingFields = detectConflictingFields(dirty, note, existingLocal, baseSnapshot);
+        if (conflictingFields.length > 0) {
+          set((state) => ({
+            saveStatus: 'conflict',
+            conflictsByNoteId: {
+              ...state.conflictsByNoteId,
+              [targetId]: {
+                noteId: targetId,
+                localNote: note,
+                remoteNote: existingLocal,
+                conflictingFields,
+                detectedAt: Date.now()
+              }
+            }
+          }));
+          return;
+        }
+      }
+
+      const finalLocalMerged: Note = existingLocal
+        ? {
+            ...existingLocal,
+            ...patch,
+            updatedAt: nextUpdatedAt
+          }
+        : {
+            ...note,
+            ...patch,
+            updatedAt: nextUpdatedAt
+          };
+
+      if (existingLocal) {
+        await db.notes.update(targetId, { ...patch, updatedAt: nextUpdatedAt });
+      } else {
+        await db.notes.put(finalLocalMerged);
+      }
+
+      let syncedNote = finalLocalMerged;
       const userId = useAuthStore.getState().user?.id;
       if (userId) {
-        NoteCloudService.upsertNote(note, userId).catch((err) => console.warn('Lỗi lưu Note lên Cloud:', err));
+        const cloudRes = await NoteCloudService.patchNoteFields(
+          targetId,
+          userId,
+          patch,
+          baseUpdatedAt,
+          nextUpdatedAt,
+          baseSnapshot
+        );
+
+        if (cloudRes.status === 'conflict') {
+          set((state) => ({
+            saveStatus: 'conflict',
+            conflictsByNoteId: {
+              ...state.conflictsByNoteId,
+              [targetId]: {
+                noteId: targetId,
+                localNote: note,
+                remoteNote: cloudRes.remoteNote,
+                conflictingFields: cloudRes.conflictingFields,
+                detectedAt: Date.now()
+              }
+            }
+          }));
+          return;
+        }
+
+        if (cloudRes.status === 'not_found') {
+          await NoteCloudService.upsertNote(finalLocalMerged, userId);
+        } else if (cloudRes.status === 'patched') {
+          syncedNote = cloudRes.note;
+          await db.notes.put(syncedNote);
+        }
       }
-      set({ saveStatus: 'saved' });
+
+      set((state) => {
+        const nextDirtyMap = { ...state.dirtyFieldsByNoteId };
+        delete nextDirtyMap[targetId];
+        const nextConflicts = { ...state.conflictsByNoteId };
+        delete nextConflicts[targetId];
+        return {
+          saveStatus: 'saved',
+          dirtyFieldsByNoteId: nextDirtyMap,
+          conflictsByNoteId: nextConflicts,
+          baseUpdatedAtByNoteId: {
+            ...state.baseUpdatedAtByNoteId,
+            [targetId]: syncedNote.updatedAt
+          },
+          baseSnapshotsByNoteId: {
+            ...state.baseSnapshotsByNoteId,
+            [targetId]: {
+              title: syncedNote.title,
+              contentMarkdown: syncedNote.contentMarkdown
+            }
+          },
+          notes: state.notes.map((n) => (n.id === targetId ? syncedNote : n))
+        };
+      });
+
+      publishCrossTabSync('NOTES_SYNC', {
+        action: 'patch',
+        noteId: targetId,
+        patch,
+        updatedAt: syncedNote.updatedAt,
+        note: syncedNote,
+        userId: userId || 'guest'
+      });
     } catch (err) {
       console.error('Lỗi khi lưu ghi chú vào IndexedDB:', err);
       set({ saveStatus: 'error' });
     }
   },
 
+  resolveConflict: async (noteId: string, resolution: 'keep_local' | 'accept_remote') => {
+    const conflict = get().conflictsByNoteId[noteId];
+    if (!conflict) return;
+
+    if (resolution === 'accept_remote') {
+      await db.notes.put(conflict.remoteNote).catch(() => {});
+      set((state) => {
+        const nextDirty = { ...state.dirtyFieldsByNoteId };
+        delete nextDirty[noteId];
+        const nextConflicts = { ...state.conflictsByNoteId };
+        delete nextConflicts[noteId];
+        return {
+          saveStatus: 'saved',
+          dirtyFieldsByNoteId: nextDirty,
+          conflictsByNoteId: nextConflicts,
+          baseUpdatedAtByNoteId: {
+            ...state.baseUpdatedAtByNoteId,
+            [noteId]: conflict.remoteNote.updatedAt
+          },
+          baseSnapshotsByNoteId: {
+            ...state.baseSnapshotsByNoteId,
+            [noteId]: {
+              title: conflict.remoteNote.title,
+              contentMarkdown: conflict.remoteNote.contentMarkdown
+            }
+          },
+          notes: state.notes.map((n) => (n.id === noteId ? conflict.remoteNote : n))
+        };
+      });
+      return;
+    }
+
+    // keep_local: rebase version timestamp onto remoteNote so the subsequent save succeeds cleanly
+    set((state) => {
+      const nextConflicts = { ...state.conflictsByNoteId };
+      delete nextConflicts[noteId];
+      return {
+        conflictsByNoteId: nextConflicts,
+        baseUpdatedAtByNoteId: {
+          ...state.baseUpdatedAtByNoteId,
+          [noteId]: conflict.remoteNote.updatedAt
+        },
+        baseSnapshotsByNoteId: {
+          ...state.baseSnapshotsByNoteId,
+          [noteId]: {
+            title: conflict.remoteNote.title,
+            contentMarkdown: conflict.remoteNote.contentMarkdown
+          }
+        },
+        dirtyFieldsByNoteId: {
+          ...state.dirtyFieldsByNoteId,
+          [noteId]: { title: true, contentMarkdown: true }
+        }
+      };
+    });
+    await get().saveNow(noteId);
+  },
+
   deleteNote: async (id: string, hardDelete = false) => {
     try {
+      clearNoteDebounce(id);
       const now = Date.now();
       if (hardDelete) {
         await db.notes.delete(id);
@@ -216,13 +568,21 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
       set((state) => {
         const remaining = state.notes.filter((n) => n.id !== id);
-        const nextActive = state.activeNoteId === id ? (remaining[0]?.id || null) : state.activeNoteId;
+        const nextActive = state.activeNoteId === id ? remaining[0]?.id || null : state.activeNoteId;
+        const nextDirty = { ...state.dirtyFieldsByNoteId };
+        delete nextDirty[id];
+        const nextConflicts = { ...state.conflictsByNoteId };
+        delete nextConflicts[id];
         return {
           notes: remaining,
           activeNoteId: nextActive,
-          saveStatus: 'saved'
+          saveStatus: 'saved',
+          dirtyFieldsByNoteId: nextDirty,
+          conflictsByNoteId: nextConflicts
         };
       });
+
+      publishCrossTabSync('NOTES_SYNC', { action: 'delete', noteId: id, userId: userId || 'guest' });
     } catch (err) {
       console.error('Lỗi khi xóa ghi chú:', err);
       set({ saveStatus: 'error' });
@@ -230,7 +590,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   setActiveNoteId: (id: string | null) => {
-    // Lưu note cũ trước khi chuyển note mới
     const currentActiveId = get().activeNoteId;
     if (currentActiveId && currentActiveId !== id) {
       get().saveNow(currentActiveId);
@@ -255,4 +614,108 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
 if (typeof window !== 'undefined') {
   (window as unknown as { useNoteStore: typeof useNoteStore }).useNoteStore = useNoteStore;
+
+  subscribeCrossTabSync('NOTES_SYNC', (payload) => {
+    if (!payload) return;
+    const currentUserId = useAuthStore.getState().user?.id || 'guest';
+    if (payload.userId && payload.userId !== currentUserId) return;
+
+    const state = useNoteStore.getState();
+
+    if (payload.action === 'create' && payload.note) {
+      if (!state.notes.some((n) => n.id === payload.note.id)) {
+        useNoteStore.setState((s) => ({
+          notes: [payload.note, ...s.notes],
+          baseUpdatedAtByNoteId: { ...s.baseUpdatedAtByNoteId, [payload.note.id]: payload.note.updatedAt },
+          baseSnapshotsByNoteId: {
+            ...s.baseSnapshotsByNoteId,
+            [payload.note.id]: {
+              title: payload.note.title,
+              contentMarkdown: payload.note.contentMarkdown
+            }
+          }
+        }));
+      }
+      return;
+    }
+
+    if (payload.action === 'delete' && payload.noteId) {
+      useNoteStore.setState((s) => {
+        const remaining = s.notes.filter((n) => n.id !== payload.noteId);
+        return {
+          notes: remaining,
+          activeNoteId: s.activeNoteId === payload.noteId ? remaining[0]?.id || null : s.activeNoteId
+        };
+      });
+      return;
+    }
+
+    if (payload.action === 'patch' && payload.noteId && payload.patch) {
+      const localNote = state.notes.find((n) => n.id === payload.noteId);
+      if (!localNote) return;
+      const dirty = state.dirtyFieldsByNoteId[payload.noteId] || {};
+      const patch = payload.patch as NotePatch;
+
+      const overlappingFields: ('title' | 'contentMarkdown')[] = [];
+      if (dirty.title && patch.title !== undefined && patch.title !== localNote.title) {
+        overlappingFields.push('title');
+      }
+      if (
+        dirty.contentMarkdown &&
+        patch.contentMarkdown !== undefined &&
+        patch.contentMarkdown !== localNote.contentMarkdown
+      ) {
+        overlappingFields.push('contentMarkdown');
+      }
+
+      if (overlappingFields.length > 0) {
+        const remoteNote: Note = payload.note || { ...localNote, ...patch, updatedAt: payload.updatedAt || Date.now() };
+        useNoteStore.setState((s) => ({
+          saveStatus: 'conflict',
+          conflictsByNoteId: {
+            ...s.conflictsByNoteId,
+            [payload.noteId]: {
+              noteId: payload.noteId,
+              localNote,
+              remoteNote,
+              conflictingFields: overlappingFields,
+              detectedAt: Date.now()
+            }
+          }
+        }));
+        return;
+      }
+
+      // Disjoint fields: apply remote changes silently while preserving local dirty fields
+      const mergedNote: Note = {
+        ...localNote,
+        ...(patch.title !== undefined && !dirty.title ? { title: patch.title } : {}),
+        ...(patch.contentMarkdown !== undefined && !dirty.contentMarkdown ? { contentMarkdown: patch.contentMarkdown } : {}),
+        updatedAt: payload.updatedAt || Date.now()
+      };
+
+      const prevSnap = state.baseSnapshotsByNoteId[payload.noteId] || {
+        title: localNote.title,
+        contentMarkdown: localNote.contentMarkdown
+      };
+
+      useNoteStore.setState((s) => ({
+        notes: s.notes.map((n) => (n.id === payload.noteId ? mergedNote : n)),
+        baseUpdatedAtByNoteId: {
+          ...s.baseUpdatedAtByNoteId,
+          [payload.noteId]: mergedNote.updatedAt
+        },
+        baseSnapshotsByNoteId: {
+          ...s.baseSnapshotsByNoteId,
+          [payload.noteId]: {
+            title: patch.title !== undefined && !dirty.title ? patch.title : prevSnap.title,
+            contentMarkdown:
+              patch.contentMarkdown !== undefined && !dirty.contentMarkdown
+                ? patch.contentMarkdown
+                : prevSnap.contentMarkdown
+          }
+        }
+      }));
+    }
+  });
 }

@@ -60,6 +60,14 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   const [windowWidth, setWindowWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1440
   );
+  const [prefersReducedTransparency, setPrefersReducedTransparency] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
+  });
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
 
   React.useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
@@ -67,8 +75,30 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const trMql = window.matchMedia('(prefers-reduced-transparency: reduce)');
+    const moMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onTr = (e: MediaQueryListEvent) => setPrefersReducedTransparency(e.matches);
+    const onMo = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    setPrefersReducedTransparency(trMql.matches);
+    setPrefersReducedMotion(moMql.matches);
+    trMql.addEventListener?.('change', onTr);
+    moMql.addEventListener?.('change', onMo);
+    return () => {
+      trMql.removeEventListener?.('change', onTr);
+      moMql.removeEventListener?.('change', onMo);
+    };
+  }, []);
+
   const isCompact = windowWidth < 1024;
-  const scrim = widgetScrimOpacity(hasImage, brightness, glassSettings.opacity);
+  const disableBlur = isEcoMode || prefersReducedTransparency;
+  const scrim = disableBlur ? 0.96 : widgetScrimOpacity(hasImage, brightness, glassSettings.opacity);
+  const highestZIndex = Object.values(widgets).reduce(
+    (max, w) => (w?.isOpen && typeof w.zIndex === 'number' ? Math.max(max, w.zIndex) : max),
+    0
+  );
+  const isActiveWindow = Boolean(widget?.isOpen) && widget.zIndex >= highestZIndex;
   if ((id === 'tasks' || id === 'timer') && aiOpen && !isCompact && widget) {
     widget = { ...widget, height: Math.min(widget.height, 320) };
   }
@@ -572,8 +602,11 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
     <section
       ref={containerRef}
       data-testid={`widget-container-${id}`}
+      data-active-window={isActiveWindow ? 'true' : 'false'}
       aria-label={widget.title}
+      onPointerDownCapture={() => bringToFront(id)}
       onMouseDown={() => bringToFront(id)}
+      onFocusCapture={() => bringToFront(id)}
       style={{
         position: isCompact ? 'fixed' : 'absolute',
         ...(isCompact ? {} : { left: `${widget.x}px`, top: `${widget.y}px` }),
@@ -582,13 +615,11 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         minHeight: id === 'timer' && !isCollapsed ? `${currentHeight}px` : undefined,
         maxHeight: id === 'timer' && !isCollapsed ? '520px' : undefined,
         zIndex: widget.zIndex,
-        backgroundColor: isEcoMode
-          ? 'rgba(12, 12, 14, 0.96)'
-          : id === 'timer'
-          ? `rgba(9, 9, 11, ${scrim})`
-          : `rgba(9, 9, 11, ${scrim})`,
-        backdropFilter: isEcoMode ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
-        WebkitBackdropFilter: isEcoMode ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
+        backgroundColor: disableBlur
+          ? 'rgba(12, 14, 18, 0.96)'
+          : `rgba(12, 14, 18, ${scrim})`,
+        backdropFilter: disableBlur ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
+        WebkitBackdropFilter: disableBlur ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
         ...(glassSettings.preset === 'high_contrast'
           ? {
               borderTopColor: 'rgba(255, 255, 255, 0.45)',
@@ -601,10 +632,12 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       }}
       data-layout-editing={isLayoutEditMode ? 'true' : undefined}
       className={`pointer-events-auto rounded-[20px] border-t ${
-        id === 'timer'
-          ? 'border-t-white/25 shadow-[0_8px_32px_0_rgba(0,0,0,0.37),inset_0_1px_1px_0_rgba(255,255,255,0.22)]'
-          : 'border-t-white/25 shadow-[0_8px_32px_0_rgba(0,0,0,0.37),inset_0_1px_1px_0_rgba(255,255,255,0.18)]'
-      } border-b border-b-white/5 border-x border-x-white/10 flex flex-col ${id === 'timer' ? 'overflow-visible h-auto min-h-fit' : 'overflow-hidden'} transition-[box-shadow,border-color] duration-150 ${
+        isActiveWindow
+          ? 'border-t-white/40 border-x-white/25 border-b-white/15 ring-1 ring-white/20 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.65),inset_0_1px_1px_0_rgba(255,255,255,0.28)]'
+          : 'border-t-white/15 border-x-white/10 border-b-white/5 shadow-[0_8px_24px_0_rgba(0,0,0,0.35)]'
+      } flex flex-col ${id === 'timer' ? 'overflow-visible h-auto min-h-fit' : 'overflow-hidden'} ${
+        prefersReducedMotion ? 'transition-none' : 'transition-[box-shadow,border-color] duration-150'
+      } ${
         isDragging || isResizing ? 'ring-2 ring-zinc-300/45 shadow-2xl' : ''
       } ${
         isLayoutEditMode ? 'outline outline-1 outline-dashed outline-white/25' : ''
@@ -619,14 +652,16 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         onPointerCancel={handlePointerUpHeader}
         className={`relative z-20 ${
           density === 'compact' ? 'h-8 px-2.5' : 'h-9 px-3'
-        } flex items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04] ${
+        } flex items-center justify-between gap-2 border-b ${
+          isActiveWindow ? 'border-white/[0.12] bg-white/[0.06]' : 'border-white/[0.06] bg-white/[0.02]'
+        } hover:bg-white/[0.07] ${
           !isMobile && !widget.isLocked ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-default'
-        } select-none shrink-0 transition-colors`}
+        } select-none shrink-0 ${prefersReducedMotion ? 'transition-none' : 'transition-colors'}`}
         title={widget.isLocked ? 'Widget đang khóa' : 'Kéo để di chuyển widget'}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <GripHorizontal size={13} strokeWidth={1.5} className={`shrink-0 ${widget.isLocked ? 'text-zinc-400' : isLayoutEditMode ? 'text-zinc-300' : 'text-neutral-400'}`} />
-          <h2 className={`${density === 'compact' ? 'text-xs' : 'text-[13px]'} font-medium text-neutral-200 tracking-tight`}>
+          <GripHorizontal size={13} strokeWidth={1.5} className={`shrink-0 ${widget.isLocked ? 'text-zinc-400' : isLayoutEditMode ? 'text-zinc-300' : isActiveWindow ? 'text-zinc-300' : 'text-neutral-500'}`} />
+          <h2 className={`${density === 'compact' ? 'text-xs' : 'text-[13px]'} ${isActiveWindow ? 'font-semibold text-[#ECEFF4]' : 'font-medium text-neutral-300'} tracking-tight`}>
             {displayTitle}
           </h2>
         </div>
@@ -714,12 +749,23 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       )}
 
       
-      {/* Widget Content Body: Giữ mount trong DOM để bảo toàn state, bộ đếm, form input khi thu nhỏ */}
+      {/* Widget Content Body: Giữ mount trong DOM để bảo toàn state, bộ đếm, form input khi thu nhỏ.
+          Apple HIG Materials: giữ Liquid Glass cho lớp điều khiển/header; lớp nội dung dùng bề mặt tối đục chuẩn để đảm bảo độ tương phản. */}
       <div
         className={`relative min-h-0 flex-1 ${
           isCollapsed && !isMedia ? 'hidden' : 'flex flex-col'
         } ${
-          isMedia ? 'p-0 overflow-hidden' : id === 'notes' || id === 'spaces' ? 'p-0' : density === 'compact' ? 'p-3' : 'p-3.5 sm:p-4'
+          isMedia
+            ? 'p-0 overflow-hidden bg-black/95'
+            : id === 'notes' || id === 'spaces'
+              ? `p-0 ${disableBlur ? 'bg-[#101319]/[0.96]' : 'bg-[#101319]/[0.86]'}`
+              : `${density === 'compact' ? 'p-3' : 'p-3.5 sm:p-4'} ${
+                  disableBlur
+                    ? 'bg-[#101319]/[0.96]'
+                    : id === 'timer'
+                      ? 'bg-[#101319]/[0.78]'
+                      : 'bg-[#101319]/[0.86]'
+                }`
         } ${
           id === 'timer'
             ? 'overflow-visible items-center justify-start w-full h-auto min-h-fit'

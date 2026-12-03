@@ -1232,6 +1232,10 @@ if (typeof window !== 'undefined') {
           });
         } catch {}
 
+        if (typeof window !== 'undefined' && window.localStorage) {
+          localStorage.setItem('pomodoro_study_auth_session', JSON.stringify(finalUser));
+        }
+
         useAuthStore.setState({
           user: finalUser,
           isAuthenticated: true,
@@ -1244,7 +1248,7 @@ if (typeof window !== 'undefined') {
 
         if (profile?.settings) {
           userSettingsService.applySettings(profile.settings);
-        } else {
+        } else if (profile) {
           userSettingsService.saveSettings(canonicalId).catch(() => {});
         }
 

@@ -92,9 +92,6 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
           <div>
             <div className="flex items-center gap-1.5">
               <h3 className="font-medium text-white text-xs">Lịch biểu & sự kiện</h3>
-              <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-zinc-700/15 text-zinc-300 border border-zinc-500/25">
-                Sắp ra mắt
-              </span>
             </div>
             <p className="text-[10px] text-neutral-400">Time-blocking từ 06:00 đến 23:00</p>
           </div>

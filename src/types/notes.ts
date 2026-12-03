@@ -11,4 +11,25 @@ export interface Note {
   synced?: boolean;                // V8.1 cloud sync status
 }
 
-export type NoteSaveStatus = 'saved' | 'saving' | 'error';
+export interface NotePatch {
+  title?: string;
+  contentMarkdown?: string;
+  linkedTaskId?: string | null;
+  linkedProjectId?: string | null;
+  deletedAt?: number | null;
+}
+
+export interface NoteDirtyFields {
+  title?: boolean;
+  contentMarkdown?: boolean;
+}
+
+export interface NoteConflict {
+  noteId: string;
+  localNote: Note;
+  remoteNote: Note;
+  conflictingFields: ('title' | 'contentMarkdown')[];
+  detectedAt: number;
+}
+
+export type NoteSaveStatus = 'saved' | 'saving' | 'error' | 'conflict';
