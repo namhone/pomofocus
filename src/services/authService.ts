@@ -370,7 +370,7 @@ export const authService = {
     sessionRevision++;
     memorySession = profile;
     if (typeof window !== 'undefined' && window.localStorage) {
-      localStorage.setItem('sb_auth_session', JSON.stringify({
+      let nextSbSession: Record<string, any> = {
         access_token: 'sb_session_token',
         user: {
           id: profile.id,
@@ -381,7 +381,37 @@ export const authService = {
           }
         },
         profile
-      }));
+      };
+      try {
+        const rawPrev = localStorage.getItem('sb_auth_session');
+        if (rawPrev) {
+          const prev = JSON.parse(rawPrev);
+          const prevHasJwt =
+            typeof prev?.access_token === 'string' && prev.access_token.split('.').length === 3;
+          const prevEmail = prev?.user?.email?.toLowerCase?.().trim?.();
+          const nextEmail = profile.email?.toLowerCase?.().trim?.();
+          if (prevHasJwt && (!prevEmail || !nextEmail || prevEmail === nextEmail)) {
+            nextSbSession = {
+              ...prev,
+              access_token: prev.access_token,
+              refresh_token: prev.refresh_token,
+              expires_at: prev.expires_at,
+              user: {
+                ...(prev.user || {}),
+                id: prev.user?.id || profile.id,
+                email: profile.email || prev.user?.email,
+                user_metadata: {
+                  ...(prev.user?.user_metadata || {}),
+                  full_name: profile.displayName,
+                  avatar_url: profile.avatarUrl
+                }
+              },
+              profile
+            };
+          }
+        }
+      } catch {}
+      localStorage.setItem('sb_auth_session', JSON.stringify(nextSbSession));
       localStorage.setItem('pomodoro_study_auth_session', JSON.stringify(profile));
     }
   },

@@ -217,6 +217,39 @@ describe('POMO-01 to POMO-09 Fixes & Apple HIG / WCAG 2.2 AA Verification', () =
       expect(stored.access_token.split('.')).toHaveLength(3);
     });
 
+    it('authService.saveSession also preserves real 3-part JWT in sb_auth_session', async () => {
+      const { authService } = await import('../../src/services/authService');
+      const realJwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1MSJ9.c2lnbmF0dXJl';
+      localStorage.setItem(
+        'sb_auth_session',
+        JSON.stringify({
+          access_token: realJwt,
+          refresh_token: 'refresh-real-2',
+          expires_at: 9999999999,
+          user: { id: 'u1', email: 'nam@example.com' }
+        })
+      );
+
+      authService.saveSession({
+        id: 'u1',
+        email: 'nam@example.com',
+        displayName: 'Nam',
+        avatarUrl: 'https://pgsgmmtpunuttspqcgof.supabase.co/storage/v1/object/public/avatars/u1/a.jpg',
+        plan: 'free',
+        role: 'user',
+        badge: 'Thành viên Free',
+        isLifetime: false,
+        proExpiresAt: null,
+        credits: 50,
+        createdAt: 1000
+      });
+
+      const stored = JSON.parse(localStorage.getItem('sb_auth_session') || '{}');
+      expect(stored.access_token).toBe(realJwt);
+      expect(stored.refresh_token).toBe('refresh-real-2');
+      expect(stored.access_token.split('.')).toHaveLength(3);
+    });
+
     it('ensureProfileForUser omits removed total_ai_queries column to avoid Supabase 400 schema cache errors', async () => {
       const { ProfileService, localProfileCache } = await import('../../src/services/profileService');
       localProfileCache.clear();
