@@ -2,6 +2,7 @@ import '../styles/satellitePages.css';
 import React, { useState } from 'react';
 import { useRouter } from '../services/router';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import { HelpQuickStart } from './HelpQuickStart';
 import {
   HelpCircle,
   Keyboard,
@@ -70,6 +71,8 @@ export const HelpView: React.FC = () => {
             Nắm vững phương pháp Pomodoro, phím tắt thao tác nhanh và cách khai thác tối đa không gian học tập.
           </p>
         </div>
+
+        <HelpQuickStart />
 
         {/* Keyboard Shortcuts */}
         <div className="p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-zinc-900/40 space-y-4">
