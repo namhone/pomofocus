@@ -521,6 +521,59 @@ export interface LayoutStoreState {
   setEcoMode: (enabled: boolean) => void;
 }
 
+function findNonOverlappingPosition(
+  id: WidgetId,
+  current: WidgetState,
+  widgets: Record<WidgetId, WidgetState>,
+  winW: number,
+  winH: number
+): { x: number; y: number } {
+  const maxX = Math.max(0, winW - current.width);
+  const maxY = Math.max(72, winH - current.height - 88);
+
+  let nextX = Math.max(16, Math.min(current.x, maxX));
+  let nextY = Math.max(72, Math.min(current.y, maxY));
+
+  const overlapsAnyOpen = (cx: number, cy: number) =>
+    Object.values(widgets).some((w) => {
+      if (w.id === id || !w.isOpen) return false;
+      const ox = Math.min(cx + current.width, w.x + w.width) - Math.max(cx, w.x);
+      const oy = Math.min(cy + current.height, w.y + w.height) - Math.max(cy, w.y);
+      return ox > 12 && oy > 12;
+    });
+
+  if (!overlapsAnyOpen(nextX, nextY)) {
+    return { x: nextX, y: nextY };
+  }
+
+  const row2Y = Math.max(72, Math.min(maxY, 412));
+  const candidateSlots = [
+    { x: Math.max(16, winW - current.width - 24), y: 76 },
+    { x: 24, y: row2Y },
+    { x: Math.min(maxX, 368), y: row2Y },
+    { x: Math.min(maxX, 712), y: row2Y },
+    { x: Math.max(16, Math.round((winW - current.width) / 2)), y: row2Y },
+    { x: Math.max(16, winW - current.width - 24), y: row2Y }
+  ];
+  const freeSlot = candidateSlots.find((s) => !overlapsAnyOpen(s.x, s.y));
+  if (freeSlot) {
+    return {
+      x: Math.max(0, Math.min(freeSlot.x, maxX)),
+      y: Math.max(72, Math.min(freeSlot.y, Math.max(72, winH - current.height)))
+    };
+  }
+
+  if (nextX + 32 <= maxX) {
+    nextX = nextX + 32;
+  } else if (nextX < maxX) {
+    nextX = maxX;
+  } else {
+    nextX = 24;
+  }
+  nextY = Math.max(72, nextY + 32 > maxY ? 72 : nextY + 32);
+  return { x: nextX, y: nextY };
+}
+
 const initial = loadStoredLayout();
 
 // Tìm zIndex cao nhất từ storage
@@ -692,20 +745,9 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
 
       const winW = typeof window !== 'undefined' ? window.innerWidth : 1440;
       const winH = typeof window !== 'undefined' ? window.innerHeight : 900;
-      const maxX = Math.max(0, winW - current.width);
-      const maxY = Math.max(8, winH - current.height);
-
-      nextX = Math.max(0, Math.min(current.x, maxX));
-      nextY = Math.max(8, Math.min(current.y, maxY));
-
-      // 24px Cascade Staggering: If another open widget collides at the same (x, y) within 16px
-      const colliding = Object.values(widgets).find(
-        (w) => w.id !== id && w.isOpen && Math.abs(w.x - nextX) < 16 && Math.abs(w.y - nextY) < 16
-      );
-      if (colliding) {
-        nextX = nextX + 24 > maxX ? 24 : nextX + 24;
-        nextY = Math.max(8, nextY + 24 > maxY ? 24 : nextY + 24);
-      }
+      const pos = findNonOverlappingPosition(id, current, widgets, winW, winH);
+      nextX = pos.x;
+      nextY = pos.y;
     }
 
     widgets[id] = {
@@ -728,43 +770,7 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const nextZ = get().highestZIndex + 1;
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 900;
-    const maxX = Math.max(0, winW - current.width);
-    const maxY = Math.max(8, winH - current.height);
-
-    let nextX = Math.max(16, Math.min(current.x, maxX));
-    let nextY = Math.max(72, Math.min(current.y, maxY));
-
-    const overlapsAnyOpen = (cx: number, cy: number) =>
-      Object.values(widgets).some((w) => {
-        if (w.id === id || !w.isOpen) return false;
-        const ox = Math.min(cx + current.width, w.x + w.width) - Math.max(cx, w.x);
-        const oy = Math.min(cy + current.height, w.y + w.height) - Math.max(cy, w.y);
-        return ox > 12 && oy > 12;
-      });
-
-    if (overlapsAnyOpen(nextX, nextY)) {
-      const candidateSlots = [
-        { x: Math.max(16, winW - current.width - 24), y: 76 },
-        { x: 24, y: Math.min(maxY, 420) },
-        { x: Math.min(maxX, 368), y: Math.min(maxY, 420) },
-        { x: Math.min(maxX, 712), y: Math.min(maxY, 420) },
-        { x: Math.max(16, Math.round((winW - current.width) / 2)), y: Math.min(maxY, 420) },
-      ];
-      const freeSlot = candidateSlots.find((s) => !overlapsAnyOpen(s.x, s.y));
-      if (freeSlot) {
-        nextX = freeSlot.x;
-        nextY = freeSlot.y;
-      } else {
-        if (nextX + 32 <= maxX) {
-          nextX = nextX + 32;
-        } else if (nextX < maxX) {
-          nextX = maxX;
-        } else {
-          nextX = 24;
-        }
-        nextY = Math.max(72, nextY + 32 > maxY ? 72 : nextY + 32);
-      }
-    }
+    const { x: nextX, y: nextY } = findNonOverlappingPosition(id, current, widgets, winW, winH);
 
     widgets[id] = {
       ...current,

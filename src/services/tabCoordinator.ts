@@ -13,6 +13,9 @@ export interface TimerSyncPayload {
   fromLeader?: boolean;
   linkedTaskId?: string | null;
   linkedTaskTitle?: string | null;
+  dailyProgress?: number;
+  todayFocusMinutes?: number;
+  dateKey?: string;
 }
 
 export type TabMessage =

@@ -5,6 +5,8 @@ import { useTaskStore } from '../stores/useTaskStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { TaskPriority } from '../types/tasks';
 import { haptics } from '../utils/haptics';
+import { db } from '../db';
+import { getVietnamTodayDateKey } from '../utils/timezone';
 
 export const TasksWidget: React.FC = () => {
   const {
@@ -27,7 +29,7 @@ export const TasksWidget: React.FC = () => {
 
   const timerDailyProgress = useTimerStore((s) => s.dailyProgress);
   const timerTodayMinutes = useTimerStore((s) => s.todayFocusMinutes);
-  const pomodoroMinutes = useTimerStore((s) => s.settings.pomodoroMinutes);
+  const [loggedTodayMinutes, setLoggedTodayMinutes] = useState<number | null>(null);
 
   const submittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,6 +49,26 @@ export const TasksWidget: React.FC = () => {
   useEffect(() => {
     loadTasksAndProjects();
   }, [loadTasksAndProjects]);
+
+  useEffect(() => {
+    let active = true;
+    const todayStr = getVietnamTodayDateKey();
+    db.focus_sessions
+      .where('dateString')
+      .equals(todayStr)
+      .toArray()
+      .then((sessions) => {
+        if (!active) return;
+        const minutes = sessions
+          .filter((s) => s.phase === 'pomodoro')
+          .reduce((sum, s) => sum + (typeof s.durationMinutes === 'number' && s.durationMinutes >= 0 ? s.durationMinutes : 0), 0);
+        setLoggedTodayMinutes(minutes);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [timerDailyProgress, timerTodayMinutes, tasks.length]);
 
   useEffect(() => {
     return () => {
@@ -166,8 +188,8 @@ export const TasksWidget: React.FC = () => {
   const totalMinutes =
     timerTodayMinutes > 0
       ? timerTodayMinutes
-      : totalCompleted > 0
-        ? totalCompleted * Math.max(1, pomodoroMinutes || 25)
+      : loggedTodayMinutes !== null
+        ? loggedTodayMinutes
         : 0;
   const completedTasksCount = tasks.filter((t) => t.status === 'completed').length;
 
@@ -452,10 +474,11 @@ export const TasksWidget: React.FC = () => {
                         }
                         toggleTaskComplete(task.id);
                       }}
-                      className="sr-only"
+                      className="sr-only peer"
                     />
                     <div
-                      className={`w-4 h-4 rounded-full border transition-all flex items-center justify-center ${
+                      aria-hidden="true"
+                      className={`w-4 h-4 rounded-full border transition-all flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-[#60A5FA] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#09090b] ${
                         isCompleted
                           ? 'bg-zinc-700 border-zinc-400 shadow-[0_0_8px_rgba(255,255,255,0.5)] animate-jade-burst'
                           : 'border-white/35 bg-white/[0.04] hover:border-zinc-400 hover:bg-white/[0.08]'

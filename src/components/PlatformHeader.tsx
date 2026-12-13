@@ -489,6 +489,13 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             <button
               type="button"
               data-testid="header-ai-btn"
+              aria-label={
+                isVipOrOwner
+                  ? 'Đặc quyền Chủ sở hữu: Credits vô hạn'
+                  : isWorkspace
+                    ? 'Mở Trợ lý AI Companion'
+                    : 'Xem số dư và nạp AI Credits'
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 if (isWorkspace) {
