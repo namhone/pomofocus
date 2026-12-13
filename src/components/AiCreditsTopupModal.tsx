@@ -1,7 +1,7 @@
 import { UiSymbol } from './common/UiSymbol';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { X, Zap, CheckCircle2, Copy, ShieldCheck, QrCode, Loader2, Sparkles, RefreshCw, Clock, History, AlertCircle, ArrowRight } from 'lucide-react';
-import { useAiStore, AI_CREDIT_PACKS } from '../stores/useAiStore';
+import { useAiStore, AI_CREDIT_PACKS, isOwnerAiUser } from '../stores/useAiStore';
 import { resolveApiUrl } from '../utils/apiConfig';
 import { useAuthStore } from '../stores/useAuthStore';
 import { supabase } from '../lib/supabase';
@@ -230,6 +230,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
   const router = useRouter();
   const { aiCreditsBalance, refreshCreditsFromCloud, topupModalInitialCredits } = useAiStore();
   const { user } = useAuthStore();
+  const displayBalance = isOwnerAiUser() ? '∞' : aiCreditsBalance;
 
   const [activeTab, setActiveTab] = useState<'topup' | 'history'>('topup');
 
@@ -649,7 +650,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 Nạp thêm AI credits <UiSymbol name="⚡" />
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-zinc-700/20 text-zinc-300 border border-zinc-500/30">
-                  Hiện có: {aiCreditsBalance}<UiSymbol name="⚡" />
+                  Hiện có: {displayBalance}<UiSymbol name="⚡" />
                 </span>
               </h3>
               <p className="text-xs text-zinc-400">Hệ thống xử lý tự động • đơn hàng có hiệu lực trong 15 phút</p>
@@ -658,7 +659,8 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
           <button
             onClick={onClose}
             data-testid="ai-credits-close-btn"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer"
+            aria-label="Đóng nạp AI credits"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -711,7 +713,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
                   Đã cộng thành công <strong className="text-zinc-300 font-bold">+{completedCredits} <UiSymbol name="⚡" /></strong> vào tài khoản của bạn.
                 </p>
                 <p className="text-[11px] text-zinc-300 font-medium pt-1">
-                  Số dư hiện tại: <strong className="font-bold">{aiCreditsBalance} <UiSymbol name="⚡" /></strong>
+                  Số dư hiện tại: <strong className="font-bold">{displayBalance} <UiSymbol name="⚡" /></strong>
                 </p>
               </div>
 
@@ -862,6 +864,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"
+                      aria-label="Số AI credits cần nạp"
                       min={50}
                       max={10000}
                       step={50}
@@ -879,6 +882,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
 
                 <input
                   type="range"
+                  aria-label="Điều chỉnh số AI credits"
                   min={50}
                   max={5000}
                   step={50}

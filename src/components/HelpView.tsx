@@ -27,7 +27,7 @@ const FAQS = [
   },
   {
     q: 'Gói Free và PRO khác nhau như thế nào?',
-    a: 'Bạn có thể bắt đầu với gói Free. Gói PRO có các lựa chọn tháng, năm hoặc trọn đời; giá và quyền lợi hiện hành được công bố tại trang /billing. Đăng ký tài khoản không tự động cấp PRO miễn phí.'
+    a: 'Trong giai đoạn Demo Beta hiện tại, tài khoản mới đăng ký qua Email hoặc Google được tự động kích hoạt 3 năm PRO miễn phí. Giá và quyền lợi hiện hành được công bố tại trang /billing.'
   },
   {
     q: 'Tôi có thể tải lên video hoặc hình nền cá nhân không?',
