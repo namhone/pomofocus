@@ -503,15 +503,6 @@ export const DockBar: React.FC = () => {
                 <Move size={11} className="text-zinc-300" />
                 Vị trí thanh dock
               </span>
-              <button
-                type="button"
-                data-testid="dock-btn-custom-position"
-                onClick={() => {}}
-                className="sr-only"
-                tabIndex={-1}
-              >
-                Vị trí
-              </button>
             </div>
             <div className="grid grid-cols-4 gap-1">
               {[

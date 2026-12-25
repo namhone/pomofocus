@@ -157,6 +157,7 @@ export const LiquidUpdateBanner: React.FC<LiquidUpdateBannerProps> = ({
             href={downloadUrl}
             download={`PomoFocus-v${targetVersion}.apk`}
             target="_blank"
+            rel="noopener noreferrer"
             onClick={async (e) => {
               if (isNativeApiRuntime()) {
                 e.preventDefault();
@@ -180,8 +181,7 @@ export const LiquidUpdateBanner: React.FC<LiquidUpdateBannerProps> = ({
                 window.open(downloadUrl, '_system');
               }
             }}
-            rel="noopener noreferrer"
-            className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-gradient-to-r from-zinc-700 to-zinc-700 hover:from-zinc-700 hover:to-zinc-700 text-zinc-950 font-semibold text-xs transition duration-200 shadow-[0_0_16px_rgba(255,255,255,0.35)] active:scale-95"
+            className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-semibold text-xs transition duration-200 shadow-[0_4px_16px_rgba(96,165,250,0.25)] active:scale-95"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Tải bản cập nhật</span>

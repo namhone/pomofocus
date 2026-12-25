@@ -28,8 +28,13 @@ export class TaskCloudService {
         .eq('user_id', userId)
         .order('order_index', { ascending: true });
 
-      const localTasks = await db.tasks.toArray();
-      const localProjects = await db.projects.toArray();
+      const allLocalTasks = await db.tasks.toArray();
+      const allLocalProjects = await db.projects.toArray();
+      // Strictly isolate rows belonging to this account (or unassigned guest rows) to prevent cross-account leakage.
+      const belongsToAccount = (row: { userId?: string | null }) =>
+        !row.userId || row.userId === userId || row.userId === 'guest';
+      const localTasks = allLocalTasks.filter(belongsToAccount);
+      const localProjects = allLocalProjects.filter(belongsToAccount);
 
       // Nếu Cloud có dữ liệu, cập nhật/hợp nhất vào Dexie Cache
       if (!projErr && Array.isArray(cloudProjects)) {
@@ -106,13 +111,15 @@ export class TaskCloudService {
         }
       }
 
-      const mergedTasks = await db.tasks.toArray();
-      const mergedProjects = await db.projects.toArray();
+      const mergedTasks = (await db.tasks.toArray()).filter(belongsToAccount);
+      const mergedProjects = (await db.projects.toArray()).filter(belongsToAccount);
       return { tasks: mergedTasks, projects: mergedProjects };
     } catch (err) {
       console.warn('[TaskCloudService] Lỗi đồng bộ đám mây, sử dụng bộ nhớ đệm cục bộ:', err);
-      const localTasks = await db.tasks.toArray();
-      const localProjects = await db.projects.toArray();
+      const belongsToAccount = (row: { userId?: string | null }) =>
+        !row.userId || row.userId === userId || row.userId === 'guest';
+      const localTasks = (await db.tasks.toArray()).filter(belongsToAccount);
+      const localProjects = (await db.projects.toArray()).filter(belongsToAccount);
       return { tasks: localTasks, projects: localProjects };
     }
   }
@@ -142,7 +149,10 @@ export class TaskCloudService {
         deleted_at: task.deletedAt ? new Date(task.deletedAt).toISOString() : null
       };
 
-      await supabase.from('tasks').upsert(payload, { onConflict: 'id' });
+      const { error } = await supabase.from('tasks').upsert(payload, { onConflict: 'id' });
+      if (error) {
+        console.warn('[TaskCloudService] Ghi task lên Cloud trả lỗi:', error);
+      }
     } catch (err) {
       console.warn('[TaskCloudService] Ghi task lên Cloud thất bại:', err);
     }
@@ -154,7 +164,10 @@ export class TaskCloudService {
   static async deleteTask(taskId: string, userId: string): Promise<void> {
     if (!userId) return;
     try {
-      await supabase.from('tasks').delete().eq('id', taskId);
+      const { error } = await supabase.from('tasks').delete().eq('id', taskId).eq('user_id', userId);
+      if (error) {
+        console.warn('[TaskCloudService] Xóa task trên Cloud trả lỗi:', error);
+      }
     } catch (err) {
       console.warn('[TaskCloudService] Xóa task trên Cloud thất bại:', err);
     }
@@ -176,7 +189,10 @@ export class TaskCloudService {
         deleted_at: project.deletedAt ? new Date(project.deletedAt).toISOString() : null
       };
 
-      await supabase.from('projects').upsert(payload, { onConflict: 'id' });
+      const { error } = await supabase.from('projects').upsert(payload, { onConflict: 'id' });
+      if (error) {
+        console.warn('[TaskCloudService] Ghi project lên Cloud trả lỗi:', error);
+      }
     } catch (err) {
       console.warn('[TaskCloudService] Ghi project lên Cloud thất bại:', err);
     }
@@ -188,7 +204,10 @@ export class TaskCloudService {
   static async deleteProject(projectId: string, userId: string): Promise<void> {
     if (!userId) return;
     try {
-      await supabase.from('projects').delete().eq('id', projectId);
+      const { error } = await supabase.from('projects').delete().eq('id', projectId).eq('user_id', userId);
+      if (error) {
+        console.warn('[TaskCloudService] Xóa project trên Cloud trả lỗi:', error);
+      }
     } catch (err) {
       console.warn('[TaskCloudService] Xóa project trên Cloud thất bại:', err);
     }
@@ -278,16 +297,17 @@ export class TaskCloudService {
         const guestConvs = new Set<string>();
 
         for (const msg of allAiMsgs) {
-          if (!msg.userId || msg.userId === 'guest' || msg.conversationId?.startsWith('local_conv_') || msg.conversationId?.startsWith('conv_')) {
+          const isUnownedGuestMsg = !msg.userId || msg.userId === 'guest';
+          if (isUnownedGuestMsg) {
             msg.userId = newUserId;
             await db.ai_messages.put(msg);
             if (msg.conversationId) guestConvs.add(msg.conversationId);
           }
         }
 
-        // Tạo cloud conversation và upload các tin nhắn khách lên Supabase
+        // Tạo cloud conversation và upload chỉ các tin nhắn khách vừa chuyển giao
         for (const convId of guestConvs) {
-          const msgsForConv = allAiMsgs.filter((m) => m.conversationId === convId);
+          const msgsForConv = allAiMsgs.filter((m) => m.conversationId === convId && m.userId === newUserId);
           if (msgsForConv.length > 0) {
             await supabase.from('ai_conversations').upsert({
               id: convId,

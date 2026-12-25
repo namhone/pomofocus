@@ -571,7 +571,7 @@ export const App: React.FC = () => {
         </main>
       ) : authView;
     }
-    if (currentPath === '/billing' || currentPath === '/subscription') {
+    if (currentPath === '/billing' || currentPath === '/pricing' || currentPath === '/subscription') {
       return <BillingView />;
     }
     if (currentPath === '/calendar') {

@@ -5,7 +5,7 @@ import { Link } from '../services/router';
 const STEPS = [
   {
     title: 'Mở Workspace',
-    description: 'Chọn “Mở Workspace” bên dưới trên máy tính hoặc trong ứng dụng Android.'
+    description: 'Mở Workspace trên máy tính hoặc trong ứng dụng Android.'
   },
   {
     title: 'Bắt đầu phiên đầu tiên',

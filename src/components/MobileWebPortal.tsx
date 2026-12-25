@@ -11,7 +11,7 @@ export const MobileWebPortal: React.FC = () => {
 
   return (
     <div className="min-h-[100dvh] bg-[#0F1115] text-[#ECEFF4] flex flex-col font-sans">
-      <PlatformHeader />
+      <PlatformHeader forceStandardHeader={true} />
       <main data-testid="mobile-web-portal" className="flex-1 px-4 sm:px-6 pt-4 pb-safe">
         <div className="mx-auto w-full max-w-lg py-6 sm:py-10">
           <div className="rounded-2xl border border-[#2A303C] bg-[#171A21] p-6 sm:p-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] space-y-6">
