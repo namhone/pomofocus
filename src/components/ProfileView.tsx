@@ -380,7 +380,7 @@ export const ProfileView: React.FC = () => {
                   className="rounded-full"
                 />
 
-                {/* Camera quick edit button */}
+                {/* Camera quick edit button — 44x44 touch target, compact 26x26 badge tucked outside initials */}
                 <button
                   type="button"
                   data-testid="profile-change-avatar-btn"
@@ -388,11 +388,13 @@ export const ProfileView: React.FC = () => {
                     setIsEditing(true);
                     fileInputRef.current?.click();
                   }}
-                  className="absolute -bottom-1 -right-1 min-w-[24px] min-h-[24px] w-6 h-6 p-1 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 shadow-lg transition cursor-pointer flex items-center justify-center"
+                  className="absolute -bottom-3 -right-3 w-11 h-11 rounded-full bg-transparent transition cursor-pointer flex items-center justify-center group/cam focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
                   aria-label="Thay đổi ảnh đại diện"
                   title="Thay đổi ảnh đại diện"
                 >
-                  <Camera size={13} />
+                  <span className="w-[26px] h-[26px] rounded-full bg-white group-hover/cam:bg-zinc-200 text-zinc-950 ring-2 ring-zinc-950 shadow-lg flex items-center justify-center transition">
+                    <Camera size={13} />
+                  </span>
                 </button>
 
                 {isLifetime && (
@@ -793,7 +795,7 @@ export const ProfileView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-zinc-400">
               <div className="flex items-center gap-2">
                 <Check size={14} className="text-zinc-300 shrink-0" />
-                <span>100+ bối cảnh tập trung</span>
+                <span>1.440+ bối cảnh tập trung</span>
               </div>
               <div className="flex items-center gap-2">
                 <Check size={14} className="text-zinc-300 shrink-0" />

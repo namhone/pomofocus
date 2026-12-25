@@ -1323,7 +1323,49 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
       }
     }
 
-    // Chống chồng khít hoàn toàn giữa các cửa sổ đang mở
+    // Tự động gỡ chồng lấn giữa các widget cốt lõi (timer, tasks, notes) khi mở rộng viewport >= 1040px
+    const coreOpenKeys = (['timer', 'tasks', 'notes'] as WidgetId[]).filter((k) => {
+      const w = widgets[k];
+      return w && w.isOpen && !w.isCollapsed && !w.isMiniPill;
+    });
+    if (viewportWidth >= 1040 && coreOpenKeys.length >= 2) {
+      let hasCoreOverlap = false;
+      for (let i = 0; i < coreOpenKeys.length && !hasCoreOverlap; i++) {
+        for (let j = i + 1; j < coreOpenKeys.length; j++) {
+          const w1 = widgets[coreOpenKeys[i]];
+          const w2 = widgets[coreOpenKeys[j]];
+          const ox = Math.min(w1.x + w1.width, w2.x + w2.width) - Math.max(w1.x, w2.x);
+          const oy = Math.min(w1.y + w1.height, w2.y + w2.height) - Math.max(w1.y, w2.y);
+          if (ox > 24 && oy > 24) {
+            hasCoreOverlap = true;
+            break;
+          }
+        }
+      }
+
+      if (hasCoreOverlap) {
+        const sorted = [...coreOpenKeys].sort((a, b) => widgets[a].x - widgets[b].x);
+        const gap = 16;
+        const sidePad = 24;
+        const totalWidth =
+          sorted.reduce((sum, k) => sum + widgets[k].width, 0) + gap * (sorted.length - 1);
+
+        if (totalWidth + sidePad * 2 <= viewportWidth) {
+          let cursorX = Math.max(sidePad, Math.round((viewportWidth - totalWidth) / 2));
+          for (const k of sorted) {
+            const w = widgets[k];
+            const clampedY = Math.max(8, Math.min(w.y, Math.max(8, viewportHeight - w.height)));
+            if (w.x !== cursorX || w.y !== clampedY) {
+              widgets[k] = { ...w, x: cursorX, y: clampedY };
+              hasChanged = true;
+            }
+            cursorX += w.width + gap;
+          }
+        }
+      }
+    }
+
+    // Chống chồng khít hoàn toàn giữa các cửa sổ đang mở còn lại
     for (let i = 0; i < openKeys.length; i++) {
       for (let j = i + 1; j < openKeys.length; j++) {
         const k1 = openKeys[i];

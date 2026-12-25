@@ -475,25 +475,25 @@ export const AiCompanionWidget: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Chân phản hồi AI: Cụm nút hành động tinh tế nằm gọn ở góc dưới */}
-                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-white/[0.06] text-[11px] text-zinc-400">
-                      <div className="flex items-center gap-2">
+                    {/* Chân phản hồi AI: tách dòng nút hành động và minh bạch pháp lý để không bó chữ */}
+                    <div className="flex flex-col gap-1.5 pt-2.5 mt-2.5 border-t border-white/[0.06] text-[11px] text-zinc-400">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {/* Nút Sao chép */}
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.id, msg.content)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer"
+                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer whitespace-nowrap shrink-0"
                           title="Sao chép câu trả lời"
                           aria-label="Sao chép vào bộ nhớ tạm"
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check size={11} className="text-zinc-300" />
+                              <Check size={11} className="text-zinc-300 shrink-0" />
                               <span className="text-[10px] text-zinc-300">Đã chép</span>
                             </>
                           ) : (
                             <>
-                              <Copy size={11} />
+                              <Copy size={11} className="shrink-0" />
                               <span className="text-[10px]">Sao chép</span>
                             </>
                           )}
@@ -504,17 +504,17 @@ export const AiCompanionWidget: React.FC = () => {
                           type="button"
                           data-testid="ai-insert-note-btn"
                           onClick={() => handleInsertToNote(msg.content, msg.id)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer"
+                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer whitespace-nowrap shrink-0"
                           title="Chèn nội dung giải đáp này vào ghi chú đang mở"
                         >
                           {insertedNoteId === msg.id ? (
                             <>
-                              <Check size={11} className="text-zinc-300" />
+                              <Check size={11} className="text-zinc-300 shrink-0" />
                               <span className="text-[10px] text-zinc-300">Đã chèn vào ghi chú</span>
                             </>
                           ) : (
                             <span className="text-[10px] flex items-center gap-1">
-                              <Pin size={10} className="stroke-[1.5]" />
+                              <Pin size={10} className="stroke-[1.5] shrink-0" />
                               Chèn vào ghi chú
                             </span>
                           )}
@@ -523,9 +523,9 @@ export const AiCompanionWidget: React.FC = () => {
 
                       {/* Minh bạch AI (Luật 134/2025/QH15 Điều 11 & NĐ 142/2026/NĐ-CP) */}
                       {msg.role === 'assistant' && (
-                        <div className="flex items-center gap-2 text-[10px] text-zinc-300 font-sans flex-wrap">
+                        <div className="flex items-center gap-x-2 gap-y-0.5 text-[10px] text-zinc-400 font-sans flex-wrap pl-1">
                           <span className="inline-flex items-center gap-1 text-zinc-400">
-                            <Sparkles size={10} className="text-zinc-400 stroke-[1.5]" />
+                            <Sparkles size={10} className="text-zinc-400 stroke-[1.5] shrink-0" />
                             Nội dung do AI tạo (Luật 134/2025/QH15)
                           </span>
                           {typeof msg.creditsUsed === 'number' && msg.creditsUsed > 0 && (

@@ -639,9 +639,9 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
       data-testid="ai-credits-topup-modal"
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-200"
     >
-      <div className="relative z-[101] w-full max-w-lg bg-[#101319] border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative z-[101] w-full max-w-lg bg-[#101319] border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
         {/* Header */}
-        <div className="p-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
+        <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-zinc-700/10 border border-zinc-500/30 text-zinc-300">
               <Zap size={20} className="fill-zinc-400" />
@@ -700,7 +700,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 overflow-y-auto space-y-4 text-white">
+        <div className="p-4 overflow-y-auto space-y-3 text-white">
           {paymentCompleted ? (
             /* TRẠNG THÁI THÀNH CÔNG HOÀN TOÀN */
             <div className="text-center py-8 space-y-4 animate-in zoom-in-95 duration-200">
@@ -920,17 +920,17 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
               </div>
 
               {/* QR Code Chuyển Khoản & Thông tin */}
-              <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col sm:flex-row items-center gap-4">
+              <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col sm:flex-row items-center gap-3.5">
                 <VietQrDisplay
                   qrUrl={effectiveQrUrl}
                   isLoading={isLoadingOrder}
                   orderCode={orderCode}
                   amount={finalPrice}
                 />
-                <div className="space-y-1.5 text-xs text-zinc-300 flex-1 w-full">
-                  <div className="flex justify-between items-center">
-                    <span className="text-zinc-400">Ngân hàng:</span>
-                    <span className="font-semibold text-white">VPBank (ngân hàng việt nam thịnh vượng)</span>
+                <div className="space-y-1.5 text-xs text-zinc-300 flex-1 w-full min-w-0">
+                  <div className="flex justify-between items-start gap-3">
+                    <span className="text-zinc-400 whitespace-nowrap shrink-0">Ngân hàng:</span>
+                    <span className="font-semibold text-white text-right">VPBank (Ngân hàng Việt Nam Thịnh Vượng)</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-zinc-400">Số tài khoản:</span>
