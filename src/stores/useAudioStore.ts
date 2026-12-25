@@ -1106,7 +1106,7 @@ if (
         knownOutputIds = currentOutputs;
 
         if (hasLostDevice) {
-          console.log('[useAudioStore] Audio output device disconnected (Bluetooth / Jack unplugged) -> Auto-stopping playback');
+          if (import.meta.env.DEV) console.log('[useAudioStore] Audio output device disconnected (Bluetooth / Jack unplugged) -> Auto-stopping playback');
           const store = useAudioStore.getState();
           store.stopAllTracks();
           if (store.customMusicPlaying) {

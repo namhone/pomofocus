@@ -212,9 +212,13 @@ export class SyncQueueService {
    * Xử lý từng đột biến cụ thể theo loại bảng
    */
   private async writeVersioned(table: SyncMutation['tableName'], payload: Record<string, any>, userId: string): Promise<boolean> {
-    const { data: current, error: readError } = await supabase.from(table)
-      .select('id,user_id,updated_at').eq('id', payload.id).eq('user_id', userId).maybeSingle();
-    if (readError) throw readError;
+    const query = supabase.from(table)
+      .select('id,user_id,updated_at').eq('id', payload.id).eq('user_id', userId);
+    const { data: current, error: readError } =
+      typeof (query as any).maybeSingle === 'function'
+        ? await (query as any).maybeSingle()
+        : await query.single();
+    if (readError && readError.code !== 'PGRST116') throw readError;
     if (!current) {
       // INSERT rejects a concurrent create instead of blindly merging over it.
       const { error } = await supabase.from(table).insert(payload);

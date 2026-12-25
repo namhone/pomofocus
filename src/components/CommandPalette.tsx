@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { showAppToast } from '../utils/appToast';
 import {
   Search,
   Clock,
@@ -166,11 +167,11 @@ export const CommandPalette: React.FC = () => {
         if (data.background && typeof data.background === 'string') localStorage.setItem('pomodoro_workspace_background_v1', data.background);
         if (data.audio && typeof data.audio === 'string') localStorage.setItem('pomodoro_workspace_audio_v1', data.audio);
 
-        alert('Phục hồi dữ liệu thành công! Ứng dụng sẽ tự động tải lại.');
-        window.location.reload();
+        showAppToast('Phục hồi dữ liệu thành công! Ứng dụng sẽ tự động tải lại.', 'success', 2000);
+        setTimeout(() => window.location.reload(), 700);
       } catch (err: any) {
         console.error('Lỗi nhập dữ liệu:', err);
-        alert(`Không thể nạp dữ liệu: ${err.message || 'Tệp sao lưu không hợp lệ.'}`);
+        showAppToast(`Không thể nạp dữ liệu: ${err.message || 'Tệp sao lưu không hợp lệ.'}`, 'error', 5000);
       }
     };
     reader.readAsText(file);

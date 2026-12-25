@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { showAppToast } from '../utils/appToast';
 import {
   Pen,
   Highlighter,
@@ -969,7 +970,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
   // 2. Xử lý tải file tài liệu (PDF, Word, Ảnh)
   const handleFileUpload = async (file: File) => {
     if (file.size > MAX_WHITEBOARD_FILE_SIZE) {
-      alert('Kích thước tài liệu vượt quá giới hạn cho phép (Tối đa 25MB).');
+      showAppToast('Kích thước tài liệu vượt quá giới hạn cho phép (Tối đa 25MB).', 'warning');
       return;
     }
 
@@ -987,7 +988,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         pdfDocRef.current = pdf;
 
         if (pdf.numPages > MAX_WHITEBOARD_PDF_PAGES) {
-          alert('Tài liệu PDF có nhiều hơn 50 trang. Để tối ưu tốc độ và bộ nhớ, hệ thống chỉ hiển thị 50 trang đầu.');
+          showAppToast('Tài liệu PDF có nhiều hơn 50 trang. Để tối ưu tốc độ và bộ nhớ, hệ thống chỉ hiển thị 50 trang đầu.', 'warning', 5500);
         }
 
         await renderPdfToOffscreen(pdf, 1, 'single');
@@ -1058,11 +1059,11 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         resetView();
         redrawCanvas();
       } else {
-        alert('Định dạng file không được hỗ trợ. Vui lòng chọn file PDF, Word (.docx) hoặc hình ảnh.');
+        showAppToast('Định dạng file không được hỗ trợ. Vui lòng chọn file PDF, Word (.docx) hoặc hình ảnh.', 'warning');
       }
     } catch (err) {
       console.error('Lỗi nạp tài liệu:', err);
-      alert('Không thể mở tài liệu này. Vui lòng kiểm tra lại file.');
+      showAppToast('Không thể mở tài liệu này. Vui lòng kiểm tra lại file.', 'error');
     } finally {
       setIsLoadingMaterial(false);
     }
@@ -1131,7 +1132,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       });
     } catch (err) {
       console.warn('Lỗi trích xuất chữ từ PDF:', err);
-      alert('Không thể trích xuất chữ từ PDF này.');
+      showAppToast('Không thể trích xuất chữ từ PDF này.', 'error');
     } finally {
       setIsLoadingMaterial(false);
     }

@@ -6,10 +6,10 @@ const readFile = (relPath: string) =>
   fs.readFileSync(path.resolve(__dirname, '../../', relPath), 'utf-8');
 
 describe('Audit Polish, Routing, Sync & Account Regression Suite', () => {
-  it('syncQueueService.writeVersioned uses maybeSingle so new CREATE records insert cleanly instead of throwing PGRST116', () => {
+  it('syncQueueService.writeVersioned uses maybeSingle with single fallback & ignores PGRST116 so new CREATE records insert cleanly', () => {
     const src = readFile('src/services/syncQueueService.ts');
-    expect(src).toContain(".select('id,user_id,updated_at').eq('id', payload.id).eq('user_id', userId).maybeSingle()");
-    expect(src).not.toContain(".select('id,user_id,updated_at').eq('id', payload.id).eq('user_id', userId).single()");
+    expect(src).toContain("typeof (query as any).maybeSingle === 'function'");
+    expect(src).toContain("readError.code !== 'PGRST116'");
   });
 
   it('TaskCloudService strictly isolates accounts in syncFromCloud, deletes with user_id, and checks PostgREST errors', () => {
@@ -21,9 +21,9 @@ describe('Audit Polish, Routing, Sync & Account Regression Suite', () => {
     expect(src).toContain('Ghi task lên Cloud trả lỗi:');
   });
 
-  it('useAuthStore awaits bounded pre-logout sync flush before clearing auth token', () => {
+  it('useAuthStore triggers non-blocking pre-logout sync flush and resets state synchronously', () => {
     const src = readFile('src/stores/useAuthStore.ts');
-    expect(src).toContain('await Promise.race([');
+    expect(src).toContain("currentUserId !== 'guest'");
     expect(src).toContain('syncQueueService.flushQueue(currentUserId)');
   });
 

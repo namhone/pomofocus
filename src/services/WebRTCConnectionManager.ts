@@ -353,7 +353,7 @@ export class WebRTCConnectionManager {
     const pc = this.peerConnections.get(peerId);
     if (!pc || pc.signalingState === 'closed') return;
     try {
-      console.log(`[WebRTC] Kích hoạt ICE Restart cho peer ${peerId}`);
+      if (import.meta.env.DEV) console.log(`[WebRTC] Kích hoạt ICE Restart cho peer ${peerId}`);
       this.makingOfferMap.set(peerId, true);
       const offer = await pc.createOffer({ iceRestart: true });
       await pc.setLocalDescription(offer);
@@ -369,7 +369,7 @@ export class WebRTCConnectionManager {
    * Kích hoạt ICE Restart đồng loạt trên tất cả các kết nối P2P đang mở khi thiết bị nhận sự kiện online
    */
   public restartAllPeers(): void {
-    console.log('[WebRTC] Kích hoạt restartAllPeers cho toàn bộ ma trận P2P');
+    if (import.meta.env.DEV) console.log('[WebRTC] Kích hoạt restartAllPeers cho toàn bộ ma trận P2P');
     this.peerConnections.forEach((pc, peerId) => {
       if (pc && pc.signalingState !== 'closed') {
         this.restartIceForPeer(peerId);
@@ -388,7 +388,7 @@ export class WebRTCConnectionManager {
         pc.iceConnectionState === 'failed';
 
       if (isFailedOrDisconnected) {
-        console.log(`[WebRTC Self-Healing] Phục hồi peer ${peerId} (state: ${pc.connectionState}/${pc.iceConnectionState})`);
+        if (import.meta.env.DEV) console.log(`[WebRTC Self-Healing] Phục hồi peer ${peerId} (state: ${pc.connectionState}/${pc.iceConnectionState})`);
         this.restartIceForPeer(peerId);
       }
     });
@@ -399,7 +399,7 @@ export class WebRTCConnectionManager {
    */
   public recreatePeerConnection(peerId: string) {
     if (this.destroyed) return;
-    console.log(`[WebRTC] Tái tạo PeerConnection sạch mới cho ${peerId}`);
+    if (import.meta.env.DEV) console.log(`[WebRTC] Tái tạo PeerConnection sạch mới cho ${peerId}`);
     this.releasePeerResources(peerId);
     if (this.myUserId > peerId) {
       void this.callPeer(peerId);
@@ -553,7 +553,7 @@ export class WebRTCConnectionManager {
           clearTimeout(t);
           this.disconnectTimers.delete(peerId);
         }
-        console.log(`[P2P] Peer ${peerId} kết nối P2P thành công / phục hồi`);
+        if (import.meta.env.DEV) console.log(`[P2P] Peer ${peerId} kết nối P2P thành công / phục hồi`);
       } else if (state === 'disconnected') {
         // TUYỆT ĐỐI KHÔNG XÓA PEER NGAY LẬP TỨC!
         // Chờ 10 giây xem mạng có tự phục hồi không trước khi ICE Restart
@@ -564,7 +564,7 @@ export class WebRTCConnectionManager {
         const timer = setTimeout(() => {
           this.disconnectTimers.delete(peerId);
           if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-            console.log(`[P2P] Kích hoạt ICE Restart cho ${peerId} sau 10s disconnected`);
+            if (import.meta.env.DEV) console.log(`[P2P] Kích hoạt ICE Restart cho ${peerId} sau 10s disconnected`);
             this.restartIceForPeer(peerId);
           }
         }, 10000);
@@ -594,7 +594,7 @@ export class WebRTCConnectionManager {
           clearTimeout(t);
           this.disconnectTimers.delete(peerId);
         }
-        console.log(`[WebRTC ICE] Peer ${peerId} iceConnectionState: ${iceState} (ổn định)`);
+        if (import.meta.env.DEV) console.log(`[WebRTC ICE] Peer ${peerId} iceConnectionState: ${iceState} (ổn định)`);
       } else if (iceState === 'disconnected') {
         // Khi iceConnectionState === 'disconnected', KHÔNG ĐƯỢC đóng peer ngay.
         // Kích hoạt peerConnection.restartIce() và chờ thời gian ân hạn 10 giây (Grace Period).

@@ -627,14 +627,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
       ++authEpoch;
       const currentUser = get().user;
       const currentUserId = currentUser?.id || 'guest';
-      // Bounded pre-logout sync flush so queued changes upload with the current auth token without hanging logout.
+      // Non-blocking pre-logout sync flush so synchronous UI logout callers reset state immediately.
       if (typeof window !== 'undefined' && navigator.onLine && currentUserId !== 'guest') {
-        await Promise.race([
-          syncQueueService.flushQueue(currentUserId).catch((err) => {
-            console.warn('[useAuthStore] Pre-logout syncQueue flush warning:', err);
-          }),
-          new Promise<void>((resolve) => setTimeout(resolve, 1500))
-        ]);
+        syncQueueService.flushQueue(currentUserId).catch((err) => {
+          console.warn('[useAuthStore] Pre-logout syncQueue flush warning:', err);
+        });
       }
 
       set({

@@ -25,6 +25,7 @@ import { NotFoundView } from './components/NotFoundView';
 import { WebDownloadHub } from './components/landing/WebDownloadHub';
 import { LiquidUpdateBanner } from './components/LiquidUpdateBanner';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { AppToastHost } from './components/common/AppToastHost';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useLayoutStore } from './stores/useLayoutStore';
 import { useFocusAutoDim } from './hooks/useFocusAutoDim';
@@ -769,6 +770,7 @@ export const App: React.FC = () => {
       ) : <AiCreditsTopupModal isOpen={isTopupModalOpen} onClose={closeTopupModal} />}
       <LiquidUpdateBanner />
       <CookieConsentBanner />
+      <AppToastHost />
       <ErrorBoundary>
         <Suspense fallback={<div className="min-h-screen bg-[#09090b] flex items-center justify-center text-zinc-400 font-mono text-xs">Đang tải không gian...</div>}>
           {renderRoutedView()}

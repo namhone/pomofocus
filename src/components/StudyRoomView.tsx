@@ -1,6 +1,7 @@
 import { UiSymbol } from './common/UiSymbol';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useRouter } from '../services/router';
+import { showAppToast } from '../utils/appToast';
 import { useAuthStore } from '../stores/useAuthStore';
 import { isOwnerEmail, isLadyBoss, isVipFriend, authService, hasVipAccess } from '../services/authService';
 import { roomService, isMasterAdmin, RoomSettings } from '../services/roomService';
@@ -1392,7 +1393,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       setTimeout(() => setAdminNotice(null), 5000);
     } else if (data.action === 'KICK') {
       if (canManage) return;
-      alert('Bạn đã bị mời ra khỏi phòng học bởi Quản trị viên.');
+      showAppToast('Bạn đã bị mời ra khỏi phòng học bởi Quản trị viên.', 'warning', 5000);
       router.navigate('/rooms');
     } else if (data.action === 'GIVEAWAY_PRO') {
       const months = data.durationMonths || 1;
@@ -1463,10 +1464,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         rtcManager: rtcManagerRef.current,
         channel: channelRef.current
       });
-      alert('Đã xóa vĩnh viễn phòng học!');
+      showAppToast('Đã xóa vĩnh viễn phòng học!', 'success');
       router.navigate('/rooms');
     } else {
-      alert(res.error || 'Lỗi khi xóa phòng.');
+      showAppToast(res.error || 'Lỗi khi xóa phòng.', 'error');
     }
   };
 
@@ -1600,10 +1601,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         setYoutubeVideoId(data.videoId);
         setIsYouTubeWidgetOpen(true);
       } else if (data.type === 'ROOM_CLOSED') {
-        alert('Phòng học đã được đóng bởi chủ phòng.');
+        showAppToast('Phòng học đã được đóng bởi chủ phòng.', 'info', 5000);
         router.navigate('/rooms');
       } else if (data.type === 'ROOM_DELETED') {
-        alert('Phòng học này đã bị xóa bởi chủ phòng.');
+        showAppToast('Phòng học này đã bị xóa bởi chủ phòng.', 'warning', 5000);
         router.navigate('/rooms');
       } else if (data.type === 'ROOM_STATE_UPDATED' || data.type === 'ROOM_UPDATED') {
         if (data.room) setRoom(data.room);
@@ -1638,11 +1639,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   // =========================================================================
   const handleBackgroundRecovery = useCallback(async () => {
     if (!hasJoined || !roomId || !channelRef.current) return;
-    console.log('[Meet Background Recovery] Kiểm tra trạng thái kênh Realtime:', channelRef.current.state);
+    if (import.meta.env.DEV) console.log('[Meet Background Recovery] Kiểm tra trạng thái kênh Realtime:', channelRef.current.state);
 
     if (channelRef.current.state !== 'joined') {
       try {
-        console.log('[Meet Background Recovery] Kênh bị ngắt khi chạy nền -> Re-subscribing...');
+        if (import.meta.env.DEV) console.log('[Meet Background Recovery] Kênh bị ngắt khi chạy nền -> Re-subscribing...');
         await channelRef.current.subscribe();
         await channelRef.current.track({
           userId: user?.id || 'guest',
@@ -1695,7 +1696,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     };
 
     const handleOnline = () => {
-      console.log('[Meet Network] Thiết bị đã online trở lại, khôi phục phòng học...');
+      if (import.meta.env.DEV) console.log('[Meet Network] Thiết bị đã online trở lại, khôi phục phòng học...');
       handleBackgroundRecovery();
     };
 
@@ -2183,7 +2184,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           rtcManager: rtcManagerRef.current,
           channel: channelRef.current
         });
-        alert(data.action === 'ROOM_CLOSED' ? 'Phòng học đã được đóng bởi chủ phòng.' : 'Phòng học này đã bị xóa bởi chủ phòng.');
+        showAppToast(data.action === 'ROOM_CLOSED' ? 'Phòng học đã được đóng bởi chủ phòng.' : 'Phòng học này đã bị xóa bởi chủ phòng.', 'info', 5000);
         router.navigate('/rooms');
       }
     });
@@ -2195,7 +2196,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         rtcManager: rtcManagerRef.current,
         channel: channelRef.current
       });
-      alert('Phòng học đã được đóng bởi chủ phòng.');
+      showAppToast('Phòng học đã được đóng bởi chủ phòng.', 'info', 5000);
       router.navigate('/rooms');
     });
 
@@ -2206,7 +2207,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         rtcManager: rtcManagerRef.current,
         channel: channelRef.current
       });
-      alert('Phòng học này đã bị xóa bởi chủ phòng.');
+      showAppToast('Phòng học này đã bị xóa bởi chủ phòng.', 'warning', 5000);
       router.navigate('/rooms');
     });
 
@@ -2257,7 +2258,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     // Lắng nghe sự kiện khôi phục mạng Online để tự động thực hiện ICE Restart
     const handleOnline = () => {
-      console.log('[StudyRoom] Khôi phục mạng Online, tự động khởi động lại WebRTC ICE cho toàn bộ peers...');
+      if (import.meta.env.DEV) console.log('[StudyRoom] Khôi phục mạng Online, tự động khởi động lại WebRTC ICE cho toàn bộ peers...');
       rtcManagerRef.current?.restartAllPeers();
     };
     window.addEventListener('online', handleOnline);
@@ -2561,7 +2562,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     try {
       if (!navigator.mediaDevices?.getDisplayMedia) {
-        alert('Trình duyệt của bạn không hỗ trợ chia sẻ màn hình qua getDisplayMedia.');
+        showAppToast('Trình duyệt của bạn không hỗ trợ chia sẻ màn hình qua getDisplayMedia.', 'warning');
         return;
       }
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
@@ -2783,7 +2784,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       setAdminNotice('Đã cập nhật cài đặt & thông tin phòng thành công!');
       setTimeout(() => setAdminNotice(null), 3000);
     } else {
-      alert(res.error || 'Cập nhật thất bại.');
+      showAppToast(res.error || 'Cập nhật thất bại.', 'error');
     }
   };
 
@@ -2792,7 +2793,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     if (!user || userRole !== 'host') return;
     const res = await studyRoomService.deleteRoom(roomId, user, channelRef.current);
     if (!res.success) {
-      alert(res.error || 'Lỗi khi xóa phòng.');
+      showAppToast(res.error || 'Lỗi khi xóa phòng.', 'error');
       return;
     }
     await studyRoomService.teardownRoomSession({
@@ -2808,9 +2809,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
   // Tham gia phòng
   const handleJoinConfirm = () => {
-    console.log('[StudyRoomView] handleJoinConfirm called, participantName:', participantName, 'participantId:', participantId);
+    if (import.meta.env.DEV) console.log('[StudyRoomView] handleJoinConfirm called, participantName:', participantName, 'participantId:', participantId);
     if (!participantName.trim()) {
-      alert('Vui lòng nhập tên hiển thị của bạn.');
+      showAppToast('Vui lòng nhập tên hiển thị của bạn.', 'warning');
       return;
     }
 
@@ -2826,7 +2827,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     };
 
     const res = studyRoomService.joinParticipant(roomId, participant);
-    console.log('[StudyRoomView] joinParticipant result:', res.success, res.room ? 'room found' : 'no room');
+    if (import.meta.env.DEV) console.log('[StudyRoomView] joinParticipant result:', res.success, res.room ? 'room found' : 'no room');
     if (res.room) {
       setRoom(res.room);
     }

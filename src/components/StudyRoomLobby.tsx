@@ -2,6 +2,7 @@ import '../styles/satellitePages.css';
 import { UiSymbol } from './common/UiSymbol';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from '../services/router';
+import { showAppToast } from '../utils/appToast';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import {
@@ -190,7 +191,7 @@ export const StudyRoomLobby: React.FC = () => {
     if (!roomToDelete || !user) return;
     const res = studyRoomService.deleteRoom(roomToDelete.roomId, user);
     if (!res.success) {
-      alert(res.error || 'Lỗi khi xóa phòng.');
+      showAppToast(res.error || 'Lỗi khi xóa phòng.', 'error');
       return;
     }
     const deletedTitle = roomToDelete.title;
