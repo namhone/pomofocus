@@ -123,7 +123,7 @@ export const AudioWidget: React.FC = () => {
             type="button"
             data-testid="btn-resume-audio"
             onClick={resumeAudioContext}
-            className="px-2.5 py-1 rounded-lg bg-zinc-700 hover:bg-zinc-700 text-white font-semibold text-[11px] transition cursor-pointer shrink-0 whitespace-nowrap"
+            className="px-2.5 py-1 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-[11px] transition cursor-pointer shrink-0 whitespace-nowrap"
           >
             Kích hoạt
           </button>
@@ -131,7 +131,7 @@ export const AudioWidget: React.FC = () => {
       )}
 
       {/* Master Volume Section */}
-      <div className="p-3 bg-black/25 rounded-2xl border border-white/5 mb-3 shrink-0">
+      <div className="p-3 bg-white/[0.04] rounded-2xl border border-white/[0.08] mb-3 shrink-0">
         <div className="flex items-center justify-between mb-2 flex-nowrap shrink-0">
           <div className="flex items-center gap-2">
             <label htmlFor="master-volume-slider" className="text-xs font-medium text-neutral-300">
@@ -154,7 +154,7 @@ export const AudioWidget: React.FC = () => {
             type="button"
             data-testid="btn-toggle-mute"
             onClick={toggleMasterMute}
-            className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg transition cursor-pointer min-h-[28px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400 shrink-0 whitespace-nowrap ${
+            className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg transition cursor-pointer min-h-[28px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] shrink-0 whitespace-nowrap ${
               settings.isMuted
                 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                 : 'bg-white/10 text-neutral-300 hover:bg-white/15 hover:text-white'
@@ -191,7 +191,7 @@ export const AudioWidget: React.FC = () => {
       </div>
 
       {/* Tabs Switcher: 2 mục rõ ràng */}
-      <div className="grid grid-cols-2 gap-1 p-0.5 bg-black/30 rounded-xl border border-white/10 mb-3 shrink-0">
+      <div className="grid grid-cols-2 gap-1 p-0.5 bg-white/[0.04] rounded-xl border border-white/[0.08] mb-3 shrink-0">
         <button
           type="button"
           data-testid="tab-chime"
@@ -201,7 +201,7 @@ export const AudioWidget: React.FC = () => {
               setActiveTab('chime');
             }
           }}
-          className={`py-1.5 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400 ${
+          className={`py-1.5 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             activeTab === 'chime'
               ? 'bg-white/15 text-white shadow-sm'
               : 'text-neutral-400 hover:text-neutral-200'
@@ -220,7 +220,7 @@ export const AudioWidget: React.FC = () => {
               setActiveTab('ambient');
             }
           }}
-          className={`py-1.5 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400 ${
+          className={`py-1.5 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             activeTab === 'ambient'
               ? 'bg-white/15 text-white shadow-sm'
               : 'text-neutral-400 hover:text-neutral-200'
@@ -258,10 +258,10 @@ export const AudioWidget: React.FC = () => {
                     }
                     setSelectedChime(opt.value);
                   }}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer min-h-[44px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400 ${
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
                     settings.selectedChime === opt.value
                       ? 'bg-neutral-800/80 border-neutral-400/40 shadow-inner'
-                      : 'bg-black/20 border-white/5 hover:border-white/15'
+                      : 'bg-white/[0.04] border-white/[0.08] hover:border-white/20'
                   }`}
                 >
                   <div className="font-semibold text-xs text-white mb-0.5">{opt.label}</div>
@@ -281,7 +281,7 @@ export const AudioWidget: React.FC = () => {
                 data-testid="btn-preview-chime"
                 disabled={isPlayingPreview}
                 onClick={handlePreview}
-                className="px-2.5 py-1 text-xs rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/10 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[28px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400"
+                className="px-2.5 py-1 text-xs rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/10 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[28px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]"
               >
                 <Play size={11} fill="currentColor" />
                 <span>{isPlayingPreview ? 'Đang phát...' : 'Nghe thử'}</span>
@@ -353,10 +353,10 @@ export const AudioWidget: React.FC = () => {
                       setAmbientCategory(tab.id);
                     }
                   }}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-medium transition shrink-0 flex items-center gap-1.5 cursor-pointer min-h-[30px] whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400 ${
+                  className={`px-2.5 py-1 rounded-xl text-xs font-medium transition shrink-0 flex items-center gap-1.5 cursor-pointer min-h-[30px] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
                     ambientCategory === tab.id
                       ? 'bg-neutral-800 text-white border border-white/25 shadow-sm'
-                      : 'bg-black/25 text-neutral-400 hover:text-neutral-200 border border-white/5'
+                      : 'bg-white/[0.04] text-neutral-300 hover:text-white border border-white/[0.08]'
                   }`}
                 >
                   <span className="whitespace-nowrap">{tab.label}</span>
@@ -377,7 +377,7 @@ export const AudioWidget: React.FC = () => {
                 className={`min-h-[48px] p-2.5 sm:p-3 rounded-xl border transition-all duration-150 ${
                   track.isPlaying
                     ? 'bg-neutral-800/60 border-white/20 shadow-inner'
-                    : 'bg-black/20 border-white/5 hover:border-white/10'
+                    : 'bg-white/[0.04] border-white/[0.08] hover:border-white/20'
                 }`}
               >
                 <div className="flex items-center justify-between gap-3 flex-nowrap">
@@ -386,7 +386,7 @@ export const AudioWidget: React.FC = () => {
                       type="button"
                       data-testid={`btn-toggle-track-${track.id}`}
                       onClick={() => toggleTrack(track.id)}
-                      className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-all duration-150 active:scale-95 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+                      className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-all duration-150 active:scale-95 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
                         track.isPlaying
                           ? 'bg-white text-zinc-950 font-bold shadow-md shadow-white/20'
                           : 'bg-white/10 text-neutral-300 hover:bg-white/20 hover:text-white'
@@ -447,7 +447,7 @@ export const AudioWidget: React.FC = () => {
           </div>
 
           {/* Medical Disclaimer for Binaural Beats */}
-          <div className="p-2.5 rounded-xl bg-zinc-950/20 border border-zinc-500/20 text-[10px] text-zinc-300/90 leading-relaxed">
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[10px] text-zinc-300/90 leading-relaxed">
             <span className="font-semibold block text-zinc-200 mb-0.5">
               <UiSymbol name="⚠️" /> Lưu ý y tế :
             </span>
@@ -465,7 +465,7 @@ export const AudioWidget: React.FC = () => {
             soundEffects.playClick();
             resetToDefaults();
           }}
-          className="flex items-center gap-1.5 hover:text-neutral-200 transition cursor-pointer text-xs min-h-[26px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400 rounded-lg px-1.5 py-0.5 shrink-0 whitespace-nowrap"
+          className="flex items-center gap-1.5 hover:text-neutral-200 transition cursor-pointer text-xs min-h-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] rounded-lg px-1.5 py-0.5 shrink-0 whitespace-nowrap"
         >
           <RotateCcw size={12} className="shrink-0" />
           <span className="whitespace-nowrap">Đặt lại mặc định</span>

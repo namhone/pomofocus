@@ -347,7 +347,7 @@ export const AccountSecurityView: React.FC = () => {
               className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer group py-1"
             >
               <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1 text-zinc-400 group-hover:text-white" />
-              <span>Quay lại không gian học</span>
+              <span>Quay lại Workspace</span>
             </button>
 
             <span

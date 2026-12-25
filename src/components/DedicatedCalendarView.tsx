@@ -182,7 +182,7 @@ export const DedicatedCalendarView: React.FC = () => {
       className="bg-[#0b0e14] text-neutral-100"
     >
       <div className="satellite-content w-full min-w-0 max-w-7xl mx-auto pt-4 sm:pt-6 pb-12 px-3 sm:px-6 flex flex-col space-y-4">
-        <div className="rounded-2xl border border-white/10 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 bg-neutral-900/60 backdrop-blur-md shrink-0 shadow-lg">
+        <div className="rounded-2xl border border-white/10 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 bg-[#101319] shrink-0 shadow-lg">
           <div className="flex items-center gap-2">
             <CalendarIcon size={18} className="text-zinc-300 shrink-0" />
             <h1 className="text-2xl md:text-3xl font-bold text-[#ECEFF4] tracking-tight">
@@ -264,7 +264,7 @@ export const DedicatedCalendarView: React.FC = () => {
         <div className="w-full">
           {/* Week View Mode */}
           {viewMode === 'week' && (
-            <div className="rounded-2xl border border-white/10 bg-neutral-900/40 backdrop-blur-xl overflow-x-auto shadow-2xl">
+            <div className="rounded-2xl border border-white/10 bg-[#0F1115] overflow-x-auto shadow-2xl">
               <div className="min-w-[760px]">
               {/* Header Days */}
               <div className="grid grid-cols-8 border-b border-white/10 bg-white/5 text-xs text-neutral-300 divide-x divide-white/5">
@@ -385,7 +385,7 @@ export const DedicatedCalendarView: React.FC = () => {
 
           {/* Day View Mode */}
           {viewMode === 'day' && (
-            <div className="w-full min-w-0 max-w-3xl mx-auto rounded-2xl border border-white/10 bg-neutral-900/40 p-6 backdrop-blur-xl shadow-2xl">
+            <div className="w-full min-w-0 max-w-3xl mx-auto rounded-2xl border border-white/10 bg-[#0F1115] p-6 shadow-2xl">
               <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
                 <Clock size={18} className="text-zinc-300" />
                 <span>Kế hoạch ngày: {formatDateYMD(currentDate)}</span>

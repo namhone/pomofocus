@@ -471,7 +471,7 @@ export const SpacesWidget: React.FC = () => {
               value={searchQuery}
               onChange={handleSearchChange}
               placeholder="Tìm không gian nền (Lofi, anime, Tokyo, minimalist...)"
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#0e0e10] border border-white/[0.08] text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-500/50"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#0e0e10] border border-white/[0.08] text-xs text-white placeholder-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]/70 focus-visible:border-[#93C5FD]/60"
             />
           </div>
 
@@ -623,7 +623,7 @@ export const SpacesWidget: React.FC = () => {
                           }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] font-semibold backdrop-blur-md bg-black/70 text-neutral-300 border border-white/10 flex items-center gap-1">
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] font-semibold bg-zinc-950/90 text-neutral-200 border border-white/15 flex items-center gap-1">
                           {preset.category === 'video' ? (
                             <>
                               <Video size={8} className="text-zinc-300" /> Video
@@ -693,7 +693,7 @@ export const SpacesWidget: React.FC = () => {
                           }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] font-semibold backdrop-blur-md bg-black/60 text-neutral-300 border border-white/10 capitalize">
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] font-semibold bg-zinc-950/90 text-neutral-200 border border-white/15 capitalize">
                           {item.category.replace('-', ' ')}
                         </span>
                         {isLocked && (
@@ -773,7 +773,7 @@ export const SpacesWidget: React.FC = () => {
                     <select
                       value={customInputType}
                       onChange={(e) => setCustomInputType(e.target.value as 'image' | 'video')}
-                      className="bg-[#0e0e10] border border-white/[0.08] rounded-md px-1.5 py-1 text-[11px] text-neutral-300 focus:outline-none"
+                      className="bg-[#0e0e10] border border-white/[0.08] rounded-md px-1.5 py-1 text-[11px] text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]/70"
                     >
                       <option value="image">Ảnh</option>
                       <option value="video">Video</option>
@@ -788,14 +788,14 @@ export const SpacesWidget: React.FC = () => {
                         setCustomInputUrl(e.target.value);
                         setUrlError(null);
                       }}
-                      className="flex-1 min-w-0 bg-[#0e0e10] border border-white/[0.08] rounded-md px-2 py-1 text-[11px] text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-500/50"
+                      className="flex-1 min-w-0 bg-[#0e0e10] border border-white/[0.08] rounded-md px-2 py-1 text-[11px] text-white placeholder-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]/70 focus-visible:border-[#93C5FD]/60"
                     />
 
                     <button
                       type="submit"
                       data-testid="btn-apply-custom-bg"
                       disabled={!customInputUrl.trim()}
-                      className="px-2.5 py-1 rounded-md bg-zinc-700 hover:bg-zinc-700 disabled:opacity-40 text-white font-semibold text-[11px] transition cursor-pointer disabled:cursor-not-allowed"
+                      className="px-2.5 py-1 rounded-md bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 text-white font-semibold text-[11px] transition cursor-pointer disabled:cursor-not-allowed"
                     >
                       Dán
                     </button>
@@ -817,7 +817,7 @@ export const SpacesWidget: React.FC = () => {
         >
           <div className="space-y-3.5">
             {/* Độ mờ hậu cảnh */}
-            <div className="space-y-1.5 bg-black/25 p-2.5 rounded-xl border border-white/[0.06]">
+            <div className="space-y-1.5 bg-white/[0.04] p-2.5 rounded-xl border border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-neutral-300 font-medium">Độ mờ hậu cảnh</span>
                 <span className="text-zinc-300 font-mono font-semibold">{blurLevel}px</span>
@@ -835,7 +835,7 @@ export const SpacesWidget: React.FC = () => {
             </div>
 
             {/* Độ sáng nền */}
-            <div className="space-y-1.5 bg-black/25 p-2.5 rounded-xl border border-white/[0.06]">
+            <div className="space-y-1.5 bg-white/[0.04] p-2.5 rounded-xl border border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-neutral-300 font-medium">Độ sáng nền</span>
                 <span className="text-zinc-300 font-mono font-semibold">{brightnessLevel}%</span>
@@ -853,7 +853,7 @@ export const SpacesWidget: React.FC = () => {
             </div>
 
             {/* Lớp phủ tối */}
-            <div className="space-y-1.5 bg-black/25 p-2.5 rounded-xl border border-white/[0.06]">
+            <div className="space-y-1.5 bg-white/[0.04] p-2.5 rounded-xl border border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-neutral-300 font-medium">Lớp phủ tối</span>
                 <span className="text-zinc-300 font-mono font-semibold">{overlayOpacity}%</span>
@@ -871,7 +871,7 @@ export const SpacesWidget: React.FC = () => {
             </div>
 
             {/* Hiệu ứng hạt môi trường */}
-            <div className="space-y-2 bg-black/25 p-2.5 rounded-xl border border-white/[0.06]">
+            <div className="space-y-2 bg-white/[0.04] p-2.5 rounded-xl border border-white/[0.08]">
               <span className="block text-neutral-300 font-medium text-xs">Hiệu ứng môi trường</span>
               <div className="grid grid-cols-5 gap-1.5 text-[10px]">
                 {[
@@ -905,7 +905,7 @@ export const SpacesWidget: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('wallpapers')}
-              className="w-full py-2 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-semibold text-xs transition cursor-pointer"
+              className="w-full py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition cursor-pointer"
             >
               Xem kho hình nền
             </button>

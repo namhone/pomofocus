@@ -18,10 +18,10 @@ test.describe('Footer Mobile Optimization & Collapsed Widget Cards Suite', () =>
       expect(isOverflowing).toBe(false);
 
       // Verify 2-column grid chips on mobile
-      await expect(footer.getByText('Không Gian Làm Việc')).toBeVisible();
-      await expect(footer.getByText('Phòng Học Nhóm Live')).toBeVisible();
-      await expect(footer.getByText('Gửi Phản Hồi & Ý Kiến')).toBeVisible();
-      await expect(footer.getByText('Bảo Mật & Phiên Đăng Nhập')).toBeVisible();
+      await expect(footer.getByText('Workspace', { exact: true })).toBeVisible();
+      await expect(footer.getByText('Phòng học nhóm live')).toBeVisible();
+      await expect(footer.getByText('Gửi phản hồi & ý kiến')).toBeVisible();
+      await expect(footer.getByText('Bảo mật & phiên đăng nhập')).toBeVisible();
 
       // Verify copy email & phone buttons
       const emailCopyBtn = footer.getByRole('button', { name: 'Sao chép email' });

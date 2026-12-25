@@ -178,7 +178,7 @@
     outline-offset: 2px;
   }
 
-  /* Miễn trừ focus-ring toàn cục cho các input/textarea trong Liquid Glass Capsule có class no-focus-ring */
+  /* Miễn trừ focus-ring trực tiếp chỉ dành cho input/textarea đặt trong wrapper có :focus-within ring rõ ràng */
   /* Eco/reduced motion remove glow shadows; keyboard focus must stay visible. */
   .liquid-glow:focus-visible {
     outline: 2px solid #e4e4e7 !important;
@@ -409,8 +409,12 @@
     --glass-bg: #1F242D;
     --glass-blur: none;
   }
-  .glass-surface {
-    background-color: #1F242D !important;
+  .glass-surface,
+  .specular-card,
+  .specular-modal,
+  .glass-panel,
+  .glass-subcard {
+    background-color: #171A21 !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -422,8 +426,12 @@
     --border-subtle: #5F697A;
     --border-control: #93C5FD;
   }
-  .glass-surface {
-    background-color: #1F242D !important;
+  .glass-surface,
+  .specular-card,
+  .specular-modal,
+  .glass-panel,
+  .glass-subcard {
+    background-color: #171A21 !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -468,6 +476,12 @@
   .liquid-glass-screen * {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
+  }
+  .liquid-glass-screen .specular-card,
+  .liquid-glass-screen .specular-modal,
+  .liquid-glass-screen .glass-panel,
+  .liquid-glass-screen .glass-subcard {
+    background-color: #171A21 !important;
   }
   .liquid-glass-screen .liquid-ambient { display: none !important; }
   .liquid-glass-screen .liquid-glow { box-shadow: none !important; transform: none !important; }

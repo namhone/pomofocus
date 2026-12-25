@@ -78,7 +78,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
             onClick={() => router.navigate('/app')}
             className="text-xs text-zinc-400 hover:text-white transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
-            <span>Vào không gian</span>
+            <span>Vào Workspace</span>
             <span>→</span>
           </button>
         </div>
@@ -111,14 +111,14 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-sm font-semibold text-white">3. Dịch vụ số, gói bản quyền & điểm năng lượng AI (AI credits)</h2>
+              <h2 className="text-sm font-semibold text-white">3. Dịch vụ số, gói bản quyền &amp; AI Credits</h2>
               <p>
                 Theo quy định của Luật Thương mại điện tử số 122/2025/QH15 và Luật Bảo vệ quyền lợi người tiêu dùng số 19/2023/QH15:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-zinc-400">
-                <li><strong className="text-zinc-200">Niêm yết giá:</strong> Toàn bộ giá gói cước (tháng, năm, trọn đời Founder) và gói nạp AI credits được niêm yết rõ ràng bằng Việt Nam đồng (VNĐ), đã bao gồm toàn bộ phí dịch vụ và thuế áp dụng.</li>
-                <li><strong className="text-zinc-200">Phương thức thanh toán:</strong> Người dùng thanh toán qua cổng điện tử hợp pháp (chuyển khoản QR ngân hàng VietQR/SePay theo phương thức hiển thị tại bước thanh toán). Hệ thống kích hoạt gói hoặc cộng điểm tự động sau khi đối soát thành công.</li>
-                <li><strong className="text-zinc-200">Chính sách hoàn tiền (Refund Policy):</strong> Khách hàng được quyền yêu cầu hoàn tiền 100% trong vòng <strong>07 ngày</strong> kể từ thời điểm giao dịch nếu xảy ra lỗi kỹ thuật từ phía hệ thống khiến tài khoản không nhận được dịch vụ hoặc điểm credits như cam kết. Yêu cầu gửi về email <code className="text-zinc-300">support@pomofocus.vn</code> kèm mã đơn hàng.</li>
+                <li><strong className="text-zinc-200">Niêm yết giá:</strong> Toàn bộ giá gói cước (tháng, năm, trọn đời Founder) và gói nạp AI Credits được niêm yết rõ ràng bằng Việt Nam đồng (VNĐ), đã bao gồm toàn bộ phí dịch vụ và thuế áp dụng.</li>
+                <li><strong className="text-zinc-200">Phương thức thanh toán:</strong> Người dùng thanh toán qua cổng điện tử hợp pháp (chuyển khoản QR ngân hàng VietQR/SePay theo phương thức hiển thị tại bước thanh toán). Hệ thống kích hoạt gói hoặc cộng Credits tự động sau khi đối soát thành công.</li>
+                <li><strong className="text-zinc-200">Chính sách hoàn tiền (Refund Policy):</strong> Khách hàng được quyền yêu cầu hoàn tiền 100% trong vòng <strong>07 ngày</strong> kể từ thời điểm giao dịch nếu xảy ra lỗi kỹ thuật từ phía hệ thống khiến tài khoản không nhận được dịch vụ hoặc AI Credits như cam kết. Yêu cầu gửi về email <code className="text-zinc-300">support@pomofocus.vn</code> kèm mã đơn hàng.</li>
               </ul>
             </section>
 
@@ -181,7 +181,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
                   <strong className="text-zinc-200">• Dữ liệu phòng học trực tuyến (/rooms):</strong> Video và âm thanh được truyền trực tiếp giữa người tham gia; bảng vẽ được chia sẻ với các thành viên trong phòng, PomoFocus không thực hiện ghi âm, ghi hình hay lưu lại nội dung đàm thoại của bạn.
                 </p>
               </div>
-              <p className="text-zinc-400">Thông tin hồ sơ, gói cước, số dư điểm AI, lịch sử thanh toán và hội thoại AI được xử lý để cung cấp tính năng tương ứng. Nội dung bạn gửi cho trợ lý AI có thể được chuyển tới nhà cung cấp AI để tạo phản hồi. Hạ tầng Supabase và Vercel có thể xử lý dữ liệu ngoài Việt Nam; không gửi dữ liệu nhạy cảm không cần thiết. Liên hệ support@pomofocus.vn để hỏi về bên nhận, thời hạn lưu hoặc yêu cầu xóa dữ liệu.</p>
+              <p className="text-zinc-400">Thông tin hồ sơ, gói cước, số dư AI Credits, lịch sử thanh toán và hội thoại AI được xử lý để cung cấp tính năng tương ứng. Nội dung bạn gửi cho trợ lý AI có thể được chuyển tới nhà cung cấp AI để tạo phản hồi. Hạ tầng Supabase và Vercel có thể xử lý dữ liệu ngoài Việt Nam; không gửi dữ liệu nhạy cảm không cần thiết. Liên hệ support@pomofocus.vn để hỏi về bên nhận, thời hạn lưu hoặc yêu cầu xóa dữ liệu.</p>
             </section>
 
             <section className="space-y-2">

@@ -190,7 +190,7 @@ export const PrivacyDataView: React.FC = () => {
               className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer group py-1"
             >
               <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1 text-zinc-400 group-hover:text-white" />
-              <span>Quay lại không gian học</span>
+              <span>Quay lại Workspace</span>
             </button>
 
             <div className="flex items-center gap-1.5 text-xs text-zinc-300">
@@ -317,7 +317,7 @@ export const PrivacyDataView: React.FC = () => {
 
             <div className="p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60 space-y-1">
               <div className="flex items-center justify-between text-zinc-400">
-                <span>Lịch biểu (planner)</span>
+                <span>Lịch time-blocking</span>
                 <Calendar size={14} className="text-zinc-300" />
               </div>
               <div className="text-xl font-bold text-white font-mono" data-testid="count-planner">

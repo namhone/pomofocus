@@ -465,8 +465,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
             data-testid="mobile-header-credits-pill"
             onClick={() => openTopupModal()}
             className="pomo-glass flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-mono font-medium text-zinc-200 transition active:scale-95 cursor-pointer"
-            title="Số dư điểm AI"
-            aria-label={`Số dư AI: ${aiCreditsBalance} điểm`}
+            title="Số dư AI Credits"
+            aria-label={`Số dư AI: ${aiCreditsBalance} Credits`}
           >
             <Zap className="w-3.5 h-3.5 stroke-[1.5] text-zinc-300" />
             <span className="font-bold text-white tabular-nums">{aiCreditsBalance}</span>
@@ -518,7 +518,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
       {isInAppPipOpen && (
         <div
           data-testid="mobile-in-app-pip-pill"
-          className="fixed top-[calc(4rem+env(safe-area-inset-top,0px))] right-4 z-50 flex items-center gap-3 px-3 py-1.5 bg-zinc-900/95 backdrop-blur-md border border-zinc-500/40 rounded-2xl shadow-xl shadow-black/50 text-white font-mono text-xs"
+          className={`fixed top-[calc(4rem+env(safe-area-inset-top,0px))] right-4 z-50 flex items-center gap-3 px-3 py-1.5 ${
+            isEcoMode ? 'bg-zinc-900' : 'bg-zinc-900/95 backdrop-blur-md'
+          } border border-zinc-500/40 rounded-2xl shadow-xl shadow-black/50 text-white font-mono text-xs`}
         >
           <div className="flex items-center gap-1.5">
             <span className={`w-2 h-2 rounded-full ${statusDotClasses}`} />
@@ -646,7 +648,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
           data-testid="back-exit-toast"
           role="status"
           aria-live="polite"
-          className="fixed bottom-[calc(72px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-zinc-900/95 border border-white/15 text-white text-xs font-medium shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200 pointer-events-none whitespace-nowrap"
+          className={`fixed bottom-[calc(72px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full ${
+            isEcoMode ? 'bg-zinc-900' : 'bg-zinc-900/95 backdrop-blur-xl'
+          } border border-white/15 text-white text-xs font-medium shadow-2xl animate-in fade-in zoom-in-95 duration-200 pointer-events-none whitespace-nowrap`}
         >
           Nhấn lần nữa để thoát
         </div>
@@ -1075,7 +1079,7 @@ const MobileTasksSubView: React.FC<{ onGoToFocus: () => void }> = ({ onGoToFocus
                       onClick={() => toggleTaskComplete(task.id)}
                       className={`w-5 h-5 rounded-md border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 ${
                         isCompleted
-                          ? 'bg-zinc-700 border-zinc-400 text-white animate-jade-burst'
+                          ? 'bg-zinc-200 border-zinc-200 text-zinc-950 animate-jade-burst'
                           : 'border-zinc-700 bg-zinc-800/80 text-transparent hover:border-zinc-500'
                       }`}
                       aria-label={isCompleted ? 'Đánh dấu chưa hoàn thành' : 'Đánh dấu hoàn thành'}
@@ -1372,7 +1376,7 @@ const MobileSpacesSubView: React.FC = () => {
             type="button"
             data-testid="mobile-spaces-reset-btn"
             onClick={() => resetBackground()}
-            className="px-2.5 py-1.5 rounded-xl bg-zinc-900/60 backdrop-blur-md border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1 active:scale-95 transition cursor-pointer shrink-0"
+            className="px-2.5 py-1.5 rounded-xl bg-zinc-900/95 border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1 active:scale-95 transition cursor-pointer shrink-0"
             title="Khôi phục nền mặc định"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -1401,7 +1405,7 @@ const MobileSpacesSubView: React.FC = () => {
       <div
         role="tablist"
         aria-label="Phân mục không gian"
-        className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-zinc-900/75 backdrop-blur-md border border-white/10 shadow-md"
+        className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-zinc-900/95 border border-white/10 shadow-md"
       >
         <button
           type="button"
@@ -1459,10 +1463,10 @@ const MobileSpacesSubView: React.FC = () => {
                 useBackgroundStore.getState().setPureZenBlack();
                 useBackgroundStore.setState({ customUrl: null });
               }}
-              className={`w-full min-h-[48px] py-2.5 rounded-2xl border px-4 flex items-center justify-between text-xs font-bold transition active:scale-[0.98] cursor-pointer shadow-md backdrop-blur-md gap-2 ${
+              className={`w-full min-h-[48px] py-2.5 rounded-2xl border px-4 flex items-center justify-between text-xs font-bold transition active:scale-[0.98] cursor-pointer shadow-md gap-2 ${
                 activePresetId === 'pure-black'
                   ? 'bg-zinc-900 border-zinc-400 text-zinc-300 ring-2 ring-zinc-400/20 shadow-zinc-500/10'
-                  : 'bg-zinc-950/80 border-white/10 text-zinc-300 hover:text-white hover:border-white/20'
+                  : 'bg-zinc-950/95 border-white/10 text-zinc-300 hover:text-white hover:border-white/20'
               }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1707,7 +1711,7 @@ const MobileSpacesSubView: React.FC = () => {
           )}
 
           {/* Ambient Visual Effects */}
-          <div className="p-4 rounded-2xl bg-zinc-900/55 backdrop-blur-md border border-white/10 space-y-3">
+          <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-3">
             <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-zinc-300" />
               <span>Hiệu ứng môi trường</span>
@@ -1737,7 +1741,7 @@ const MobileSpacesSubView: React.FC = () => {
           </div>
 
           {/* Fine-Tuning Sliders */}
-          <div className="p-4 rounded-2xl bg-zinc-900/55 backdrop-blur-md border border-white/10 space-y-3.5">
+          <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-3.5">
             <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
               <Sliders className="w-4 h-4 text-zinc-300" />
               <span>Tinh chỉnh ánh sáng & độ mờ</span>
@@ -1786,7 +1790,7 @@ const MobileSpacesSubView: React.FC = () => {
       ) : (
         <div data-testid="mobile-audio-mixer-panel" className="space-y-4">
           {/* Master Volume Card */}
-          <div className="p-3.5 rounded-2xl bg-zinc-900/65 backdrop-blur-md border border-white/10 space-y-2">
+          <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
                 <Volume2 className="w-4 h-4 text-zinc-300" />
@@ -1849,10 +1853,10 @@ const MobileSpacesSubView: React.FC = () => {
               <div
                 key={track.id}
                 data-testid={`mobile-mixer-track-${track.id}`}
-                className={`p-3 rounded-2xl border backdrop-blur-md transition-all ${
+                className={`p-3 rounded-2xl border transition-all ${
                   track.isPlaying
-                    ? 'bg-zinc-950/35 border-zinc-400/45 shadow-md shadow-zinc-500/10'
-                    : 'bg-zinc-900/60 border-white/10'
+                    ? 'bg-zinc-800/80 border-zinc-400/45 shadow-md shadow-zinc-500/10'
+                    : 'bg-white/[0.04] border-white/[0.08]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -2013,9 +2017,9 @@ const MobileAiSubView: React.FC = () => {
   const showQuickSuggestions = messages.length <= 1;
 
   return (
-    <div className="w-full h-full flex flex-col bg-zinc-950/45 backdrop-blur-md relative overflow-hidden">
+    <div className="w-full h-full flex flex-col bg-[#101319] relative overflow-hidden">
       {/* Header bar (Clean, zero duplicate credits, action buttons) */}
-      <div className="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between bg-zinc-900/60 backdrop-blur-md shrink-0">
+      <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between bg-[#101319] shrink-0">
         <div className="flex items-center gap-2">
           <Bot className="w-4 h-4 text-zinc-300" />
           <span className="font-bold text-white text-xs sm:text-sm">Trợ lý học tập AI</span>
@@ -2071,7 +2075,7 @@ const MobileAiSubView: React.FC = () => {
       {showHistoryDrawer && (
         <div
           data-testid="mobile-ai-history-drawer"
-          className="absolute inset-0 z-40 bg-zinc-950/95 backdrop-blur-xl flex flex-col p-4 animate-in fade-in duration-150"
+          className="absolute inset-0 z-40 bg-[#171A21] flex flex-col p-4 animate-in fade-in duration-150"
         >
           <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
@@ -2256,7 +2260,7 @@ const MobileAiSubView: React.FC = () => {
       </div>
 
       {/* Input Bar: Textarea tự co giãn nhiều dòng + Nút gửi Monochrome 90-10 */}
-      <div className="p-3 border-t border-white/[0.06] bg-zinc-950/90 backdrop-blur-xl pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] shrink-0">
+      <div className="p-3 border-t border-white/[0.08] bg-[#171A21] pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] shrink-0">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -2273,7 +2277,7 @@ const MobileAiSubView: React.FC = () => {
             enterKeyHint="send"
             placeholder="Nhắn cho trợ lý..."
             aria-label="Câu hỏi cho trợ lý AI"
-            className="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/[0.06] text-white placeholder-zinc-400 text-xs focus:outline-none focus:border-white/25 transition resize-none max-h-32 overflow-y-auto leading-relaxed"
+            className="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/[0.08] text-white placeholder-zinc-400 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]/70 focus-visible:border-[#93C5FD]/60 transition resize-none max-h-32 overflow-y-auto leading-relaxed"
           />
           <button
             type="submit"

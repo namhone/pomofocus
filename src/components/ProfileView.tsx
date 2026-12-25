@@ -106,7 +106,7 @@ export const ProfileView: React.FC = () => {
                 onClick={() => router.navigate('/app')}
                 className="w-full py-2.5 rounded-xl border border-zinc-800 text-zinc-400 hover:text-white text-xs transition cursor-pointer"
               >
-                Vào không gian làm việc
+                Vào Workspace
               </button>
             </div>
           </div>
@@ -303,7 +303,7 @@ export const ProfileView: React.FC = () => {
               className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer group py-1"
             >
               <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1 text-zinc-400 group-hover:text-white" />
-              <span>Quay lại không gian học</span>
+              <span>Quay lại Workspace</span>
             </button>
 
             <span
@@ -805,7 +805,7 @@ export const ProfileView: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <Check size={14} className="text-zinc-300 shrink-0" />
-                <span>Lịch biểu time-blocking chuyên sâu</span>
+                <span>Lịch time-blocking chuyên sâu</span>
               </div>
               <div className="flex items-center gap-2">
                 <Check size={14} className="text-zinc-300 shrink-0" />

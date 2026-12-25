@@ -38,7 +38,7 @@ export const SharedFooter: React.FC = () => {
 
   const productLinks = [
     {
-      label: 'Không gian làm việc',
+      label: 'Workspace',
       path: '/app',
       icon: <Clock size={13} className="text-zinc-300 shrink-0" />
     },
@@ -48,7 +48,7 @@ export const SharedFooter: React.FC = () => {
       icon: <Users size={13} className="text-zinc-300 shrink-0" />
     },
     {
-      label: 'Lịch biểu time-block',
+      label: 'Lịch time-blocking',
       path: '/calendar',
       icon: <Calendar size={13} className="text-zinc-300 shrink-0" />
     },

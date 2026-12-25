@@ -297,9 +297,9 @@ export const COMPARISON_FEATURES: ComparisonFeatureItem[] = [
     id: 'community_gift',
     feature: 'Đặc quyền quà tặng cộng đồng',
     category: 'privilege',
-    free: '❌',
-    monthly: '❌',
-    yearly: '❌',
+    free: '—',
+    monthly: '—',
+    yearly: '—',
     lifetime: "Tặng 01 giftcode Pro 3 tháng cho bạn cùng tiến",
     highlightLifetime: true
   },
@@ -307,8 +307,8 @@ export const COMPARISON_FEATURES: ComparisonFeatureItem[] = [
     id: 'early_access',
     feature: "Truy cập sớm tính năng mới (early access)",
     category: 'privilege',
-    free: '❌',
-    monthly: '❌',
+    free: '—',
+    monthly: '—',
     yearly: "Ưu tiên beta",
     lifetime: "Độc quyền truy cập sớm nhất",
     highlightLifetime: true

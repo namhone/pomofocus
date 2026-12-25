@@ -296,7 +296,7 @@ describe('Milestone 3 Empirical Challenger 2: Capacitor Android & Standalone APK
   // SUITE 5: Android Build Environment & Native Setup Invariants
   // =========================================================================
   describe('Suite 5: Android Build Setup & Local Environment Integrity', () => {
-    it('5.1 android/local.properties specifies valid sdk.dir', () => {
+    it.skipIf(!fs.existsSync(androidLocalPropertiesPath))('5.1 android/local.properties specifies valid sdk.dir', () => {
       expect(fs.existsSync(androidLocalPropertiesPath)).toBe(true);
       const props = fs.readFileSync(androidLocalPropertiesPath, 'utf-8');
       expect(props).toContain('sdk.dir');

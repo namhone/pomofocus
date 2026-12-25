@@ -25,7 +25,7 @@ import { MoMoPaymentModal } from './MoMoPaymentModal';
 import { PomoFocusLogo } from './PomoFocusLogo';
 import { couponService } from '../services/couponService';
 import { PRICING_PLANS, STREAMLINED_COMPARISON_FEATURES, PlanCycle } from '../config/pricing';
-import { authService, isOwnerEmail, isLadyBoss, isVipFriend, hasProEntitlement, getPlanLabel } from '../services/authService';
+import { authService, isOwnerEmail, isLadyBoss, isVipFriend, hasProEntitlement, getPlanLabel, hasVipAccess } from '../services/authService';
 import { AdminCouponManager } from './AdminCouponManager';
 
 const renderStreamlinedCell = (val: string | boolean, variant: 'free' | 'pro' | 'lifetime') => {
@@ -206,7 +206,7 @@ export const BillingView: React.FC = () => {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-zinc-800 hover:border-zinc-700 bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-medium transition cursor-pointer shrink-0"
             >
               <ArrowLeft size={14} />
-              <span>Quay lại không gian học</span>
+              <span>Quay lại Workspace</span>
             </button>
           </div>
         )}
@@ -393,15 +393,15 @@ export const BillingView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => router.navigate('/app')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-zinc-700 to-zinc-700 hover:from-zinc-700 hover:to-zinc-700 text-zinc-950 text-xs font-bold transition cursor-pointer shadow-lg hover:shadow-zinc-500/20 text-center flex items-center justify-center gap-2"
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold transition cursor-pointer shadow-lg text-center flex items-center justify-center gap-2"
                   >
-                    <span><UiSymbol name="🚀" /></span> Vào không gian học
+                    Vào Workspace
                   </button>
                 </div>
               </div>
             </div>
           </div>
-        ) : isPro ? (
+        ) : (isPro || hasVipAccess(user)) ? (
           /* ========================================================================= */
           /* TRƯỜNG HỢP B: NGƯỜI DÙNG ĐANG DÙNG PRO THÁNG HOẶC NĂM (ADAPTIVE RENEW)    */
           /* ========================================================================= */
@@ -456,9 +456,9 @@ export const BillingView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => router.navigate('/app')}
-                    className="px-4 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white text-xs font-medium transition cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold transition cursor-pointer"
                   >
-                    Vào học ngay
+                    Vào Workspace
                   </button>
                 </div>
               </div>
@@ -504,7 +504,7 @@ export const BillingView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleSelectPlanAndCheckout('yearly')}
-                    className="py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-black text-xs font-bold transition cursor-pointer shadow-md"
+                    className="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-white text-xs font-bold transition cursor-pointer shadow-md"
                   >
                     +1 năm (468k)
                   </button>
@@ -513,7 +513,7 @@ export const BillingView: React.FC = () => {
 
               {/* Lựa chọn 2: Nâng Cấp Lên Trọn Đời */}
               <div className="p-6 sm:p-8 rounded-2xl border-2 border-zinc-400/40 bg-zinc-900/80 flex flex-col justify-between space-y-6 shadow-2xl relative">
-                <div className="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-zinc-700 text-black text-[10px] font-bold shadow">
+                <div className="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-[#1D2B44] border border-[#60A5FA] text-[#93C5FD] text-[10px] font-bold shadow">
                   Tiết kiệm tối đa
                 </div>
 
@@ -559,9 +559,9 @@ export const BillingView: React.FC = () => {
                   type="button"
                   data-testid="btn-upgrade-lifetime"
                   onClick={() => handleSelectPlanAndCheckout('lifetime')}
-                  className="w-full py-3 rounded-full bg-gradient-to-r from-zinc-700 via-zinc-700 to-zinc-700 hover:from-zinc-700 hover:to-zinc-300 text-black text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-98"
+                  className="w-full min-h-[48px] py-3 rounded-full bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-[0_8px_24px_rgba(96,165,250,0.22)] active:scale-98"
                 >
-                  <Zap size={14} className="fill-black" />
+                  <Zap size={14} className="fill-current" />
                   <span>Nâng cấp lên trọn đời ngay (VietQR)</span>
                 </button>
               </div>
@@ -986,7 +986,7 @@ export const BillingView: React.FC = () => {
 
               {/* Table Container - Expandable Progressive Disclosure */}
               {showComparison && (
-                <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/40 backdrop-blur-sm shadow-xl scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-zinc-900">
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#101319] shadow-xl scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-zinc-900">
                   <table className="w-full text-left border-separate border-spacing-0 min-w-[680px] text-xs">
                     <thead>
                       <tr className="bg-zinc-950/70 text-zinc-400 font-mono normal-case text-[11px]">
@@ -1004,7 +1004,7 @@ export const BillingView: React.FC = () => {
                         <th className="py-3.5 px-3 w-[23%] min-w-[150px] text-center text-zinc-200 bg-zinc-700/[0.04] border-l border-b border-zinc-500/25">
                           <span className="inline-flex items-center gap-1 font-bold">
                             <Crown size={12} className="text-zinc-300" />
-                            FOUNDER VIP
+                            Founder VIP
                           </span>
                           <span className="text-[10px] text-zinc-300 font-bold block normal-case font-sans">Trọn đời • 799.000₫</span>
                         </th>
@@ -1085,9 +1085,9 @@ export const BillingView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleSelectPlanAndCheckout('lifetime')}
-                            className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-zinc-700 to-zinc-700 hover:from-zinc-700 hover:to-zinc-300 text-[11px] text-black font-black transition cursor-pointer shadow-md inline-flex items-center gap-1"
+                            className="px-3.5 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-[11px] text-zinc-950 font-bold transition cursor-pointer shadow-md inline-flex items-center gap-1"
                           >
-                            <Crown size={11} className="fill-black" />
+                            <Crown size={11} className="fill-current" />
                             Sở hữu trọn đời
                           </button>
                         </td>
@@ -1161,13 +1161,13 @@ export const BillingView: React.FC = () => {
                 <>
                   <div className="text-center space-y-1">
                     <h3 className="text-sm font-bold text-white flex items-center justify-center gap-1.5">
-                      <span>Nạp lẻ điểm AI study credits</span>
+                      <span>Nạp lẻ AI Credits</span>
                       <span className="text-[10px] font-mono text-zinc-300 bg-zinc-700/10 border border-zinc-500/20 px-2 py-0.5 rounded-full">
                         Không hết hạn
                       </span>
                     </h3>
                     <p className="text-xs text-zinc-400">
-                      Cần thêm điểm hỏi bài tập gia sư socratic? Nạp lẻ nhanh chóng qua VietQR SePay (VPBank 24/7), điểm cộng dồn vĩnh viễn vào tài khoản.
+                      Cần thêm AI Credits hỏi bài tập gia sư Socratic? Nạp lẻ nhanh chóng qua VietQR SePay (VPBank 24/7), credits cộng dồn vĩnh viễn vào tài khoản.
                     </p>
                   </div>
 

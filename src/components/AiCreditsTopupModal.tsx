@@ -187,7 +187,7 @@ const VietQrDisplay = React.memo<VietQrDisplayProps>(({ qrUrl, isLoading, orderC
   return (
     <div className="p-2 bg-white rounded-xl shrink-0 shadow-md min-w-[140px] min-h-[140px] flex items-center justify-center relative">
       {(isLoading || !qrUrl || (!imageLoaded && !hasError)) && (
-        <div className="absolute inset-0 bg-white/95 backdrop-blur-[2px] flex flex-col items-center justify-center rounded-xl z-10 space-y-1">
+        <div className="absolute inset-0 bg-white/95 flex flex-col items-center justify-center rounded-xl z-10 space-y-1">
           <Loader2 size={22} className="animate-spin text-zinc-400" />
           <span className="text-[9px] text-zinc-400 font-medium">Đang tải mã VietQR...</span>
         </div>
@@ -567,15 +567,15 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
     return (
       <div
         data-testid="ai-credits-topup-modal"
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-200"
       >
-        <div className="relative z-[101] w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl p-6 text-center text-white space-y-4">
+        <div className="relative z-[101] w-full max-w-sm bg-[#101319] border border-white/15 rounded-2xl shadow-2xl p-6 text-center text-white space-y-4">
           <div className="w-12 h-12 mx-auto rounded-full bg-zinc-700/10 border border-zinc-500/20 flex items-center justify-center text-zinc-300">
             <Sparkles className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold">Đăng nhập để nạp năng lượng <UiSymbol name="⚡" /></h3>
+          <h3 className="text-base font-bold">Đăng nhập để nạp AI Credits</h3>
           <p className="text-xs text-zinc-400 leading-relaxed">
-            Vui lòng đăng nhập tài khoản trước khi nạp để đảm bảo số dư <UiSymbol name="⚡" /> được lưu trữ vĩnh viễn trên đám mây và đồng bộ đa thiết bị an toàn.
+            Vui lòng đăng nhập tài khoản trước khi nạp để đảm bảo số dư AI Credits được lưu trữ vĩnh viễn trên đám mây và đồng bộ đa thiết bị an toàn.
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <button
@@ -637,9 +637,9 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
   return (
     <div
       data-testid="ai-credits-topup-modal"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-200"
     >
-      <div className="relative z-[101] w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative z-[101] w-full max-w-lg bg-[#101319] border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="p-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
           <div className="flex items-center gap-2.5">
@@ -648,9 +648,9 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
             </div>
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                Nạp thêm AI credits <UiSymbol name="⚡" />
+                Nạp thêm AI Credits
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-zinc-700/20 text-zinc-300 border border-zinc-500/30">
-                  Hiện có: {displayBalance}<UiSymbol name="⚡" />
+                  Hiện có: {displayBalance} Credits
                 </span>
               </h3>
               <p className="text-xs text-zinc-400">Hệ thống xử lý tự động • đơn hàng có hiệu lực trong 15 phút</p>
@@ -679,7 +679,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
             }`}
           >
             <Zap size={14} />
-            Nạp điểm
+            Nạp Credits
           </button>
           <button
             type="button"
@@ -819,7 +819,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
               {/* 4 Gói chọn nhanh (Standard Presets) */}
               <div>
                 <label className="text-xs font-semibold text-zinc-300 block mb-2">
-                  Chọn nhanh gói nạp điểm:
+                  Chọn nhanh gói nạp AI Credits:
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {presets.map((preset) => {
@@ -860,7 +860,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
               {/* Slider tùy chỉnh */}
               <div className="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800/80 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-zinc-400 font-medium">Số điểm <UiSymbol name="⚡" /> cần nạp:</span>
+                  <span className="text-xs text-zinc-400 font-medium">Số AI Credits cần nạp:</span>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"

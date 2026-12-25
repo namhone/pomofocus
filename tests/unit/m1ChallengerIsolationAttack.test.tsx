@@ -29,6 +29,20 @@ vi.mock('../../src/services/router', () => ({
     currentRoute: mockCurrentRoute,
     navigate: mockNavigate,
   }),
+  Link: ({ href, children, className, title, onClick }: any) => (
+    <a
+      href={href}
+      className={className}
+      title={title}
+      onClick={(e) => {
+        e.preventDefault();
+        if (onClick) onClick();
+        mockNavigate(href);
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 describe('Milestone M1 Challenger Adversarial Attack Suite: APK Web Isolation & Navigation Shell', () => {

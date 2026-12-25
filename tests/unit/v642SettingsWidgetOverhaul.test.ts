@@ -77,8 +77,8 @@ describe('Directive v6.4.2 — Settings Widget Overhaul & Window Control Polish'
       expect(code).not.toContain('text-neutral-400 font-mono pr-0.5 pointer-events-none">p</span>');
     });
 
-    it('structures each stepper with vertical Apple Liquid Glass pill containing "phút" label', () => {
-      expect(code).toContain('flex items-center justify-between bg-zinc-900/60 border border-white/[0.06] rounded-2xl p-1 shadow-inner backdrop-blur-md');
+    it('structures each stepper with vertical opaque focus-visible pill containing "phút" label', () => {
+      expect(code).toContain('flex items-center justify-between bg-zinc-900/90 border border-white/[0.06] rounded-2xl p-1 shadow-inner focus-within:ring-2 focus-within:ring-[#93C5FD]/70 focus-within:border-[#93C5FD]/60');
       expect(code).toContain('<span className="text-[10px] text-zinc-400 font-normal leading-none pointer-events-none">phút</span>');
     });
 

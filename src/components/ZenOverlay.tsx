@@ -4,14 +4,14 @@ import { useLayoutStore } from '../stores/useLayoutStore';
 import { TimerWidget } from './TimerWidget';
 
 export const ZenOverlay: React.FC = () => {
-  const { isZenMode, setZenMode } = useLayoutStore();
+  const { isZenMode, setZenMode, isEcoMode } = useLayoutStore();
 
   if (!isZenMode) return null;
 
   return (
     <div
       data-testid="zen-mode-overlay"
-      className="fixed inset-0 z-50 h-screen h-[100dvh] w-full flex flex-col justify-between overflow-hidden select-none p-4 md:p-6 bg-[rgba(8,10,16,0.7)] backdrop-blur-3xl backdrop-saturate-[180%] animate-in fade-in zoom-in-95 duration-200"
+      className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco bg-[#080a10]/95' : 'bg-[rgba(8,10,16,0.7)] backdrop-blur-3xl backdrop-saturate-[180%]'} fixed inset-0 z-50 h-screen h-[100dvh] w-full flex flex-col justify-between overflow-hidden select-none p-4 md:p-6 animate-in fade-in zoom-in-95 duration-200`}
     >
       {/* Top Controls Bar */}
       <header className="shrink-0 w-full max-w-4xl mx-auto flex items-center justify-between py-2 border-b border-white/[0.08]">

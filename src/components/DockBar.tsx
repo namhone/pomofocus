@@ -238,7 +238,7 @@ export const DockBar: React.FC = () => {
         type="button"
         data-testid={testId}
         onClick={() => toggleWidget(id)}
-        className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 cursor-pointer ${
+        className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
           isOpen
             ? 'bg-white/15 text-white border border-white/10 shadow-sm'
             : 'text-zinc-300 hover:text-white hover:bg-white/10'
@@ -320,7 +320,7 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-focus"
           onClick={toggleFocusMode}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
+          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             isFocusMode
               ? 'bg-white/15 text-white border border-white/10 shadow-sm'
               : 'text-zinc-300 hover:text-white hover:bg-white/10'
@@ -332,7 +332,7 @@ export const DockBar: React.FC = () => {
           <Target size={16} strokeWidth={1.5} className={isFocusMode ? 'text-zinc-300' : 'text-zinc-300'} />
           <span className="dock__tooltip">{isFocusMode ? 'Tắt Focus Mode' : 'Bật Focus Mode'}</span>
           {isFocusMode && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-zinc-700 shadow-[0_0_4px_rgba(251,191,36,0.7)]" />
+            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
           )}
         </button>
 
@@ -341,7 +341,7 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-zen"
           onClick={toggleZenMode}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium active:scale-[0.98] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 cursor-pointer ${
+          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium active:scale-[0.98] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
             isZenMode
               ? 'bg-white/15 text-white border border-white/10 shadow-sm'
               : 'text-zinc-300 hover:text-white hover:bg-white/10'
@@ -406,7 +406,7 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-ai"
           onClick={() => toggleAi()}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 ${
+          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             isAiOpen
               ? 'bg-zinc-700/25 text-zinc-300 border border-zinc-500/50 shadow-sm'
               : 'text-zinc-300/90 hover:text-zinc-300 hover:bg-zinc-700/10'
@@ -419,7 +419,7 @@ export const DockBar: React.FC = () => {
 
           <span className="dock__tooltip">Trợ lý AI companion</span>
           {isAiOpen && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-zinc-700 shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
           )}
         </button>
 
@@ -428,7 +428,7 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-presets"
           onClick={() => setShowQuickDockMenu((prev) => !prev)}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
+          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             showQuickDockMenu || settingsOpen
               ? 'bg-white/15 text-white border border-white/10 shadow-sm'
               : 'text-zinc-300 hover:text-white hover:bg-white/10'
@@ -440,7 +440,7 @@ export const DockBar: React.FC = () => {
           <Sliders size={16} strokeWidth={1.5} />
           <span className="dock__tooltip">Cài đặt & bố cục</span>
           {(showQuickDockMenu || settingsOpen) && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-zinc-700 shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
           )}
         </button>
       </div>
@@ -449,7 +449,9 @@ export const DockBar: React.FC = () => {
       {showQuickDockMenu && (
         <div
           data-testid="dock-quick-menu"
-          className={`absolute z-[60] rounded-2xl border border-white/15 bg-[#121216]/95 backdrop-blur-2xl p-3 shadow-2xl space-y-2.5 text-xs select-none w-64 animate-in fade-in ${
+          className={`absolute z-[60] rounded-2xl border border-white/15 ${
+            isEcoMode ? 'bg-[#121216]' : 'bg-[#121216]/95 backdrop-blur-2xl'
+          } p-3 shadow-2xl space-y-2.5 text-xs select-none w-64 animate-in fade-in ${
             dockPosition === 'top' || dockPosition === 'top-left' || dockPosition === 'top-right'
               ? 'top-full mt-2 left-0'
               : dockPosition === 'right'

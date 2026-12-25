@@ -39,8 +39,8 @@ describe('Pricing & Feature Comparison Specifications', () => {
   it('3. Kiểm định phân bổ quyền lợi dòng "Truy cập sớm tính năng mới (Early Access)" chuẩn xác', () => {
     const earlyAccess = COMPARISON_FEATURES.find((f) => f.id === 'early_access');
     expect(earlyAccess).toBeDefined();
-    expect(earlyAccess?.free).toBe('❌');
-    expect(earlyAccess?.monthly).toBe('❌');
+    expect(earlyAccess?.free).toBe('—');
+    expect(earlyAccess?.monthly).toBe('—');
     expect(earlyAccess?.yearly).toBe('Ưu tiên beta');
     expect(earlyAccess?.lifetime).toBe('Độc quyền truy cập sớm nhất');
   });

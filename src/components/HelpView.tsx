@@ -68,7 +68,7 @@ export const HelpView: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-2xl">
-            Nắm vững phương pháp Pomodoro, phím tắt thao tác nhanh và cách khai thác tối đa không gian học tập.
+            Nắm vững phương pháp Pomodoro, phím tắt thao tác nhanh và cách khai thác tối đa Workspace.
           </p>
         </div>
 

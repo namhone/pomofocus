@@ -232,7 +232,7 @@ export const TasksWidget: React.FC = () => {
       {showConfirmClearCompleted && (
         <div
           data-testid="confirm-clear-completed-dialog"
-          className="p-2.5 rounded-xl bg-black/60 border border-white/15 mb-2 flex items-center justify-between gap-2 shadow-lg backdrop-blur-md"
+          className="p-2.5 rounded-xl bg-[#171A21] border border-white/12 mb-2 flex items-center justify-between gap-2 shadow-lg"
         >
           <span className="text-xs text-neutral-200">Xóa tất cả {completedTasksCount} việc đã xong?</span>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -259,7 +259,7 @@ export const TasksWidget: React.FC = () => {
       {showUndoSnackbar && (
         <div
           data-testid="tasks-undo-snackbar"
-          className="fixed bottom-4 right-4 z-50 p-2.5 px-3.5 rounded-xl bg-zinc-900 border border-white/15 shadow-2xl flex items-center gap-3 text-xs text-white backdrop-blur-md"
+          className="fixed bottom-4 right-4 z-50 p-2.5 px-3.5 rounded-xl bg-[#171A21] border border-white/12 shadow-2xl flex items-center gap-3 text-xs text-white"
         >
           <span>Đã dọn {lastClearedTasks.length} việc hoàn thành</span>
           <button
@@ -352,7 +352,7 @@ export const TasksWidget: React.FC = () => {
       {/* Smart Task Composer Card - Tách 2 hàng rõ rệt */}
       <form
         onSubmit={handleAddTask}
-        className="rounded-xl border border-white/12 bg-white/[0.03] backdrop-blur-sm p-2 focus-within:border-white/30 transition-colors shadow-sm mb-2 space-y-1.5 shrink-0"
+        className="rounded-xl border border-white/12 bg-[#171A21] p-2 focus-within:border-white/30 transition-colors shadow-sm mb-2 space-y-1.5 shrink-0"
       >
         {/* Hàng 1: Ô input tên task rộng 100%, không bị che placeholder */}
         <input
@@ -456,7 +456,7 @@ export const TasksWidget: React.FC = () => {
                 className={`min-h-[48px] p-2.5 sm:p-3 rounded-xl border transition-all duration-150 flex items-center justify-between gap-2.5 ${
                   isLinked
                     ? 'bg-white/[0.08] border-white/25 shadow-sm'
-                    : 'bg-black/20 border-white/[0.08] hover:border-white/20 hover:bg-black/30'
+                    : 'bg-white/[0.04] border-white/[0.08] hover:border-white/20 hover:bg-white/[0.07]'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -480,12 +480,12 @@ export const TasksWidget: React.FC = () => {
                       aria-hidden="true"
                       className={`w-4 h-4 rounded-full border transition-all flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-[#60A5FA] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#09090b] ${
                         isCompleted
-                          ? 'bg-zinc-700 border-zinc-400 shadow-[0_0_8px_rgba(255,255,255,0.5)] animate-jade-burst'
+                          ? 'bg-zinc-200 border-zinc-200 shadow-[0_0_8px_rgba(255,255,255,0.5)] animate-jade-burst'
                           : 'border-white/35 bg-white/[0.04] hover:border-zinc-400 hover:bg-white/[0.08]'
                       }`}
                     >
                       {isCompleted && (
-                        <svg className="w-2.5 h-2.5 text-neutral-950 animate-draw-tick" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="w-2.5 h-2.5 text-zinc-950 animate-draw-tick" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="2.5 6 5 8.5 9.5 3.5" />
                         </svg>
                       )}
@@ -556,7 +556,7 @@ export const TasksWidget: React.FC = () => {
                           type="button"
                           data-testid={`edit-task-btn-${task.id}`}
                           onClick={() => startEditingTask(task.id, task.title, task.estimatedPomodoros || 1)}
-                          className="opacity-0 group-hover/title:opacity-100 hover:!opacity-100 transition-opacity p-0.5 text-neutral-400 hover:text-zinc-300 cursor-pointer shrink-0"
+                          className="opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:!opacity-100 transition-opacity p-0.5 text-neutral-400 hover:text-zinc-300 cursor-pointer shrink-0"
                           title="Sửa nhiệm vụ"
                         >
                           <Pencil size={11} />

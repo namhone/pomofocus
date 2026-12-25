@@ -222,7 +222,7 @@ export const WebDownloadHub: React.FC = () => {
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-8">
         {/* Compact Hero Section */}
         <div className="text-center max-w-3xl mx-auto mb-3 sm:mb-5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15 border-t-white/25 text-zinc-300 text-[11px] sm:text-xs font-medium mb-2 shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#101319] border border-white/15 border-t-white/25 text-zinc-300 text-[11px] sm:text-xs font-medium mb-2 shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
             <PomoFocusLogo size={15} withContainer={false} />
             <span>PomoFocus Android APK {CURRENT_APK_VERSION}</span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -244,7 +244,7 @@ export const WebDownloadHub: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start mb-6">
           {/* Left Column: Direct Action & Download Highlights */}
           <div className="lg:col-span-7 flex flex-col justify-center space-y-4">
-            <div className="rounded-3xl bg-zinc-950/55 backdrop-blur-2xl border border-white/12 border-t-white/25 p-4 sm:p-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)] relative overflow-hidden space-y-3.5 sm:space-y-4">
+            <div className="rounded-3xl bg-[#101319] border border-white/12 border-t-white/20 p-4 sm:p-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)] relative overflow-hidden space-y-3.5 sm:space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5">
                   <PomoFocusLogo size={28} />
@@ -255,7 +255,7 @@ export const WebDownloadHub: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <span className="text-xs font-medium text-zinc-200 bg-white/[0.06] backdrop-blur-xl px-3 py-1 rounded-full border border-white/15 border-t-white/25">
+                <span className="text-xs font-medium text-zinc-200 bg-zinc-900/90 px-3 py-1 rounded-full border border-white/15">
                   Dung lượng: {APK_SIZE_LABEL}
                 </span>
               </div>
@@ -390,20 +390,20 @@ export const WebDownloadHub: React.FC = () => {
             </div>
 
             {/* Quick Web Access Bridge */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/40 border border-white/5 backdrop-blur-md">
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#101319] border border-white/10">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-300">
                   <ExternalLink className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <div className="text-[11px] font-medium text-zinc-400">Muốn dùng ngay trên trình duyệt?</div>
-                  <div className="text-xs font-semibold text-white">Trải nghiệm không gian làm việc web</div>
+                  <div className="text-xs font-semibold text-white">Trải nghiệm Workspace trên web</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => router.navigate('/app')}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition active:scale-95 cursor-pointer shrink-0"
+                className="flex items-center gap-1 min-h-[44px] px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-xs font-semibold text-zinc-200 transition active:scale-95 cursor-pointer shrink-0"
               >
                 <span>Mở bản web →</span>
               </button>
@@ -609,7 +609,7 @@ export const WebDownloadHub: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className={`relative rounded-3xl bg-zinc-900/40 backdrop-blur-xl border ${card.border} p-6 sm:p-7 shadow-lg hover:shadow-[0_12px_36px_rgba(0,0,0,0.5)] transition duration-300 group overflow-hidden`}
+                  className={`relative rounded-3xl bg-[#101319] border ${card.border} p-6 sm:p-7 shadow-lg hover:shadow-[0_12px_36px_rgba(0,0,0,0.5)] transition duration-300 group overflow-hidden`}
                 >
                   <div
                     aria-hidden="true"

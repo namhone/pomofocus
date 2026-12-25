@@ -161,7 +161,7 @@ describe('Challenger 2 Polish M1 — Empirical Stress Test Suite', () => {
       expect(presetCards.length).toBeGreaterThan(0);
 
       presetCards.forEach((card) => {
-        const badge = card.querySelector('span.backdrop-blur-md');
+        const badge = card.querySelector('span.bg-zinc-950\\/90');
         expect(badge).toBeDefined();
         const text = badge?.textContent?.trim() || '';
         expect(text).not.toContain('TUYỂN CHỌN');
