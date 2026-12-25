@@ -220,6 +220,16 @@ export const WebDownloadHub: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-8">
+        <div className="hidden md:flex items-center mb-2">
+          <button
+            type="button"
+            onClick={() => router.navigate('/')}
+            className="inline-flex min-h-[36px] items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition cursor-pointer"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Về trang chủ</span>
+          </button>
+        </div>
         {/* Compact Hero Section */}
         <div className="text-center max-w-3xl mx-auto mb-3 sm:mb-5">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#101319] border border-white/15 border-t-white/25 text-zinc-300 text-[11px] sm:text-xs font-medium mb-2 shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
@@ -389,8 +399,8 @@ export const WebDownloadHub: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick Web Access Bridge */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#101319] border border-white/10">
+            {/* Quick Web Access Bridge (Desktop/tablet only to avoid looping mobile web users back into MobileWebPortal) */}
+            <div className="hidden md:flex items-center justify-between p-3.5 rounded-2xl bg-[#101319] border border-white/10">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-zinc-800 flex items-center justify-center text-zinc-300">
                   <ExternalLink className="w-3.5 h-3.5" />

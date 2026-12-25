@@ -37,9 +37,10 @@ import {
 
 interface PlatformHeaderProps {
   isDownloadPage?: boolean;
+  forceStandardHeader?: boolean;
 }
 
-export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: isDownloadPageProp }) => {
+export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: isDownloadPageProp, forceStandardHeader = false }) => {
   const { isNativeCapacitor } = useDeviceDetection();
   if (isNativeCapacitor) return null;
 
@@ -135,7 +136,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
   };
 
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const isWorkspace = currentPath === '/app';
+  const isWorkspace = !forceStandardHeader && currentPath === '/app';
 
   const [isHeaderPinned, setIsHeaderPinned] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -373,6 +374,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
       {/* ========================================================================= */}
       <header
         data-testid="platform-unified-header"
+        aria-hidden={isWorkspace && !isHeaderExpanded}
         className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} ${
           isWorkspace
             ? `fixed top-0 left-0 right-0 w-full min-h-14 h-auto pt-safe z-50 ${
@@ -756,7 +758,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/');
             }}
-            className={`w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               currentPath === '/'
                 ? 'bg-white/10 text-white font-semibold'
                 : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
@@ -776,7 +778,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/app');
             }}
-            className={`w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               currentPath === '/app'
                 ? 'bg-white/10 text-white font-semibold'
                 : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
@@ -796,7 +798,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/profile');
             }}
-            className={`w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               currentPath === '/profile'
                 ? 'bg-white/10 text-white font-semibold'
                 : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
@@ -816,7 +818,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/billing');
             }}
-            className={`w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               currentPath === '/billing'
                 ? 'bg-white/10 text-white font-semibold'
                 : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
@@ -836,7 +838,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/account/security');
             }}
-            className={`w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               currentPath === '/account/security' || currentPath === '/security'
                 ? 'bg-white/10 text-white font-semibold'
                 : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
@@ -856,7 +858,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/download');
             }}
-            className={`w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               isDownloadPage
                 ? 'bg-white/10 text-white font-semibold'
                 : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
@@ -907,7 +909,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 setIsMobileMenuOpen(false);
                 setIsLogoutModalOpen(true);
               }}
-              className="w-full h-8 flex items-center justify-center gap-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-medium transition cursor-pointer active:scale-98"
+              className="w-full min-h-[44px] h-11 flex items-center justify-center gap-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-medium transition cursor-pointer active:scale-98"
             >
               <LogOut size={13} />
               <span>Đăng xuất</span>
@@ -923,7 +925,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 setIsMobileMenuOpen(false);
                 handleNavigate('/login');
               }}
-              className="w-full h-10 flex items-center justify-center gap-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-900 font-semibold text-sm transition active:scale-98 shadow-md cursor-pointer"
+              className="w-full min-h-[44px] h-11 flex items-center justify-center gap-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-900 font-semibold text-sm transition active:scale-98 shadow-md cursor-pointer"
             >
               <User size={15} className="shrink-0" />
               <span>Đăng nhập / đăng ký</span>

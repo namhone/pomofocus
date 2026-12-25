@@ -12,6 +12,7 @@ const VALID_STATIC_ROUTES = new Set([
   '/downloads',
   '/apk',
   '/billing',
+  '/pricing',
   '/subscription',
   '/calendar',
   '/rooms',
@@ -80,6 +81,12 @@ export default function middleware(request: Request) {
     path.startsWith('/rooms/') ||
     path.startsWith('/room/');
 
+  // Alias /pricing -> /billing để tránh lỗi 404 cho người dùng và liên kết ngoài
+  if (path === '/pricing') {
+    url.pathname = '/billing';
+    return Response.redirect(url.toString(), 308);
+  }
+
   // 1. Xử lý đường dẫn không tồn tại: Trả về HTTP 404 thật sự
   if (!isValidRoute) {
     if (wantsMarkdown) {
@@ -97,13 +104,33 @@ export default function middleware(request: Request) {
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>404 - Không Tìm Thấy Trang | PomoFocus</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 - Không tìm thấy trang | PomoFocus</title>
   <meta name="robots" content="noindex">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #09090b; color: #ECEFF4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .card { width: 100%; max-width: 440px; background: #101319; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 32px 28px; text-align: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 60px rgba(0,0,0,0.55); }
+    .code { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; color: #A1A9B8; margin-bottom: 10px; }
+    h1 { margin: 0 0 10px; font-size: 24px; line-height: 1.25; color: #ECEFF4; }
+    p { margin: 0 0 24px; font-size: 14px; line-height: 1.55; color: #A1A9B8; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 600; text-decoration: none; transition: opacity 150ms ease; }
+    a:hover { opacity: 0.9; }
+    .primary { background: #60A5FA; color: #0B1120; }
+    .secondary { background: transparent; color: #ECEFF4; border: 1px solid rgba(255,255,255,0.18); }
+  </style>
 </head>
-<body style="background:#09090b;color:#f4f4f5;font-family:sans-serif;padding:40px;text-align:center;">
-  <h1>404 — Không Tìm Thấy Trang</h1>
-  <p>Đường dẫn này không tồn tại trên hệ thống PomoFocus Workspace.</p>
-  <p><a href="/" style="color:#10b981;">Về Trang Chủ</a> | <a href="/app" style="color:#10b981;">Vào Bàn Học</a> | <a href="/llms.txt" style="color:#10b981;">Tài liệu AI (llms.txt)</a></p>
+<body>
+  <main class="card">
+    <div class="code">LỖI 404</div>
+    <h1>Không tìm thấy trang</h1>
+    <p>Đường dẫn bạn truy cập không tồn tại hoặc đã được chuyển sang địa chỉ mới trên PomoFocus.</p>
+    <div class="actions">
+      <a class="primary" href="/app">Mở Workspace</a>
+      <a class="secondary" href="/">Về trang chủ</a>
+    </div>
+  </main>
 </body>
 </html>`,
       {

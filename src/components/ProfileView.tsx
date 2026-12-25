@@ -507,7 +507,7 @@ export const ProfileView: React.FC = () => {
                   value={focusGoal}
                   onChange={(e) => setFocusGoal(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-xs focus:outline-none focus:border-white transition"
-                  placeholder="Ví dụ: đạt ielts 8.0, hoàn thành đồ án, ôn thi..."
+                  placeholder="Ví dụ: đạt IELTS 8.0, hoàn thành đồ án, ôn thi..."
                   maxLength={100}
                 />
               </div>

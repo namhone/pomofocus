@@ -213,7 +213,7 @@ export class SyncQueueService {
    */
   private async writeVersioned(table: SyncMutation['tableName'], payload: Record<string, any>, userId: string): Promise<boolean> {
     const { data: current, error: readError } = await supabase.from(table)
-      .select('id,user_id,updated_at').eq('id', payload.id).eq('user_id', userId).single();
+      .select('id,user_id,updated_at').eq('id', payload.id).eq('user_id', userId).maybeSingle();
     if (readError) throw readError;
     if (!current) {
       // INSERT rejects a concurrent create instead of blindly merging over it.

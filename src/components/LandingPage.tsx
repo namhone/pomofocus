@@ -49,21 +49,21 @@ export const LandingPage: React.FC = () => {
 
       <main id="main-content" className="flex-1 w-full">
         {/* 2. Hero Section — Bold, Typography-first */}
-      <section className="pt-20 sm:pt-24 pb-12 sm:pb-16 px-4 sm:px-6 max-w-5xl mx-auto text-center flex flex-col items-center">
+      <section className="pt-10 sm:pt-12 pb-12 sm:pb-16 px-4 sm:px-6 max-w-5xl mx-auto text-center flex flex-col items-center">
         
 
-        <h1 className="text-2xl xs:text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#ECEFF4] max-w-3xl leading-[1.28] sm:leading-[1.18] mb-5 sm:mb-6">
+        <h1 className="text-2xl xs:text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#ECEFF4] max-w-3xl leading-[1.28] sm:leading-[1.18] mb-4 sm:mb-5">
           <span className="block sm:inline">
             <span className="whitespace-nowrap">Không gian học tập</span>
 
           </span>{' '}
           <span className="block sm:inline">
-            <span className="whitespace-nowrap">Tối giản, khoa học</span>{' '}
+            <span className="whitespace-nowrap">tối giản, khoa học</span>{' '}
             <span className="whitespace-nowrap">&amp; tập trung.</span>
           </span>
         </h1>
 
-        <p className="text-xs sm:text-base text-[#A1A9B8] max-w-2xl leading-relaxed mb-8 sm:mb-10 font-normal text-pretty">
+        <p className="text-xs sm:text-base text-[#A1A9B8] max-w-2xl leading-relaxed mb-5 sm:mb-6 font-normal text-pretty">
           Không gian Pomodoro kết hợp âm thanh thiên nhiên, quản lý nhiệm vụ và phòng học nhóm. Đưa bạn vào trạng thái tập trung sâu.
         </p>
 
@@ -86,7 +86,7 @@ export const LandingPage: React.FC = () => {
             >
               Xem gói cước
             </button>
-            <span className="text-[#7A8291] select-none">•</span>
+            <span aria-hidden="true" className="hidden sm:inline text-[#7A8291] select-none">•</span>
             <button
               type="button"
               onClick={() => router.navigate('/download')}
@@ -94,7 +94,7 @@ export const LandingPage: React.FC = () => {
             >
               Tải app Android
             </button>
-            <span className="text-[#7A8291] select-none">•</span>
+            <span aria-hidden="true" className="hidden sm:inline text-[#7A8291] select-none">•</span>
             <button
               type="button"
               onClick={() => router.navigate('/rooms')}
@@ -107,7 +107,7 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* 3. Product Mockup Preview */}
-        <div className="mt-10 sm:mt-14 w-full rounded-2xl border border-[#2A303C] bg-[#171A21] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
+        <div className="mt-6 sm:mt-8 w-full rounded-2xl border border-[#2A303C] bg-[#171A21] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
           <div className="rounded-xl overflow-hidden border border-[#2A303C] bg-[#1F242D] relative aspect-video flex flex-col items-center justify-center">
             {/* Visual Workspace Wireframe Simulation */}
             <div className="absolute inset-0 bg-gradient-to-br from-[#1F242D] via-[#171A21] to-[#0F1115] flex flex-col p-3 sm:p-6 justify-between select-none">

@@ -316,10 +316,18 @@ export const AccountSecurityView: React.FC = () => {
 
     if (success) {
       setShowDeleteModal(false);
-      alert('Tài khoản và toàn bộ dữ liệu của bạn đã được xóa sạch vĩnh viễn theo chuẩn bảo mật GDPR.');
-      router.navigate('/');
+      setStatusMessage({
+        type: 'success',
+        text: 'Tài khoản và toàn bộ dữ liệu của bạn đã được xóa vĩnh viễn theo chuẩn bảo mật.'
+      });
+      setTimeout(() => {
+        router.navigate('/');
+      }, 600);
     } else {
-      alert('Lỗi khi xóa tài khoản. Vui lòng thử lại.');
+      setStatusMessage({
+        type: 'error',
+        text: 'Không thể xóa tài khoản lúc này. Vui lòng thử lại sau.'
+      });
     }
   };
 
