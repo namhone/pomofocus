@@ -174,7 +174,7 @@ export const SharedFooter: React.FC = () => {
               <button
                 type="button"
                 onClick={() => router.navigate('/contact')}
-                className="w-7 h-7 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition cursor-pointer shrink-0 flex items-center justify-center active:scale-95"
+                className="min-h-[44px] min-w-[44px] w-11 h-11 md:min-h-0 md:min-w-0 md:w-7 md:h-7 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition cursor-pointer shrink-0 flex items-center justify-center active:scale-95"
                 title="Đến trang hỗ trợ"
                 aria-label="Đến trang hỗ trợ"
               >

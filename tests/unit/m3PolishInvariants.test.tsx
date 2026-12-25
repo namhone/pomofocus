@@ -121,6 +121,7 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
         'src/components/AuthView.tsx',
         'src/components/MobileMoreDrawer.tsx',
         'src/components/mobile/MobileAppShell.tsx',
+        'src/components/mobile/auth/MobileAuthBottomSheet.tsx',
       ];
 
       for (const rel of m2m3Files) {
@@ -138,6 +139,12 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
       );
       expect(screen.getByText('Workspace')).toBeDefined();
       expect(screen.getByText('Lịch time-blocking')).toBeDefined();
+    });
+
+    it('PlatformHeader guest popover uses valid Tailwind 3.4 width class (no sm:w-84)', () => {
+      const headerSrc = readSrc('src/components/PlatformHeader.tsx');
+      expect(headerSrc).not.toContain('sm:w-84');
+      expect(headerSrc).toContain('sm:w-80');
     });
 
     it('MobileMoreDrawer fixes login contrast and unifies "Lịch" + "Nạp AI Credits"', () => {

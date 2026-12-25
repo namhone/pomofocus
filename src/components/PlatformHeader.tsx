@@ -1011,7 +1011,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             role="dialog"
             aria-modal="true"
             aria-label="Tài khoản và menu tiện ích khách"
-            className="fixed bottom-0 left-0 right-0 sm:bottom-auto sm:top-16 sm:right-6 sm:left-auto sm:w-84 z-[100] bg-[#101319] border border-white/15 rounded-t-3xl sm:rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col gap-3 animate-in slide-in-from-bottom sm:slide-in-from-top-2 duration-200 select-none"
+            className="fixed bottom-0 left-0 right-0 sm:bottom-auto sm:top-16 sm:right-6 sm:left-auto sm:w-80 z-[100] bg-[#101319] border border-white/15 rounded-t-3xl sm:rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col gap-3 animate-in slide-in-from-bottom sm:slide-in-from-top-2 duration-200 select-none"
           >
             {/* Mobile Drag Indicator */}
             <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-1 sm:hidden cursor-pointer" onClick={() => setIsGuestMenuOpen(false)} />

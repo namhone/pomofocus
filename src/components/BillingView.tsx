@@ -179,6 +179,7 @@ export const BillingView: React.FC = () => {
     user?.plan === 'pro_lifetime' ||
     user?.plan === 'lifetime' ||
     user?.role === 'founder' ||
+    user?.role === 'admin' ||
     isOwnerEmail(user?.email) ||
     isLadyBoss(user?.email) ||
     isVipFriend(user?.email)
