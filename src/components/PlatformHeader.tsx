@@ -9,6 +9,7 @@ import { getSubscriptionBadge } from '../utils/userBadge';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
 import { UserAvatar } from './common/UserAvatar';
 import { PomoFocusLogo } from './PomoFocusLogo';
+import { liquidPointerProps } from '../utils/liquidPointer';
 import {
   Database,
   Users,
@@ -270,9 +271,10 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           data-testid="floating-header-capsule"
           aria-label="Thanh điều hướng thu gọn"
           style={{ top: 'calc(max(env(safe-area-inset-top, 0px), var(--sat-native, 0px)) + 0.75rem)' }}
-          className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} fixed right-4 sm:right-6 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full ${
-            isEcoMode ? 'bg-[#0c0c0e]/95' : 'bg-zinc-950/85 backdrop-blur-xl'
-          } border border-white/10 shadow-xl transition-all duration-300 ease-out select-none ${
+          {...liquidPointerProps}
+          className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} fixed right-4 sm:right-6 z-40 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full ${
+            isEcoMode ? 'bg-[#0c0c0e]/95 border border-white/10 shadow-xl' : 'lg-surface-clear lg-rim-ring lg-interactive'
+          } transition-all duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] select-none ${
             isAiOpen
               ? 'opacity-0 -translate-y-2 pointer-events-none scale-95 invisible'
               : !isHeaderExpanded
@@ -310,7 +312,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             data-testid="capsule-credits-btn"
             onClick={handleCreditsBadgeClick}
             aria-label="Số dư AI credits"
-            className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 text-zinc-300 text-[11px] font-mono font-medium transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-zinc-100 text-[11px] font-mono font-medium transition cursor-pointer shrink-0 active:scale-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
             title={
               isVipOrOwner
                 ? 'Đặc quyền Chủ sở hữu: ⚡ ∞ Không giới hạn'
@@ -378,14 +380,14 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} ${
           isWorkspace
             ? `fixed top-0 left-0 right-0 w-full min-h-14 h-auto pt-safe z-50 ${
-                isEcoMode ? 'bg-[#171A21]' : 'bg-[#171A21]/95 backdrop-blur-xl'
-              } border-b border-[#2A303C] px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 select-none text-xs transition-all duration-300 ease-out ${
+                isEcoMode ? 'bg-[#171A21]' : 'bg-[#111520]/72 backdrop-blur-2xl backdrop-saturate-[165%]'
+              } border-b border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.28),inset_0_-1px_0_rgba(255,255,255,0.06)] px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 select-none text-xs transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isHeaderExpanded
                   ? 'translate-y-0 opacity-100 pointer-events-auto'
                   : '-translate-y-full opacity-0 pointer-events-none invisible'
               } ${isFocusDimmed && isHeaderExpanded ? 'opacity-30 hover:opacity-100' : ''}`
-            : `sticky top-0 left-0 right-0 z-50 min-h-14 h-auto pt-safe w-full border-b border-[#2A303C] ${
-                isEcoMode ? 'bg-[#171A21]' : 'bg-[#171A21]/95 backdrop-blur-xl'
+            : `sticky top-0 left-0 right-0 z-50 min-h-14 h-auto pt-safe w-full border-b border-white/[0.09] ${
+                isEcoMode ? 'bg-[#171A21]' : 'bg-[#111520]/78 backdrop-blur-2xl backdrop-saturate-[160%]'
               } px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 select-none text-xs`
         }`}
       >

@@ -435,7 +435,7 @@ export const TasksWidget: React.FC = () => {
       </form>
 
       {/* Danh Sách Tasks (khoảng cách 8px chuẩn 8-point grid, min-h 48px) */}
-      <div tabIndex={0} role="region" aria-label="Những công việc đã tạo" className="space-y-2 flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden pr-0.5">
+      <div tabIndex={0} role="region" aria-label="Những công việc đã tạo" className="lg-scroll-fade space-y-2 flex-1 overflow-y-auto min-h-0 w-full overflow-x-hidden pr-0.5 py-1.5">
         {filteredTasks.length === 0 ? (
           <div data-testid="tasks-empty-state" className="py-8 text-center text-xs text-neutral-400">
             {statusFilter === 'todo'

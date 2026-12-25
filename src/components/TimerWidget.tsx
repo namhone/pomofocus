@@ -4,6 +4,7 @@ import { useTimerStore } from '../stores/useTimerStore';
 import { TimerPhase } from '../types/timer';
 import { haptics } from '../utils/haptics';
 import { soundEffects } from '../services/soundEffects';
+import { liquidPointerProps } from '../utils/liquidPointer';
 import { useAiStore } from '../stores/useAiStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 
@@ -159,33 +160,47 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
           </div>
         )}
 
-        {/* Phase Selector Segmented Control (Hiển thị trọn vẹn 100%, không bị chém cụt) */}
-        <div className="flex flex-nowrap overflow-x-auto scrollbar-none gap-1 p-1 rounded-full bg-white/[0.05] mb-2.5 min-h-[34px] items-stretch select-none">
-          {(['pomodoro', 'short_break', 'long_break'] as TimerPhase[]).map((p) => {
-            const isActive = phase === p;
-            const style = getPhaseStyles(p);
-
-            return (
-              <button
-                key={p}
-                data-testid={`tab-${p}`}
-                disabled={status !== 'idle'}
-                onClick={() => {
-                  haptics.phaseChange();
-                  if (p !== phase) {
-                    soundEffects.playClick();
-                  }
-                  setPhase(p);
+        {/* Phase Selector Segmented Control (Gliding Liquid Pill Indicator) */}
+        {(() => {
+          const phases: TimerPhase[] = ['pomodoro', 'short_break', 'long_break'];
+          const activeIndex = Math.max(0, phases.indexOf(phase));
+          return (
+            <div className="relative flex flex-nowrap overflow-x-auto scrollbar-none p-1 rounded-full bg-white/[0.06] shadow-[inset_0_1px_2px_rgba(0,0,0,0.32)] mb-2.5 min-h-[36px] items-stretch select-none">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full bg-white/[0.16] shadow-[0_2px_10px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.42)] transition-transform duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)]"
+                style={{
+                  width: 'calc((100% - 8px) / 3)',
+                  transform: `translateX(${activeIndex * 100}%)`,
                 }}
-                className={`flex-1 rounded-full text-[11px] font-medium transition-all duration-150 cursor-pointer flex items-center justify-center min-h-[28px] px-2 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 whitespace-nowrap shrink-0 ${
-                  isActive ? style.activeTab : 'text-neutral-400 hover:text-white'
-                } disabled:cursor-not-allowed disabled:opacity-50`}
-              >
-                {style.label}
-              </button>
-            );
-          })}
-        </div>
+              />
+              {phases.map((p) => {
+                const isActive = phase === p;
+                const style = getPhaseStyles(p);
+
+                return (
+                  <button
+                    key={p}
+                    data-testid={`tab-${p}`}
+                    disabled={status !== 'idle'}
+                    onClick={() => {
+                      haptics.phaseChange();
+                      if (p !== phase) {
+                        soundEffects.playClick();
+                      }
+                      setPhase(p);
+                    }}
+                    className={`relative z-10 flex-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer flex items-center justify-center min-h-[28px] px-2 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 whitespace-nowrap shrink-0 ${
+                      isActive ? 'text-white font-semibold' : 'text-neutral-400 hover:text-zinc-100'
+                    } disabled:cursor-not-allowed disabled:opacity-50`}
+                  >
+                    {style.label}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {/* Timer Display Area (Specular Highlight + Tabular Figures Không Rung) */}
         <div
@@ -260,7 +275,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               }}
               title="Bắt đầu phiên tập trung"
               aria-label="Bắt đầu phiên tập trung"
-              className="liquid-glow h-11 min-h-[44px] px-6 rounded-full bg-[#60A5FA] text-[#0B1120] hover:bg-[#93C5FD] shadow-[0_4px_24px_rgba(96,165,250,0.22)] transition-all duration-200 flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-[0.96]"
+              className="liquid-glow lg-primary-pill h-11 min-h-[44px] px-7 rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Play size={16} fill="currentColor" className="-translate-y-[0.5px]" />
               <span className="font-bold text-sm tracking-wide text-[#0B1120] whitespace-nowrap">Bắt đầu</span>
@@ -277,7 +292,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               }}
               title="Tạm dừng phiên tập trung"
               aria-label="Tạm dừng phiên tập trung"
-              className="liquid-glow h-11 min-h-[44px] px-6 rounded-full bg-[#60A5FA] text-[#0B1120] hover:bg-[#93C5FD] shadow-[0_4px_24px_rgba(96,165,250,0.22)] transition-all duration-200 flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-[0.96]"
+              className="liquid-glow lg-primary-pill h-11 min-h-[44px] px-7 rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Pause size={16} fill="currentColor" className="-translate-y-[0.5px]" />
               <span className="font-bold text-sm tracking-wide text-[#0B1120] whitespace-nowrap">Tạm dừng</span>
@@ -294,7 +309,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               }}
               title="Tiếp tục phiên tập trung"
               aria-label="Tiếp tục phiên tập trung"
-              className="liquid-glow h-11 min-h-[44px] px-6 rounded-full bg-[#60A5FA] text-[#0B1120] hover:bg-[#93C5FD] shadow-[0_4px_24px_rgba(96,165,250,0.22)] transition-all duration-200 flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-[0.96]"
+              className="liquid-glow lg-primary-pill h-11 min-h-[44px] px-7 rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Play size={16} fill="currentColor" className="-translate-y-[0.5px]" />
               <span className="font-bold text-sm tracking-wide text-[#0B1120] whitespace-nowrap">Tiếp tục</span>
@@ -310,9 +325,10 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
             }}
             title="Đặt lại hiệp này"
             aria-label="Đặt lại hiệp này"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-white/5 hover:bg-white/10 active:scale-90 border border-white/10 hover:border-white/25 text-zinc-300 hover:text-white flex items-center justify-center transition-all duration-150 shrink-0 shadow-sm backdrop-blur-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            {...liquidPointerProps}
+            className="lg-surface-clear lg-rim-ring lg-interactive w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-zinc-200 hover:text-white flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            <RotateCcw size={20} className="w-5 h-5 -translate-y-[0.5px]" />
+            <RotateCcw size={18} className="relative z-10 w-[18px] h-[18px] -translate-y-[0.5px]" />
           </button>
 
           <button
@@ -324,9 +340,10 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
             }}
             title="Bỏ qua hiệp này"
             aria-label="Bỏ qua hiệp này"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-2xl bg-white/5 hover:bg-white/10 active:scale-90 border border-white/10 hover:border-white/25 text-zinc-300 hover:text-white flex items-center justify-center transition-all duration-150 shrink-0 shadow-sm backdrop-blur-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            {...liquidPointerProps}
+            className="lg-surface-clear lg-rim-ring lg-interactive w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-zinc-200 hover:text-white flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            <SkipForward size={20} className="w-5 h-5 -translate-y-[0.5px]" />
+            <SkipForward size={18} className="relative z-10 w-[18px] h-[18px] -translate-y-[0.5px]" />
           </button>
         </div>
 

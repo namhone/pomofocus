@@ -20,6 +20,7 @@ import {
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useAiStore } from '../stores/useAiStore';
 import { WidgetId } from '../types/layout';
+import { liquidPointerProps } from '../utils/liquidPointer';
 
 const MobileBottomNav = lazy(() =>
   import('./MobileBottomNav').then((module) => ({ default: module.MobileBottomNav }))
@@ -238,10 +239,10 @@ export const DockBar: React.FC = () => {
         type="button"
         data-testid={testId}
         onClick={() => toggleWidget(id)}
-        className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
+        className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1.32,0.36,1)] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
           isOpen
-            ? 'bg-white/15 text-white border border-white/10 shadow-sm'
-            : 'text-zinc-300 hover:text-white hover:bg-white/10'
+            ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
+            : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
         }`}
         title={`${isOpen ? 'Ẩn' : 'Hiện'} ${label}`}
         aria-label={`${isOpen ? 'Ẩn' : 'Hiện'} ${label}`}
@@ -251,7 +252,7 @@ export const DockBar: React.FC = () => {
         <span className="dock__tooltip">{`${isOpen ? 'Ẩn' : 'Hiện'} ${label}`}</span>
         {/* Active indicator dot */}
         {isOpen && (
-          <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+          <span className="dock__dot" />
         )}
       </button>
     );
@@ -282,27 +283,30 @@ export const DockBar: React.FC = () => {
         clearHideTimeout();
         setIsDockVisible(true);
       }}
+      {...liquidPointerProps}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           isDockActiveRef.current = false;
           scheduleHide();
         }
       }}
-      className={`fixed z-30 flex max-h-[90vh] max-w-[95vw] items-center overflow-visible rounded-2xl border dock ${
+      className={`fixed z-30 flex max-h-[90vh] max-w-[95vw] items-center overflow-visible border dock lg-interactive-overflow ${
         isEcoMode
-          ? 'border-zinc-800 bg-[#0c0c0e] shadow-2xl'
-          : 'border-white/10 bg-[rgba(14,17,25,0.78)] shadow-[0_20px_50px_-10px_rgba(0,0,0,0.5),inset_0_1px_1px_0_rgba(255,255,255,0.15)] backdrop-blur-3xl backdrop-saturate-[190%]'
-      } select-none transition-all duration-300 ${
+          ? 'liquid-eco border-zinc-800 bg-[#0c0c0e] shadow-2xl'
+          : 'border-white/[0.14]'
+      } ${isVertical ? 'rounded-[28px]' : 'rounded-full'} select-none transition-all duration-300 ${
         isAiOpen ? 'opacity-0 pointer-events-none translate-y-8 invisible' : 'opacity-100 translate-y-0 hover:opacity-100'
       } ${
-        isVertical ? 'flex-col w-16 p-2 gap-2 sm:gap-2.5' : 'flex-row px-2 py-1 gap-1.5 sm:gap-2'
+        isVertical ? 'flex-col w-16 p-2 gap-1.5' : 'flex-row px-2.5 py-1.5 gap-1'
       } ${getDockPositionClass()}`}
     >
+      {/* Pointer-tracking inner illumination clipped cleanly inside capsule */}
+      <div className="lg-glow-layer" aria-hidden="true" />
       {/* ========================================================================= */}
-      {/* NHÓM 1: ⏱ TẬP TRUNG (TIMER & FOCUS MODES) — ĐỒNG NHẤT VIÊN NANG CAPSULE    */}
+      {/* NHÓM 1: ⏱ TẬP TRUNG (TIMER & FOCUS MODES) — ĐƠN LỚP (ANTI GLASS-ON-GLASS) */}
       {/* ========================================================================= */}
       <div
-        className={`flex items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.06] ${
+        className={`relative z-10 flex items-center gap-1 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm tập trung"
@@ -320,10 +324,10 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-focus"
           onClick={toggleFocusMode}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
+          className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 active:scale-[0.94] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             isFocusMode
-              ? 'bg-white/15 text-white border border-white/10 shadow-sm'
-              : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
+              : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
           }`}
           title={isFocusMode ? 'Tắt Focus Mode (quay lại bố cục đầy đủ)' : 'Bật Focus Mode (tập trung Timer + Công việc)'}
           aria-label="Chế độ tập trung"
@@ -332,7 +336,7 @@ export const DockBar: React.FC = () => {
           <Target size={16} strokeWidth={1.5} className={isFocusMode ? 'text-zinc-300' : 'text-zinc-300'} />
           <span className="dock__tooltip">{isFocusMode ? 'Tắt Focus Mode' : 'Bật Focus Mode'}</span>
           {isFocusMode && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+            <span className="dock__dot" />
           )}
         </button>
 
@@ -341,10 +345,10 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-zen"
           onClick={toggleZenMode}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium active:scale-[0.98] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
+          className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium active:scale-[0.94] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
             isZenMode
-              ? 'bg-white/15 text-white border border-white/10 shadow-sm'
-              : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
+              : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
           }`}
           title={isZenMode ? "Tắt chế độ Zen (Phím Z)" : "Bật chế độ Zen (Phím Z)"}
           aria-label="Chế độ zen (phím z)"
@@ -357,7 +361,7 @@ export const DockBar: React.FC = () => {
           )}
           <span className="dock__tooltip">{isZenMode ? "Tắt chế độ Zen (Z)" : "Bật chế độ Zen (Z)"}</span>
           {isZenMode && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+            <span className="dock__dot" />
           )}
         </button>
       </div>
@@ -368,7 +372,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 2: 📋 KẾ HOẠCH (TASKS, NOTES, CALENDAR)                               */}
       {/* ========================================================================= */}
       <div
-        className={`flex items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.06] ${
+        className={`relative z-10 flex items-center gap-1 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm kế hoạch"
@@ -382,7 +386,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 3: 🎧 KHÔNG GIAN (SPACES, SOUNDS, MEDIA)                              */}
       {/* ========================================================================= */}
       <div
-        className={`flex items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.06] ${
+        className={`relative z-10 flex items-center gap-1 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm không gian & âm thanh"
@@ -396,7 +400,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 4: ✨ TRỢ LÝ AI & CÀI ĐẶT BỐ CỤC (TINH GỌN 2 NÚT CHÍNH)               */}
       {/* ========================================================================= */}
       <div
-        className={`flex items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.06] relative ${
+        className={`relative z-10 flex items-center gap-1 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm trợ lý AI & bố cục"
@@ -406,10 +410,10 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-ai"
           onClick={() => toggleAi()}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
+          className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 active:scale-[0.94] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             isAiOpen
-              ? 'bg-zinc-700/25 text-zinc-300 border border-zinc-500/50 shadow-sm'
-              : 'text-zinc-300/90 hover:text-zinc-300 hover:bg-zinc-700/10'
+              ? 'bg-[#60A5FA]/25 text-[#93C5FD] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+              : 'text-zinc-200/90 hover:text-white hover:bg-white/[0.10]'
           }`}
           title="Trợ lý học tập AI companion"
           aria-label="Mở trợ lý AI companion"
@@ -419,7 +423,7 @@ export const DockBar: React.FC = () => {
 
           <span className="dock__tooltip">Trợ lý AI companion</span>
           {isAiOpen && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+            <span className="dock__dot" />
           )}
         </button>
 
@@ -428,10 +432,10 @@ export const DockBar: React.FC = () => {
           type="button"
           data-testid="dock-btn-presets"
           onClick={() => setShowQuickDockMenu((prev) => !prev)}
-          className={`dock__item relative flex h-9 w-9 items-center justify-center rounded-xl text-xs font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
+          className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 active:scale-[0.94] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             showQuickDockMenu || settingsOpen
-              ? 'bg-white/15 text-white border border-white/10 shadow-sm'
-              : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
+              : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
           }`}
           title="Cài đặt & bố cục (vị trí, mật độ, reset)"
           aria-label="Cài đặt & bố cục"
@@ -440,7 +444,7 @@ export const DockBar: React.FC = () => {
           <Sliders size={16} strokeWidth={1.5} />
           <span className="dock__tooltip">Cài đặt & bố cục</span>
           {(showQuickDockMenu || settingsOpen) && (
-            <span className="dock__dot absolute -bottom-0.5 w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.7)]" />
+            <span className="dock__dot" />
           )}
         </button>
       </div>
@@ -449,16 +453,16 @@ export const DockBar: React.FC = () => {
       {showQuickDockMenu && (
         <div
           data-testid="dock-quick-menu"
-          className={`absolute z-[60] rounded-2xl border border-white/15 ${
-            isEcoMode ? 'bg-[#121216]' : 'bg-[#121216]/95 backdrop-blur-2xl'
-          } p-3 shadow-2xl space-y-2.5 text-xs select-none w-64 animate-in fade-in ${
+          className={`absolute z-[60] rounded-[24px] lg-materialize ${
+            isEcoMode ? 'bg-[#121216] border border-white/15' : 'lg-surface-regular lg-rim-ring'
+          } p-3.5 space-y-2.5 text-xs select-none w-64 ${
             dockPosition === 'top' || dockPosition === 'top-left' || dockPosition === 'top-right'
-              ? 'top-full mt-2 left-0'
+              ? 'top-full mt-3 left-0 origin-top-left'
               : dockPosition === 'right'
-              ? 'top-0 right-full mr-2'
+              ? 'top-0 right-full mr-3 origin-top-right'
               : isVertical
-              ? 'top-0 left-full ml-2'
-              : 'bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2'
+              ? 'top-0 left-full ml-3 origin-top-left'
+              : 'bottom-full mb-3 right-0 sm:left-1/2 sm:-translate-x-1/2 origin-bottom'
           }`}
         >
           {/* Header Popover */}

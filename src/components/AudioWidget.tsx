@@ -175,17 +175,16 @@ export const AudioWidget: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <input
+          <LiquidSlider
             id="master-volume-slider"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
+            min={0}
+            max={1}
+            step={0.01}
             value={settings.masterVolume}
             disabled={settings.isMuted}
             onChange={(e) => setMasterVolume(parseFloat(e.target.value))}
-            className="w-full accent-white bg-neutral-800 h-2 rounded-lg appearance-none cursor-pointer disabled:opacity-40 [&::-webkit-slider-thumb]:w-4.5 [&::-webkit-slider-thumb]:h-4.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:w-4.5 [&::-moz-range-thumb]:h-4.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white"
-            aria-label="Master volume slider"
+            ariaLabel="Master volume slider"
+            compact
           />
         </div>
       </div>

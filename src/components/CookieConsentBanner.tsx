@@ -108,7 +108,7 @@ export const CookieConsentBanner: React.FC = () => {
       data-testid="cookie-consent-banner"
       role="region"
       aria-label="Thông báo bảo vệ dữ liệu và cookie"
-      className="glass-surface fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-auto sm:right-6 sm:max-w-md z-40 p-4 rounded-2xl border border-[#2A303C] border-t-[#687385] shadow-2xl text-[#ECEFF4] select-none animate-in fade-in slide-in-from-bottom-2 duration-300"
+      className="lg-surface-regular lg-rim-ring lg-materialize fixed bottom-3 left-3 right-3 sm:bottom-24 sm:left-auto sm:right-6 sm:max-w-md z-40 p-4 rounded-[24px] text-[#ECEFF4] select-none"
     >
       <div className="space-y-2.5 min-w-0">
         <div className="flex items-center justify-between gap-2">

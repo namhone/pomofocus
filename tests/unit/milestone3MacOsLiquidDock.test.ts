@@ -17,18 +17,18 @@ describe('Milestone 3: macOS Apple Liquid Glass Dockbar & Magnification Physics'
   });
 
   describe('Feature 7: Thấu kính Liquid Glass & Phản xạ Specular (.dock::before)', () => {
-    it('sở hữu độ mờ sâu blur(20px) và độ bão hòa saturate(150%)', () => {
-      expect(dockCss).toContain('blur(20px) saturate(150%)');
+    it('sở hữu độ mờ sâu blur(26px) và độ bão hòa saturate(185%)', () => {
+      expect(dockCss).toContain('blur(26px) saturate(185%)');
     });
 
-    it('nền kính sâu rgba(30, 30, 35, 0.75) kết hợp gradient ánh sáng 180deg', () => {
-      expect(dockCss).toContain('rgba(30, 30, 35, 0.75)');
-      expect(dockCss).toContain('rgba(255, 255, 255, 0.13)');
+    it('nền kính trong suốt rgba(16, 20, 30, 0.34) kết hợp gradient ánh sáng 145deg', () => {
+      expect(dockCss).toContain('rgba(16, 20, 30, 0.34)');
+      expect(dockCss).toContain('rgba(255, 255, 255, 0.16)');
     });
 
-    it('lớp phản xạ Specular Highlight vi mô .dock::before', () => {
+    it('lớp phản xạ Specular Highlight viền hướng tính .dock::before', () => {
       expect(dockCss).toContain('.dock::before');
-      expect(dockCss).toContain('linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0))');
+      expect(dockCss).toContain('mask-composite: exclude');
       expect(dockCode).toContain('dock');
     });
   });

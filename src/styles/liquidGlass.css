@@ -1,0 +1,318 @@
+/* ========================================================================= */
+/* Apple WWDC25 True Liquid Glass — Material, Lighting & Motion System       */
+/* Grounded in: WWDC25 "Meet Liquid Glass" & docs/UI_UX_DESIGN_PLAYBOOK.md   */
+/* ========================================================================= */
+
+:root {
+  /* Functional Layer — Regular Variant (legible controls, menus, expanded bars) */
+  --lg-regular-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.04) 45%,
+    rgba(16, 20, 30, 0.56) 100%
+  );
+  --lg-regular-fill: rgba(18, 22, 32, 0.48);
+  --lg-regular-blur: blur(26px) saturate(175%) brightness(1.05);
+
+  /* Functional Layer — Clear Variant (floating capsules & controls over media) */
+  --lg-clear-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.05) 48%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  --lg-clear-fill: rgba(14, 18, 28, 0.30);
+  --lg-clear-blur: blur(18px) saturate(190%) brightness(1.07);
+
+  /* Specular directional bevel rims (top-left light source -> soft bottom bounce) */
+  --lg-rim-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    inset -1px 0 0 rgba(255, 255, 255, 0.06);
+
+  --lg-elevation-float:
+    0 18px 44px -10px rgba(0, 0, 0, 0.52),
+    0 6px 16px -4px rgba(0, 0, 0, 0.34);
+
+  --lg-elevation-recede:
+    0 8px 22px -8px rgba(0, 0, 0, 0.32),
+    0 2px 8px -2px rgba(0, 0, 0, 0.22);
+
+  /* Spring physics matching fluid gel-like motion */
+  --lg-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+  --lg-ease-morph: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Regular Liquid Glass: adaptive frosted functional surface */
+.lg-surface-regular {
+  background: var(--lg-regular-bg), var(--lg-regular-fill);
+  -webkit-backdrop-filter: var(--lg-regular-blur);
+  backdrop-filter: var(--lg-regular-blur);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: var(--lg-elevation-float), var(--lg-rim-shadow);
+  position: relative;
+}
+
+/* Clear Liquid Glass: luminous transparent capsule floating over rich media */
+.lg-surface-clear {
+  background: var(--lg-clear-bg), var(--lg-clear-fill);
+  -webkit-backdrop-filter: var(--lg-clear-blur);
+  backdrop-filter: var(--lg-clear-blur);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--lg-elevation-float), var(--lg-rim-shadow);
+  position: relative;
+}
+
+/* Directional conic/gradient specular edge highlight ring (non-blocking mask) */
+.lg-rim-ring {
+  position: relative;
+  isolation: isolate;
+}
+.lg-rim-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.12) 28%,
+    rgba(255, 255, 255, 0.03) 56%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 220ms ease;
+  z-index: 2;
+}
+.lg-rim-ring:hover::after {
+  opacity: 0.95;
+}
+
+/* Pointer/Touch-driven inner illumination (WWDC25 "illuminates from within") */
+.lg-interactive {
+  --lg-x: 50%;
+  --lg-y: 50%;
+  --lg-active: 0;
+  overflow: hidden;
+  transition:
+    transform 240ms var(--lg-spring),
+    box-shadow 220ms var(--lg-ease-morph),
+    background-color 180ms ease;
+}
+.lg-interactive::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    160px circle at var(--lg-x) var(--lg-y),
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.06) 42%,
+    transparent 74%
+  );
+  opacity: calc(var(--lg-active) * 0.9);
+  pointer-events: none;
+  transition: opacity 200ms ease;
+  z-index: 1;
+}
+.lg-interactive:active {
+  transform: scale(0.96);
+}
+
+/* Allow dock tooltips & popovers to escape overflow */
+.lg-interactive-overflow {
+  --lg-x: 50%;
+  --lg-y: 50%;
+  --lg-active: 0;
+}
+.lg-glow-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.lg-glow-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    220px circle at var(--lg-x) var(--lg-y),
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(180, 215, 255, 0.06) 42%,
+    transparent 72%
+  );
+  opacity: calc(var(--lg-active) * 0.95);
+  transition: opacity 220ms ease;
+}
+
+/* Subtle optical refraction edge shimmer on Chromium */
+@supports (backdrop-filter: url(#liquid-glass-lens)) {
+  .lg-refract-lens {
+    -webkit-backdrop-filter: blur(22px) saturate(185%) brightness(1.06);
+    backdrop-filter: url(#liquid-glass-lens) blur(22px) saturate(185%) brightness(1.06);
+  }
+}
+
+/* Materialize transition: scale + unblur + lift instead of flat opacity fade */
+@keyframes lgMaterializeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+.lg-materialize {
+  animation: lgMaterializeIn 240ms var(--lg-ease-morph) forwards;
+  will-change: transform, opacity, filter;
+}
+
+/* Translucent Liquid Glass Primary CTA (retains depth & top specular light) */
+.lg-primary-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(147, 197, 253, 0.96) 0%,
+    rgba(96, 165, 250, 0.90) 60%,
+    rgba(59, 130, 246, 0.92) 100%
+  );
+  color: #0b1120;
+  box-shadow:
+    0 10px 28px -6px rgba(96, 165, 250, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1px 0 rgba(11, 17, 32, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  transition: transform 220ms var(--lg-spring), box-shadow 200ms ease, filter 180ms ease;
+}
+.lg-primary-pill:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px) scale(1.015);
+  box-shadow:
+    0 14px 34px -6px rgba(96, 165, 250, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -1px 0 rgba(11, 17, 32, 0.2);
+}
+.lg-primary-pill:active {
+  transform: scale(0.955);
+}
+
+/* Scroll Edge Fade (WWDC25 scroll edge separation without solid bar cut) */
+.lg-scroll-fade {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+}
+
+/* Liquid Slider Lift-Up Lens thumb when dragging */
+.lg-slider-thumb {
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(235, 242, 255, 0.92) 70%,
+    rgba(200, 215, 235, 0.85) 100%
+  );
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  transition:
+    width 200ms var(--lg-spring),
+    height 200ms var(--lg-spring),
+    background 160ms ease,
+    box-shadow 180ms ease,
+    backdrop-filter 160ms ease,
+    transform 180ms var(--lg-spring);
+}
+.lg-slider-thumb-lifted {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.40) 0%,
+    rgba(255, 255, 255, 0.14) 55%,
+    rgba(147, 197, 253, 0.24) 100%
+  );
+  -webkit-backdrop-filter: blur(8px) saturate(190%) brightness(1.12);
+  backdrop-filter: blur(8px) saturate(190%) brightness(1.12);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.42),
+    0 0 0 3px rgba(96, 165, 250, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.20);
+}
+
+/* Accessibility & Eco Mode Degradation (Playbook + Apple HIG) */
+.liquid-eco .lg-surface-regular,
+.liquid-eco .lg-surface-clear,
+.liquid-eco .lg-refract-lens,
+.liquid-eco .lg-slider-thumb-lifted {
+  background: #141820 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5) !important;
+}
+.liquid-eco .lg-glow-layer,
+.liquid-eco .lg-interactive::before,
+.liquid-eco .lg-rim-ring::after {
+  display: none !important;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .lg-surface-regular,
+  .lg-surface-clear,
+  .lg-refract-lens {
+    background: #171a21 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+  }
+  .lg-slider-thumb-lifted {
+    background: #ffffff !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .lg-rim-ring::after {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-materialize {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .lg-interactive,
+  .lg-primary-pill,
+  .lg-slider-thumb {
+    transition: none !important;
+  }
+  .lg-interactive::before,
+  .lg-glow-layer {
+    display: none !important;
+  }
+}

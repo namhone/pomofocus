@@ -528,7 +528,7 @@ export const SpacesWidget: React.FC = () => {
           )}
 
           {/* Lưới Ảnh Thumbnail (responsive 2-4 cột bo góc, hover mượt) */}
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
+          <div className="lg-scroll-fade flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5 py-1">
             {selectedTags.length > 0 && (
               <div className="space-y-2">
                 <div data-testid="desktop-catalog-filtered-grid" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))] gap-2">
