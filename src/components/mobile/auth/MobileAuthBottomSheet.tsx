@@ -451,7 +451,7 @@ export const MobileAuthBottomSheet: React.FC<MobileAuthBottomSheetProps> = ({
             <div className="text-center space-y-1">
               <h2 className="text-base font-bold text-white">Đăng nhập PomoFocus</h2>
               <p className="text-xs text-zinc-400">
-                Đồng bộ đa thiết bị tức thì, bảo toàn ghi chú và điểm năng lượng AI.
+                Đồng bộ đa thiết bị tức thì, bảo toàn ghi chú và AI Credits.
               </p>
             </div>
 

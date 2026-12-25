@@ -274,7 +274,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
             onClick={() => router.navigate('/app')}
             className="min-h-[44px] px-2 flex items-center gap-1.5 text-xs text-[#93C5FD] hover:underline transition-colors cursor-pointer"
           >
-            <span>Vào không gian</span>
+            <span>Vào Workspace</span>
           </button>
         </div>
 
@@ -289,7 +289,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
         {oauthGuidanceError && (
           <div
             data-testid="google-oauth-guidance-alert"
-            className="mb-4 rounded-2xl bg-zinc-700/10 border border-zinc-500/30 p-3.5 text-xs text-zinc-200 shadow-lg backdrop-blur-md"
+            className="mb-4 rounded-2xl bg-[#101319] border border-white/15 p-3.5 text-xs text-zinc-200 shadow-lg"
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle size={18} className="text-zinc-300 shrink-0 mt-0.5" />
@@ -598,7 +598,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
             if (e.target === e.currentTarget) setShowForgotPasswordModal(false);
           }}
         >
-          <div className="relative w-full max-w-sm rounded-3xl border border-white/15 bg-neutral-900/95 p-6 shadow-2xl backdrop-blur-xl text-neutral-100">
+          <div className="relative w-full max-w-sm rounded-3xl border border-white/15 bg-[#101319] p-6 shadow-2xl text-neutral-100">
             <button
               type="button"
               data-testid="btn-close-forgot-modal"
@@ -660,7 +660,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                   type="submit"
                   disabled={isSendingForgotOtp}
                   data-testid="btn-submit-send-otp"
-                  className="w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs tracking-wide transition-all shadow-md active:scale-98 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs tracking-wide transition-all shadow-md active:scale-98 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSendingForgotOtp ? (
                     <>
@@ -710,7 +710,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                   type="submit"
                   disabled={isSendingForgotOtp}
                   data-testid="btn-submit-reset-password"
-                  className="w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs tracking-wide transition-all shadow-md active:scale-98 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 mt-2"
+                  className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs tracking-wide transition-all shadow-md active:scale-98 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 mt-2"
                 >
                   {isSendingForgotOtp ? (
                     <>

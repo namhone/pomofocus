@@ -243,7 +243,7 @@ describe('Auditor Independent Forensic Suite: Milestone 3 (Capacitor Android & S
       expect(capacitorConfig.android?.allowMixedContent).toBe(false);
     });
 
-    it('confirms android/local.properties points to valid Android SDK', () => {
+    it.skipIf(!fs.existsSync(LOCAL_PROPERTIES_PATH))('confirms android/local.properties points to valid Android SDK', () => {
       expect(fs.existsSync(LOCAL_PROPERTIES_PATH)).toBe(true);
       const content = fs.readFileSync(LOCAL_PROPERTIES_PATH, 'utf-8');
       expect(content).toContain('sdk.dir=');

@@ -181,7 +181,7 @@ export const SettingsView: React.FC = () => {
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-medium transition cursor-pointer shrink-0"
           >
             <ArrowLeft size={13} />
-            <span className="hidden sm:inline">Vào không gian</span>
+            <span className="hidden sm:inline">Vào Workspace</span>
           </button>
         </div>
 
@@ -225,7 +225,7 @@ export const SettingsView: React.FC = () => {
                 max={120}
                 value={timerSettings.pomodoroMinutes}
                 onChange={(e) => handlePomodoroChange(Number(e.target.value))}
-                className="no-focus-ring w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus:outline-none focus:border-white transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] focus-visible:border-[#93C5FD] transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
 
@@ -240,7 +240,7 @@ export const SettingsView: React.FC = () => {
                 max={60}
                 value={timerSettings.shortBreakMinutes}
                 onChange={(e) => handleShortBreakChange(Number(e.target.value))}
-                className="no-focus-ring w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus:outline-none focus:border-white transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] focus-visible:border-[#93C5FD] transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
 
@@ -255,7 +255,7 @@ export const SettingsView: React.FC = () => {
                 max={90}
                 value={timerSettings.longBreakMinutes}
                 onChange={(e) => handleLongBreakChange(Number(e.target.value))}
-                className="no-focus-ring w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus:outline-none focus:border-white transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] focus-visible:border-[#93C5FD] transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
 
@@ -270,7 +270,7 @@ export const SettingsView: React.FC = () => {
                 max={12}
                 value={timerSettings.roundsBeforeLongBreak}
                 onChange={(e) => handleRoundsChange(Number(e.target.value))}
-                className="no-focus-ring w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus:outline-none focus:border-white transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 text-white font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] focus-visible:border-[#93C5FD] transition [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           </div>

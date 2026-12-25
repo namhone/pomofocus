@@ -485,7 +485,7 @@ export const MediaWidget: React.FC = () => {
       {showPicker && (
         <div
           data-testid="media-station-picker-popover"
-          className="absolute inset-x-2 top-2 bottom-2 z-30 bg-neutral-950/95 backdrop-blur-xl border border-white/15 rounded-xl p-3.5 flex flex-col shadow-2xl animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
+          className="absolute inset-x-2 top-2 bottom-2 z-30 bg-[#171A21] border border-white/15 rounded-xl p-3.5 flex flex-col shadow-2xl animate-in fade-in zoom-in-95 duration-150 overflow-hidden"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 shrink-0">
@@ -644,7 +644,7 @@ export const MediaWidget: React.FC = () => {
                           data-testid={`btn-delete-fav-${fav.id}`}
                           onClick={(e) => handleDeleteFavorite(fav.id, e)}
                           title="Xóa khỏi danh sách yêu thích"
-                          className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-rose-400 p-0.5 transition cursor-pointer"
+                          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 text-zinc-400 hover:text-rose-400 p-0.5 transition cursor-pointer"
                         >
                           <Trash2 size={11} />
                         </button>

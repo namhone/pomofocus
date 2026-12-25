@@ -245,20 +245,46 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
             if (engineInstance) {
               engineInstance.syncFromSnapshot(payload);
             }
+            const syncedDailyProgress =
+              payload.dateKey === getVietnamTodayDateKey() &&
+              typeof payload.dailyProgress === 'number' &&
+              payload.dailyProgress >= get().dailyProgress
+                ? payload.dailyProgress
+                : undefined;
+            const syncedTodayMinutes =
+              syncedDailyProgress !== undefined && typeof payload.todayFocusMinutes === 'number'
+                ? payload.todayFocusMinutes
+                : undefined;
             set({
               phase: payload.phase,
               status: payload.status,
               currentRound: payload.currentRound,
               remainingMs: payload.remainingMs,
               linkedTaskId: payload.linkedTaskId ?? null,
-              linkedTaskTitle: payload.linkedTaskTitle ?? null
+              linkedTaskTitle: payload.linkedTaskTitle ?? null,
+              ...(syncedDailyProgress !== undefined ? { dailyProgress: syncedDailyProgress } : {}),
+              ...(syncedTodayMinutes !== undefined ? { todayFocusMinutes: syncedTodayMinutes } : {})
             });
+            if (syncedDailyProgress !== undefined && syncedTodayMinutes !== undefined && typeof window !== 'undefined' && window.localStorage) {
+              try {
+                localStorage.setItem(
+                  `pomodoro_daily_stats_${getVietnamTodayDateKey()}`,
+                  JSON.stringify({
+                    dailyProgress: syncedDailyProgress,
+                    todayFocusMinutes: syncedTodayMinutes
+                  })
+                );
+              } catch {}
+            }
             updateDocumentTitle(payload.remainingMs, payload.phase, payload.status, payload.linkedTaskTitle);
           }
         } else if (msg.type === 'REQUEST_CURRENT_STATE') {
           if (coordinatorInstance && coordinatorInstance.isLeader && engineInstance) {
             const snapshot = engineInstance.getSnapshot();
             snapshot.fromLeader = true;
+            snapshot.dailyProgress = get().dailyProgress;
+            snapshot.todayFocusMinutes = get().todayFocusMinutes;
+            snapshot.dateKey = getVietnamTodayDateKey();
             coordinatorInstance.broadcast({
               type: 'SYNC_STATE',
               payload: snapshot
@@ -432,6 +458,9 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
           if (get().isLeader && coordinatorInstance && engineInstance) {
             const snapshot = engineInstance.getSnapshot();
             snapshot.fromLeader = true;
+            snapshot.dailyProgress = get().dailyProgress;
+            snapshot.todayFocusMinutes = get().todayFocusMinutes;
+            snapshot.dateKey = getVietnamTodayDateKey();
             lastSyncTimestamp = snapshot.timestamp;
             coordinatorInstance.broadcast({ type: 'SYNC_STATE', payload: snapshot });
           }
@@ -462,7 +491,10 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
           .then((sessions) => {
             const pomodoros = sessions.filter((s) => s.phase === 'pomodoro');
             const count = pomodoros.length;
-            const minutes = pomodoros.reduce((sum, s) => sum + (s.durationMinutes || 25), 0);
+            const minutes = pomodoros.reduce(
+              (sum, s) => sum + (typeof s.durationMinutes === 'number' && s.durationMinutes >= 0 ? s.durationMinutes : 25),
+              0
+            );
             if (count >= get().dailyProgress) {
               set({ dailyProgress: count, todayFocusMinutes: minutes });
               try {
@@ -781,7 +813,10 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
           .then((sessions) => {
             const pomodoros = sessions.filter((s) => s.phase === 'pomodoro');
             const count = pomodoros.length;
-            const minutes = pomodoros.reduce((sum, s) => sum + (s.durationMinutes || 25), 0);
+            const minutes = pomodoros.reduce(
+              (sum, s) => sum + (typeof s.durationMinutes === 'number' && s.durationMinutes >= 0 ? s.durationMinutes : 25),
+              0
+            );
             set({ dailyProgress: count, todayFocusMinutes: minutes });
             try {
               localStorage.setItem(`pomodoro_daily_stats_${todayStr}`, JSON.stringify({

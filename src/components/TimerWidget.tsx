@@ -96,7 +96,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="timer-phase-announcement">
         {currentPhaseStyle.label}. Hiệp {currentRound} / {settings.roundsBeforeLongBreak}. {status === 'running' ? 'Đang chạy' : status === 'paused' ? 'Tạm dừng' : 'Chờ bắt đầu'}
       </span>
-      <div className={isEmbeddedInZen ? 'w-full rounded-[20px] border-t border-t-white/[0.24] border-x border-x-white/[0.10] border-b border-b-white/[0.05] bg-[rgba(12,15,22,0.45)] p-6 shadow-2xl backdrop-blur-2xl backdrop-saturate-[180%]' : 'w-full flex flex-col justify-between h-auto min-h-fit overflow-visible'}>
+      <div className={isEmbeddedInZen ? 'w-full rounded-[20px] border-t border-t-white/[0.24] border-x border-x-white/[0.10] border-b border-b-white/[0.05] bg-[#101319]/90 p-6 shadow-2xl' : 'w-full flex flex-col justify-between h-auto min-h-fit overflow-visible'}>
         {/* Header Indicators */}
         <div className="flex items-center justify-between gap-2 text-xs text-neutral-300 pt-1 pb-1.5 mb-2 select-none">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -336,7 +336,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
             data-testid="timer-celebration-toast"
             role="status"
             aria-live="polite"
-            className="w-full mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-zinc-700/20 border border-zinc-500/40 text-zinc-300 text-xs shadow-lg backdrop-blur-md animate-in fade-in duration-300"
+            className="w-full mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#171A21]/95 border border-white/15 text-zinc-200 text-xs shadow-lg animate-in fade-in duration-300"
           >
             <div className="flex items-center gap-1.5 font-medium truncate">
               <Sparkles size={13} className="text-zinc-300 shrink-0" />

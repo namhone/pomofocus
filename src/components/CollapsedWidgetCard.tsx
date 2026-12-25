@@ -179,11 +179,7 @@ export const CollapsedWidgetCard: React.FC<CollapsedWidgetCardProps> = ({ id, is
                 timerStart();
               }
             }}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-neutral-950 transition active:scale-95 cursor-pointer shadow-md ${
-              timerStatus === 'running'
-                ? 'bg-zinc-700 hover:bg-zinc-300 text-white'
-                : 'bg-zinc-700 hover:bg-zinc-300 text-white'
-            }`}
+            className="w-9 h-9 rounded-xl flex items-center justify-center font-bold bg-white hover:bg-zinc-200 text-zinc-950 transition active:scale-95 cursor-pointer shadow-md"
             title={timerStatus === 'running' ? 'Tạm dừng đồng hồ' : 'Bắt đầu đếm ngược'}
             aria-label={timerStatus === 'running' ? 'Tạm dừng' : 'Bắt đầu'}
           >
@@ -444,13 +440,13 @@ export const CollapsedWidgetCard: React.FC<CollapsedWidgetCardProps> = ({ id, is
     const currentPreset = BACKGROUND_PRESETS.find((p) => p.id === activePresetId);
     const effectLabel =
       ambientEffect === 'rain'
-        ? 'Mưa rơi 🌧️'
+        ? 'Mưa rơi'
         : ambientEffect === 'snow'
-        ? 'Tuyết rơi ❄️'
+        ? 'Tuyết rơi'
         : ambientEffect === 'sakura'
-        ? 'Hoa anh đào 🌸'
+        ? 'Hoa anh đào'
         : ambientEffect === 'fireflies'
-        ? 'Đom đóm ✨'
+        ? 'Đom đóm'
         : 'Tĩnh lặng';
 
     return (
@@ -465,7 +461,7 @@ export const CollapsedWidgetCard: React.FC<CollapsedWidgetCardProps> = ({ id, is
 
           <div className="min-w-0">
             <div className="text-xs font-bold text-white truncate max-w-[190px] sm:max-w-[260px]">
-              {currentPreset?.title || 'Không gian làm việc'}
+              {currentPreset?.title || 'Workspace'}
             </div>
             <div className="text-[11px] text-zinc-300/80 mt-0.5 truncate">
               Hiệu ứng: {effectLabel}
@@ -552,8 +548,8 @@ export const CollapsedWidgetCard: React.FC<CollapsedWidgetCardProps> = ({ id, is
               toggleCollapseWidget('calendar');
             }}
             className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-neutral-300 hover:text-white transition cursor-pointer"
-            title="Mở rộng lịch biểu"
-            aria-label="Mở rộng lịch biểu"
+            title="Mở rộng lịch"
+            aria-label="Mở rộng lịch"
           >
             <ArrowUpRight size={15} strokeWidth={1.5} className="text-zinc-400 group-hover:text-white transition-colors" />
           </button>

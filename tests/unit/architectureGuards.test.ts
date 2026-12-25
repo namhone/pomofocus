@@ -88,9 +88,14 @@ describe('Architecture & Discipline Guards — Anti-Localhost Bias & Multi-Tier 
     const envContent = fs.readFileSync(envPath, 'utf-8');
     expect(envContent).toContain('https://pomofocus-workspace.vercel.app');
     expect(envContent).toContain('VITE_APP_URL');
-
-    const dotEnvPath = path.join(rootDir, '.env');
-    const dotEnvContent = fs.readFileSync(dotEnvPath, 'utf-8');
-    expect(dotEnvContent).toContain('VITE_APP_URL=https://pomofocus-workspace.vercel.app');
   });
+
+  const dotEnvPath = path.join(rootDir, '.env');
+  it.skipIf(!fs.existsSync(dotEnvPath))(
+    'Test 4b (gitignored local .env): VITE_APP_URL trỏ về pomofocus-workspace',
+    () => {
+      const dotEnvContent = fs.readFileSync(dotEnvPath, 'utf-8');
+      expect(dotEnvContent).toContain('VITE_APP_URL=https://pomofocus-workspace.vercel.app');
+    }
+  );
 });

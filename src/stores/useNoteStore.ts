@@ -30,6 +30,7 @@ interface NoteStoreState {
 }
 
 const perNoteDebounceTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+const pendingNoteSaves = new Map<string, Promise<void>>();
 
 function clearNoteDebounce(noteId: string) {
   if (perNoteDebounceTimers[noteId]) {
@@ -353,15 +354,24 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     const targetId = id || get().activeNoteId;
     if (!targetId) return;
 
+    // Blur, autosave and explicit save can all arrive while a request is pending.
+    const pending = pendingNoteSaves.get(targetId);
+    if (pending) {
+      await pending;
+      return get().saveNow(targetId);
+    }
+
+    const saving = (async () => {
+
     clearNoteDebounce(targetId);
 
     const note = get().notes.find((n) => n.id === targetId);
     if (!note) return;
+    const ownerId = useAuthStore.getState().user?.id || 'guest';
+    const isCurrentNote = () => (useAuthStore.getState().user?.id || 'guest') === ownerId &&
+      get().notes.some((n) => n.id === targetId);
 
-    const dirty: NoteDirtyFields = get().dirtyFieldsByNoteId[targetId] || {
-      title: true,
-      contentMarkdown: true
-    };
+    const dirty: NoteDirtyFields = get().dirtyFieldsByNoteId[targetId] || {};
     const baseUpdatedAt = get().baseUpdatedAtByNoteId[targetId] ?? 0;
     const baseSnapshot = get().baseSnapshotsByNoteId[targetId];
 
@@ -378,6 +388,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
     try {
       const existingLocal = await db.notes.get(targetId);
+      if (!isCurrentNote()) return;
 
       // Local multi-tab conflict check against IndexedDB before writing
       if (existingLocal && baseUpdatedAt > 0 && existingLocal.updatedAt > baseUpdatedAt) {
@@ -429,6 +440,13 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
           nextUpdatedAt,
           baseSnapshot
         );
+        if (!isCurrentNote()) return;
+
+        if (cloudRes.status === 'offline') {
+          // Keep the dirty patch for retry; a local write is not a cloud acknowledgement.
+          set({ saveStatus: 'error' });
+          return;
+        }
 
         if (cloudRes.status === 'conflict') {
           set((state) => ({
@@ -456,12 +474,23 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       }
 
       set((state) => {
+        const current = state.notes.find((n) => n.id === targetId);
+        if (!current) return state;
+        // A completed request acknowledges its snapshot, not subsequent typing.
+        const currentDirty = state.dirtyFieldsByNoteId[targetId] || {};
+        const remainingDirty: NoteDirtyFields = {
+          ...(currentDirty.title && (!dirty.title || current.title !== note.title) ? { title: true } : {}),
+          ...(currentDirty.contentMarkdown && (!dirty.contentMarkdown || current.contentMarkdown !== note.contentMarkdown)
+            ? { contentMarkdown: true } : {})
+        };
         const nextDirtyMap = { ...state.dirtyFieldsByNoteId };
         delete nextDirtyMap[targetId];
+        const hasRemainingChanges = !!(remainingDirty.title || remainingDirty.contentMarkdown);
+        if (hasRemainingChanges) nextDirtyMap[targetId] = remainingDirty;
         const nextConflicts = { ...state.conflictsByNoteId };
         delete nextConflicts[targetId];
         return {
-          saveStatus: 'saved',
+          saveStatus: hasRemainingChanges ? 'saving' : 'saved',
           dirtyFieldsByNoteId: nextDirtyMap,
           conflictsByNoteId: nextConflicts,
           baseUpdatedAtByNoteId: {
@@ -475,7 +504,11 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
               contentMarkdown: syncedNote.contentMarkdown
             }
           },
-          notes: state.notes.map((n) => (n.id === targetId ? syncedNote : n))
+          notes: state.notes.map((n) => (n.id === targetId ? {
+            ...syncedNote,
+            ...(remainingDirty.title ? { title: current.title } : {}),
+            ...(remainingDirty.contentMarkdown ? { contentMarkdown: current.contentMarkdown } : {})
+          } : n))
         };
       });
 
@@ -490,6 +523,13 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     } catch (err) {
       console.error('Lỗi khi lưu ghi chú vào IndexedDB:', err);
       set({ saveStatus: 'error' });
+    }
+    })();
+    pendingNoteSaves.set(targetId, saving);
+    try {
+      await saving;
+    } finally {
+      if (pendingNoteSaves.get(targetId) === saving) pendingNoteSaves.delete(targetId);
     }
   },
 
@@ -529,8 +569,15 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     set((state) => {
       const nextConflicts = { ...state.conflictsByNoteId };
       delete nextConflicts[noteId];
+      const dirty = state.dirtyFieldsByNoteId[noteId] || {};
+      const localDraft = state.notes.find((n) => n.id === noteId) || conflict.localNote;
       return {
         conflictsByNoteId: nextConflicts,
+        notes: state.notes.map((n) => n.id === noteId ? {
+          ...conflict.remoteNote,
+          ...(dirty.title ? { title: localDraft.title } : {}),
+          ...(dirty.contentMarkdown ? { contentMarkdown: localDraft.contentMarkdown } : {})
+        } : n),
         baseUpdatedAtByNoteId: {
           ...state.baseUpdatedAtByNoteId,
           [noteId]: conflict.remoteNote.updatedAt
@@ -544,7 +591,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
         },
         dirtyFieldsByNoteId: {
           ...state.dirtyFieldsByNoteId,
-          [noteId]: { title: true, contentMarkdown: true }
+          [noteId]: dirty
         }
       };
     });
@@ -640,10 +687,20 @@ if (typeof window !== 'undefined') {
     }
 
     if (payload.action === 'delete' && payload.noteId) {
+      clearNoteDebounce(payload.noteId);
       useNoteStore.setState((s) => {
         const remaining = s.notes.filter((n) => n.id !== payload.noteId);
+        const dirtyFieldsByNoteId = { ...s.dirtyFieldsByNoteId };
+        const baseUpdatedAtByNoteId = { ...s.baseUpdatedAtByNoteId };
+        const baseSnapshotsByNoteId = { ...s.baseSnapshotsByNoteId };
+        const conflictsByNoteId = { ...s.conflictsByNoteId };
+        delete dirtyFieldsByNoteId[payload.noteId];
+        delete baseUpdatedAtByNoteId[payload.noteId];
+        delete baseSnapshotsByNoteId[payload.noteId];
+        delete conflictsByNoteId[payload.noteId];
         return {
           notes: remaining,
+          dirtyFieldsByNoteId, baseUpdatedAtByNoteId, baseSnapshotsByNoteId, conflictsByNoteId,
           activeNoteId: s.activeNoteId === payload.noteId ? remaining[0]?.id || null : s.activeNoteId
         };
       });

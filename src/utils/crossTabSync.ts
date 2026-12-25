@@ -20,7 +20,7 @@ let initialized = false;
 let channel: BroadcastChannel | null = null;
 
 function recordSeen(msg: CrossTabSyncMessage): boolean {
-  const key = `${msg.type}:${msg.tabId}:${msg.timestamp}:${JSON.stringify(msg.payload)?.slice(0, 80) || ''}`;
+  const key = `${msg.type}:${msg.tabId}:${msg.timestamp}:${JSON.stringify(msg.payload) || ''}`;
   if (seenMessageKeys.has(key)) return false;
   seenMessageKeys.add(key);
   if (seenMessageKeys.size > 200) {

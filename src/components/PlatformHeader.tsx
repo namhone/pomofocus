@@ -214,10 +214,10 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
   }, [isMobileMenuOpen, isUserDropdownOpen, isGuestMenuOpen]);
 
   const navItems = [
-    { path: '/app', label: 'Không gian', icon: Layout, testId: 'header-nav-app' },
+    { path: '/app', label: 'Workspace', icon: Layout, testId: 'header-nav-app' },
     { path: '/billing', label: 'Bảng giá', icon: CreditCard, testId: 'header-nav-billing' },
     { path: '/rooms', label: 'Phòng học', icon: Users, testId: 'header-nav-rooms' },
-    { path: '/calendar', label: 'Lịch biểu', icon: Calendar, testId: 'header-nav-calendar' },
+    { path: '/calendar', label: 'Lịch', icon: Calendar, testId: 'header-nav-calendar' },
     { path: '/dashboard', label: 'Thống kê', icon: BarChart3, testId: 'header-nav-dashboard' },
     { path: '/download', label: 'Tải app', icon: Download, testId: 'header-nav-download' },
     { path: '/help', label: 'Trợ giúp', icon: HelpCircle, testId: 'header-nav-help' },
@@ -489,6 +489,13 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             <button
               type="button"
               data-testid="header-ai-btn"
+              aria-label={
+                isVipOrOwner
+                  ? 'Đặc quyền Chủ sở hữu: Credits vô hạn'
+                  : isWorkspace
+                    ? 'Mở Trợ lý AI Companion'
+                    : 'Xem số dư và nạp AI Credits'
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 if (isWorkspace) {
@@ -521,7 +528,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               className="hidden md:flex items-center gap-1.5 min-h-[44px] h-11 px-4 rounded-full bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-semibold text-xs transition active:scale-95 cursor-pointer shadow-sm shrink-0 whitespace-nowrap"
             >
               <Layout size={13} className="shrink-0" />
-              <span className="inline">Mở bản web</span>
+              <span className="inline">Mở Workspace</span>
             </button>
           )}
 
@@ -777,7 +784,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           >
             <div className="flex items-center gap-2.5">
               <Layout size={16} className={currentPath === '/app' ? 'text-white' : 'text-zinc-400'} />
-              <span>Tổng quan Portal</span>
+              <span>Tổng quan</span>
             </div>
             {currentPath === '/app' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
@@ -939,7 +946,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             role="dialog"
             aria-modal="true"
             aria-labelledby="logout-dialog-title"
-            className="relative max-w-sm w-full rounded-3xl border border-white/[0.1] bg-zinc-950/92 backdrop-blur-2xl p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15),0_24px_64px_rgba(0,0,0,0.6)] text-left select-none animate-in zoom-in-95 duration-150"
+            className="relative max-w-sm w-full rounded-3xl border border-white/15 bg-[#101319] p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15),0_24px_64px_rgba(0,0,0,0.6)] text-left select-none animate-in zoom-in-95 duration-150"
           >
             <div className="w-11 h-11 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-4">
               <LogOut size={20} className="-translate-y-[0.5px]" />
@@ -1004,7 +1011,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             role="dialog"
             aria-modal="true"
             aria-label="Tài khoản và menu tiện ích khách"
-            className="fixed bottom-0 left-0 right-0 sm:bottom-auto sm:top-16 sm:right-6 sm:left-auto sm:w-84 z-[100] bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col gap-3 animate-in slide-in-from-bottom sm:slide-in-from-top-2 duration-200 select-none"
+            className="fixed bottom-0 left-0 right-0 sm:bottom-auto sm:top-16 sm:right-6 sm:left-auto sm:w-80 z-[100] bg-[#101319] border border-white/15 rounded-t-3xl sm:rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col gap-3 animate-in slide-in-from-bottom sm:slide-in-from-top-2 duration-200 select-none"
           >
             {/* Mobile Drag Indicator */}
             <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-1 sm:hidden cursor-pointer" onClick={() => setIsGuestMenuOpen(false)} />

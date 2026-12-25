@@ -382,9 +382,9 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         data-testid={`widget-container-${id}`}
         aria-label={widget.title}
         style={{
-          backgroundColor: isEcoMode ? 'rgba(12, 12, 14, 0.96)' : `rgba(9, 9, 11, ${scrim})`,
-          backdropFilter: isEcoMode ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
-          WebkitBackdropFilter: isEcoMode ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
+          backgroundColor: 'rgba(14, 17, 23, 0.96)',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
           ...(glassSettings.preset === 'high_contrast'
             ? {
                 borderTopColor: 'rgba(255, 255, 255, 0.45)',
@@ -397,8 +397,8 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         className={isCenteredModal ? `pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-lg z-50 max-h-[85vh] rounded-[20px] border-t border-t-white/25 border-b border-b-white/5 border-x border-x-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.37),inset_0_1px_1px_0_rgba(255,255,255,0.18)] overflow-hidden flex flex-col touch-pan-y ${className}` : `pointer-events-auto w-full max-w-xl mx-auto mb-5 rounded-[20px] border-t border-t-white/25 border-b border-b-white/5 border-x border-x-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.37),inset_0_1px_1px_0_rgba(255,255,255,0.18)] overflow-hidden flex flex-col touch-pan-y ${className}`}
       >
         {/* Mobile Header Bar */}
-        <div className="h-10 flex items-center justify-between px-3.5 border-b border-white/[0.08] bg-white/[0.02] select-none touch-pan-y">
-          <h2 className="text-[13px] font-medium text-neutral-200 tracking-tight">
+        <div className="h-10 flex items-center justify-between gap-2 px-3.5 border-b border-white/[0.08] bg-white/[0.02] select-none touch-pan-y">
+          <h2 className="min-w-0 truncate text-[13px] font-medium text-neutral-200 tracking-tight">
             {displayTitle}
           </h2>
           <div className="flex items-center gap-1">
@@ -615,11 +615,9 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         minHeight: id === 'timer' && !isCollapsed ? `${currentHeight}px` : undefined,
         maxHeight: id === 'timer' && !isCollapsed ? '520px' : undefined,
         zIndex: widget.zIndex,
-        backgroundColor: disableBlur
-          ? 'rgba(12, 14, 18, 0.96)'
-          : `rgba(12, 14, 18, ${scrim})`,
-        backdropFilter: disableBlur ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
-        WebkitBackdropFilter: disableBlur ? 'none' : `blur(${glassSettings.blur}px) saturate(180%)`,
+        backgroundColor: 'rgba(14, 17, 23, 0.96)',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
         ...(glassSettings.preset === 'high_contrast'
           ? {
               borderTopColor: 'rgba(255, 255, 255, 0.45)',
@@ -661,12 +659,12 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       >
         <div className="flex min-w-0 items-center gap-2">
           <GripHorizontal size={13} strokeWidth={1.5} className={`shrink-0 ${widget.isLocked ? 'text-zinc-400' : isLayoutEditMode ? 'text-zinc-300' : isActiveWindow ? 'text-zinc-300' : 'text-neutral-500'}`} />
-          <h2 className={`${density === 'compact' ? 'text-xs' : 'text-[13px]'} ${isActiveWindow ? 'font-semibold text-[#ECEFF4]' : 'font-medium text-neutral-300'} tracking-tight`}>
+          <h2 className={`truncate ${density === 'compact' ? 'text-xs' : 'text-[13px]'} ${isActiveWindow ? 'font-semibold text-[#ECEFF4]' : 'font-medium text-neutral-300'} tracking-tight`}>
             {displayTitle}
           </h2>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1" data-no-drag="true">
+        <div className="relative z-30 flex shrink-0 items-center gap-1" data-no-drag="true">
           {isLayoutEditMode && (
             <button
               type="button"
@@ -780,7 +778,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       {!isCollapsed && widget.resizable && !widget.isLocked && (
         <>
           {[
-            { direction: 'n', classes: 'left-5 right-28 -top-1 h-2 cursor-n-resize' },
+            { direction: 'n', classes: 'left-5 right-36 -top-1 h-2 cursor-n-resize' },
             { direction: 's', classes: '-bottom-1 left-5 right-5 h-2 cursor-s-resize' },
             { direction: 'e', classes: '-right-1 top-10 bottom-5 w-2 cursor-e-resize' },
             { direction: 'w', classes: '-left-1 top-5 bottom-5 w-2 cursor-w-resize' },

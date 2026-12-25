@@ -2,6 +2,7 @@ import '../styles/satellitePages.css';
 import React, { useState } from 'react';
 import { useRouter } from '../services/router';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import { HelpQuickStart } from './HelpQuickStart';
 import {
   HelpCircle,
   Keyboard,
@@ -27,7 +28,7 @@ const FAQS = [
   },
   {
     q: 'Gói Free và PRO khác nhau như thế nào?',
-    a: 'Bạn có thể bắt đầu với gói Free. Gói PRO có các lựa chọn tháng, năm hoặc trọn đời; giá và quyền lợi hiện hành được công bố tại trang /billing. Đăng ký tài khoản không tự động cấp PRO miễn phí.'
+    a: 'Trong giai đoạn Demo Beta hiện tại, tài khoản mới đăng ký qua Email hoặc Google được tự động kích hoạt 3 năm PRO miễn phí. Giá và quyền lợi hiện hành được công bố tại trang /billing.'
   },
   {
     q: 'Tôi có thể tải lên video hoặc hình nền cá nhân không?',
@@ -67,9 +68,11 @@ export const HelpView: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-2xl">
-            Nắm vững phương pháp Pomodoro, phím tắt thao tác nhanh và cách khai thác tối đa không gian học tập.
+            Nắm vững phương pháp Pomodoro, phím tắt thao tác nhanh và cách khai thác tối đa Workspace.
           </p>
         </div>
+
+        <HelpQuickStart />
 
         {/* Keyboard Shortcuts */}
         <div className="p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-zinc-900/40 space-y-4">

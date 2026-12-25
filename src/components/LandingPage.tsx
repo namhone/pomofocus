@@ -71,9 +71,9 @@ export const LandingPage: React.FC = () => {
           <button
             type="button"
             onClick={() => router.navigate('/app')}
-            className="w-full sm:w-auto min-h-[48px] px-8 py-3.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(96,165,250,0.22)] active:scale-[0.98]"
+            className="w-full sm:w-auto min-h-[48px] px-8 py-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(255,255,255,0.12)] active:scale-[0.98]"
           >
-            <span className="whitespace-nowrap">Bắt đầu học ngay</span>
+            <span className="whitespace-nowrap">Mở Workspace</span>
             <ArrowRight size={15} className="shrink-0" />
           </button>
           
@@ -128,7 +128,7 @@ export const LandingPage: React.FC = () => {
               {/* Floating Demo Widgets Center */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 my-auto">
                 {/* Clock Card with SVG Progress Arc */}
-                <div className="rounded-2xl border border-[#2A303C] bg-[#171A21]/95 backdrop-blur-2xl p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_rgba(0,0,0,0.45)] text-center w-64 flex flex-col items-center">
+                <div className="rounded-2xl border border-white/10 bg-[#101319]/95 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_rgba(0,0,0,0.45)] text-center w-64 flex flex-col items-center">
                   <div className="text-[10px] font-semibold text-[#A1A9B8] mb-2">
                     Hiệp tập trung #1
                   </div>
@@ -158,7 +158,7 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 {/* Sounds & Ambient Card */}
-                <div className="rounded-2xl border border-[#2A303C] bg-[#171A21]/90 backdrop-blur-xl p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] w-56 text-left hidden md:block">
+                <div className="rounded-2xl border border-white/10 bg-[#101319]/95 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] w-56 text-left hidden md:block">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#ECEFF4] mb-2">
                     <span>Âm thanh nền</span>
                     <span className="text-[10px] text-[#34D399] font-medium">Đang phát</span>
@@ -180,9 +180,9 @@ export const LandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => router.navigate('/app')}
-                  className="min-h-[44px] px-4 py-2 rounded-lg bg-[#29303D] hover:bg-[#29303D]/80 border border-[#5F697A]/60 text-[#ECEFF4] font-medium transition cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#ECEFF4] font-medium transition cursor-pointer"
                 >
-                  Khám phá toàn bộ không gian làm việc
+                  Khám phá Workspace
                 </button>
               </div>
             </div>
@@ -274,7 +274,7 @@ export const LandingPage: React.FC = () => {
               <Calendar size={20} strokeWidth={1.5} />
             </div>
             <h4 className="text-sm font-semibold text-[#ECEFF4] mb-1.5 text-balance">
-              Lịch học Time-Blocking
+              Lịch time-blocking
             </h4>
             <p className="text-xs text-[#A1A9B8] leading-relaxed font-normal text-pretty">
               Lập thời gian biểu theo Ngày / Tuần từ 06:00 đến 23:00. Liên kết trực tiếp từng phiên học với nhiệm vụ Pomodoro tương ứng.
@@ -316,7 +316,7 @@ export const LandingPage: React.FC = () => {
               Chọn không gian &amp; đặt mục tiêu
             </h3>
             <p className="text-xs text-[#A1A9B8] leading-relaxed font-normal text-pretty">
-              Mở không gian làm việc, chọn hình nền yêu thích từ bộ sưu tập tinh tuyển và thêm việc cần làm vào bảng&nbsp;nhiệm&nbsp;vụ.
+              Mở Workspace, chọn hình nền yêu thích từ bộ sưu tập tinh tuyển và thêm việc cần làm vào bảng&nbsp;nhiệm&nbsp;vụ.
             </p>
           </div>
 
@@ -349,10 +349,9 @@ export const LandingPage: React.FC = () => {
           <button
             type="button"
             onClick={() => router.navigate('/app')}
-            className="min-h-[48px] px-6 py-3 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs tracking-wide transition-all duration-200 cursor-pointer inline-flex items-center gap-2 shadow-[0_8px_28px_rgba(96,165,250,0.22)] active:scale-[0.98]"
+            className="min-h-[44px] px-4 py-2 text-[#93C5FD] hover:text-white font-semibold text-xs tracking-wide transition-colors cursor-pointer inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
           >
-            <span className="whitespace-nowrap">Mở không gian học tập ngay</span>
-            <ArrowRight size={14} className="shrink-0" />
+            <span className="whitespace-nowrap">Mở Workspace →</span>
           </button>
         </div>
       </section>
@@ -403,7 +402,7 @@ export const LandingPage: React.FC = () => {
               onClick={() => router.navigate('/app')}
               className="w-full min-h-[48px] py-3 rounded-xl border-[1.5px] border-[#5F697A] bg-transparent hover:bg-[#29303D] text-[#ECEFF4] text-xs font-semibold transition cursor-pointer"
             >
-              Vào học ngay
+              Mở Workspace
             </button>
           </div>
 
@@ -450,7 +449,7 @@ export const LandingPage: React.FC = () => {
               type="button"
               data-testid="landing-cta-upgrade-pricing"
               onClick={() => router.navigate('/billing')}
-              className="w-full min-h-[48px] py-3 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-bold transition cursor-pointer shadow-[0_8px_24px_rgba(96,165,250,0.22)]"
+              className="w-full min-h-[48px] py-3 rounded-xl border-[1.5px] border-[#60A5FA]/60 bg-[#60A5FA]/10 hover:bg-[#60A5FA]/20 text-[#93C5FD] text-xs font-bold transition cursor-pointer"
             >
               Nâng cấp PRO
             </button>
@@ -532,9 +531,9 @@ export const LandingPage: React.FC = () => {
         <button
           type="button"
           onClick={() => router.navigate('/app')}
-          className="min-h-[48px] px-8 py-3.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs tracking-wide transition-all duration-200 cursor-pointer inline-flex items-center gap-2 shadow-[0_8px_28px_rgba(96,165,250,0.22)] active:scale-[0.98]"
+          className="min-h-[48px] px-8 py-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs tracking-wide transition-all duration-200 cursor-pointer inline-flex items-center gap-2 shadow-[0_8px_28px_rgba(255,255,255,0.12)] active:scale-[0.98]"
         >
-          <span className="whitespace-nowrap">Mở không gian học tập</span>
+          <span className="whitespace-nowrap">Mở Workspace</span>
           <ArrowRight size={14} className="shrink-0" />
         </button>
       </section>

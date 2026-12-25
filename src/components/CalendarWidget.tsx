@@ -121,10 +121,10 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
                 !hourBlock ? 'cursor-pointer hover:bg-white/[0.04]' : ''
               } ${
                 isCurrent
-                  ? 'bg-zinc-950/30 border-zinc-500/40'
+                  ? 'bg-white/[0.07] border-zinc-400/50'
                   : hourBlock
-                  ? 'bg-black/25 border-white/10'
-                  : 'bg-white/[0.02] border-white/[0.04] hover:border-white/[0.08]'
+                  ? 'bg-white/[0.04] border-white/[0.08]'
+                  : 'bg-white/[0.04] border-white/[0.08] hover:border-white/20'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -149,10 +149,11 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
                       <button
                         type="button"
                         onClick={() => handleToggleComplete(hourBlock)}
-                        className={`w-4 h-4 rounded flex items-center justify-center transition cursor-pointer shrink-0 ${
+                        aria-label={hourBlock.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu đã xong'}
+                        className={`w-4 h-4 rounded flex items-center justify-center transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
                           hourBlock.completed
-                            ? 'bg-zinc-700 text-white'
-                            : 'border border-neutral-600 bg-neutral-800'
+                            ? 'bg-zinc-200 text-zinc-950'
+                            : 'border border-neutral-600 hover:border-neutral-400 bg-neutral-800'
                         }`}
                       >
                         {hourBlock.completed && <Check size={11} strokeWidth={1.5} />}
@@ -182,13 +183,14 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
                           if (Boolean(e.nativeEvent?.isComposing || (e as any).isComposing)) return;
                           if (e.key === 'Enter') handleAddBlock(hour);
                         }}
-                        className="flex-1 text-xs px-2 py-0.5 rounded bg-black/40 border border-white/15 text-white focus:outline-none"
+                        className="flex-1 text-xs px-2 py-0.5 rounded bg-zinc-900 border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] focus-visible:border-[#93C5FD]"
                       />
                       {tasks.length > 0 && (
                         <select
+                          aria-label="Chọn công việc liên kết"
                           value={selectedTaskId}
                           onChange={(e) => setSelectedTaskId(e.target.value)}
-                          className="text-[10px] bg-black/40 border border-white/15 rounded px-1.5 py-1 text-neutral-300 max-w-[90px] truncate"
+                          className="text-[10px] bg-zinc-900 border border-white/15 rounded px-1.5 py-1 text-neutral-200 max-w-[90px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]"
                         >
                           <option value="">Gắn task</option>
                           {tasks.map((t) => (
@@ -201,7 +203,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
                       <button
                         type="button"
                         onClick={() => handleAddBlock(hour)}
-                        className="text-[10px] px-2 py-0.5 rounded bg-zinc-700 text-white font-medium"
+                        className="text-[10px] px-2 py-0.5 rounded bg-white hover:bg-zinc-200 text-zinc-950 font-semibold cursor-pointer"
                       >
                         Lưu
                       </button>
@@ -233,7 +235,9 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteBlock(hourBlock.id)}
-                        className="p-1 rounded text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                        aria-label="Xóa khung giờ"
+                        title="Xóa khung giờ"
+                        className="p-1 rounded text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                       >
                         <Trash2 size={12} />
                       </button>

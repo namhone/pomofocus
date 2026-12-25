@@ -249,14 +249,14 @@ export const AiCompanionWidget: React.FC = () => {
       <div
         data-testid="ai-companion-drawer"
         aria-hidden={!isOpen}
-        className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-[80] w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full bg-zinc-950/95 backdrop-blur-2xl border-l border-zinc-800 shadow-[-20px_0_50px_rgba(0,0,0,0.6)] flex flex-col will-change-transform transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-[80] w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full bg-[#101319]/[0.97] border-l border-zinc-800 shadow-[-20px_0_50px_rgba(0,0,0,0.6)] flex flex-col will-change-transform transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           isOpen
             ? 'translate-x-0 opacity-100 pointer-events-auto'
             : 'translate-x-full opacity-0 pointer-events-none invisible'
         }`}
       >
       {/* 1. Header 1 Hàng Ngang Tinh Gọn (Tránh chèn ép, đảm bảo khoảng cách thông thoáng) */}
-      <div className="h-14 px-3 sm:px-4 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-950/80 shrink-0 gap-2.5">
+      <div className="h-14 px-3 sm:px-4 flex items-center justify-between border-b border-zinc-800/80 bg-[#101319] shrink-0 gap-2.5">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <div className="relative shrink-0">
             <div className="w-7 h-7 rounded-xl bg-zinc-800 border border-zinc-700/80 flex items-center justify-center text-white shadow-sm">
@@ -349,7 +349,7 @@ export const AiCompanionWidget: React.FC = () => {
       {showHistoryDropdown && (
         <div
           data-testid="ai-history-dropdown"
-          className="absolute top-14 right-3 w-72 rounded-2xl border border-zinc-800 bg-zinc-950/95 backdrop-blur-2xl p-2.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 space-y-1.5"
+          className="absolute top-14 right-3 w-72 rounded-2xl border border-zinc-800 bg-[#171A21] p-2.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 space-y-1.5"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-zinc-800 text-xs font-semibold text-zinc-300">
             <span className="flex items-center gap-1.5">
@@ -399,7 +399,7 @@ export const AiCompanionWidget: React.FC = () => {
                       e.stopPropagation();
                       deleteSession(sess.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-zinc-400 hover:text-rose-400 transition cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 p-1 text-zinc-400 hover:text-rose-400 transition cursor-pointer"
                     title="Xóa phiên này"
                   >
                     <Trash2 size={13} />
@@ -475,25 +475,25 @@ export const AiCompanionWidget: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Chân phản hồi AI: Cụm nút hành động tinh tế nằm gọn ở góc dưới */}
-                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-white/[0.06] text-[11px] text-zinc-400">
-                      <div className="flex items-center gap-2">
+                    {/* Chân phản hồi AI: tách dòng nút hành động và minh bạch pháp lý để không bó chữ */}
+                    <div className="flex flex-col gap-1.5 pt-2.5 mt-2.5 border-t border-white/[0.06] text-[11px] text-zinc-400">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {/* Nút Sao chép */}
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.id, msg.content)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer"
+                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer whitespace-nowrap shrink-0"
                           title="Sao chép câu trả lời"
                           aria-label="Sao chép vào bộ nhớ tạm"
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check size={11} className="text-zinc-300" />
+                              <Check size={11} className="text-zinc-300 shrink-0" />
                               <span className="text-[10px] text-zinc-300">Đã chép</span>
                             </>
                           ) : (
                             <>
-                              <Copy size={11} />
+                              <Copy size={11} className="shrink-0" />
                               <span className="text-[10px]">Sao chép</span>
                             </>
                           )}
@@ -504,17 +504,17 @@ export const AiCompanionWidget: React.FC = () => {
                           type="button"
                           data-testid="ai-insert-note-btn"
                           onClick={() => handleInsertToNote(msg.content, msg.id)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer"
+                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer whitespace-nowrap shrink-0"
                           title="Chèn nội dung giải đáp này vào ghi chú đang mở"
                         >
                           {insertedNoteId === msg.id ? (
                             <>
-                              <Check size={11} className="text-zinc-300" />
+                              <Check size={11} className="text-zinc-300 shrink-0" />
                               <span className="text-[10px] text-zinc-300">Đã chèn vào ghi chú</span>
                             </>
                           ) : (
                             <span className="text-[10px] flex items-center gap-1">
-                              <Pin size={10} className="stroke-[1.5]" />
+                              <Pin size={10} className="stroke-[1.5] shrink-0" />
                               Chèn vào ghi chú
                             </span>
                           )}
@@ -523,9 +523,9 @@ export const AiCompanionWidget: React.FC = () => {
 
                       {/* Minh bạch AI (Luật 134/2025/QH15 Điều 11 & NĐ 142/2026/NĐ-CP) */}
                       {msg.role === 'assistant' && (
-                        <div className="flex items-center gap-2 text-[10px] text-zinc-300 font-sans flex-wrap">
+                        <div className="flex items-center gap-x-2 gap-y-0.5 text-[10px] text-zinc-400 font-sans flex-wrap pl-1">
                           <span className="inline-flex items-center gap-1 text-zinc-400">
-                            <Sparkles size={10} className="text-zinc-400 stroke-[1.5]" />
+                            <Sparkles size={10} className="text-zinc-400 stroke-[1.5] shrink-0" />
                             Nội dung do AI tạo (Luật 134/2025/QH15)
                           </span>
                           {typeof msg.creditsUsed === 'number' && msg.creditsUsed > 0 && (
@@ -667,7 +667,7 @@ export const AiCompanionWidget: React.FC = () => {
       </div>
 
       {/* 4. Khung Nhập Liệu & Đính Kèm File (Liquid Glass Unified Capsule) */}
-      <div className="relative z-10 p-3 pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] bg-zinc-950/60 backdrop-blur-xl border-t border-white/5 shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
+      <div className="relative z-10 p-3 pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] bg-[#171A21] border-t border-white/5 shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
         {/* File Preview Pill nếu có file được chọn */}
         {selectedFile && (
           <div className="mb-2 p-2 rounded-xl bg-zinc-900 border border-zinc-500/40 flex items-center justify-between text-xs text-zinc-200">
@@ -733,7 +733,7 @@ export const AiCompanionWidget: React.FC = () => {
             }
             handleSend('chat');
           }}
-          className="w-full flex items-center gap-2 bg-zinc-900/80 border border-white/10 focus-within:border-white/25 focus-within:ring-1 focus-within:ring-white/10 rounded-2xl px-3 py-1.5 shadow-xl transition-all duration-200"
+          className="w-full flex items-center gap-2 bg-zinc-900/90 border border-white/10 focus-within:ring-2 focus-within:ring-[#93C5FD]/70 focus-within:border-[#93C5FD]/60 rounded-2xl px-3 py-1.5 shadow-xl transition-all duration-200"
         >
           {/* Nút Ghim Đính Kèm File */}
           <button
@@ -764,7 +764,7 @@ export const AiCompanionWidget: React.FC = () => {
             onKeyDown={handleKeyDown}
             placeholder={
               aiCreditsBalance < 1
-                ? 'Hết điểm AI Credits. Bấm để nạp thêm...'
+                ? 'Hết AI Credits. Bấm để nạp thêm...'
                 : selectedFile
                 ? `Yêu cầu phân tích "${selectedFile.name}"... (Shift+Enter xuống dòng)`
                 : 'Nhập câu hỏi bài tập, khái niệm cần giải thích... (Shift+Enter để xuống dòng)'

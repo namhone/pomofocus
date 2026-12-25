@@ -102,9 +102,9 @@ export const MobileSubViewLayout: React.FC<MobileSubViewLayoutProps> = ({
                   type="button"
                   data-testid="mobile-subview-workspace-btn"
                   onClick={() => router.navigate('/app')}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer"
-                  title="Vào không gian học"
-                  aria-label="Vào không gian học"
+                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer"
+                  title="Vào Workspace"
+                  aria-label="Vào Workspace"
                 >
                   <Layout size={16} />
                 </button>

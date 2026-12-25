@@ -310,7 +310,7 @@ export const StudyRoomLobby: React.FC = () => {
       <div className="satellite-content w-full max-w-5xl mx-auto px-4 py-5 sm:py-10 flex flex-col justify-start">
         {/* Hero Header (Monochrome Stealth) */}
         <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.05] backdrop-blur-xl border border-white/15 border-t-white/25 text-zinc-300 text-[11px] font-medium mb-3 whitespace-nowrap shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#101319] border border-white/10 text-zinc-300 text-[11px] font-medium mb-3 whitespace-nowrap shadow-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span>Phòng học trực tuyến</span>
             <span className="border-l border-white/10 pl-2 text-[10px] text-zinc-400">Beta</span>
@@ -327,7 +327,7 @@ export const StudyRoomLobby: React.FC = () => {
         {/* Action Grid: Tạo phòng & Tham gia phòng (Apple Liquid Glass Monochrome) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 mb-8 sm:mb-10">
           {/* Box 1: Tạo phòng mới */}
-          <div className="pomo-glass p-5 sm:p-6 rounded-3xl bg-zinc-950/50 backdrop-blur-2xl border border-white/12 border-t-white/25 shadow-[0_8px_32px_rgba(0,0,0,0.37)] flex flex-col justify-between relative overflow-hidden group hover:border-white/20 transition">
+          <div className="p-5 sm:p-6 rounded-3xl bg-[#101319] border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] flex flex-col justify-between relative overflow-hidden group hover:border-white/20 transition">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-white mb-1 flex items-center gap-2">
                 <PlusCircle size={18} strokeWidth={1.5} className="shrink-0 text-zinc-200" />
@@ -541,7 +541,7 @@ export const StudyRoomLobby: React.FC = () => {
           </div>
 
           {/* Box 2: Tham gia bằng mã hoặc link */}
-          <div className="pomo-glass p-5 sm:p-6 rounded-3xl bg-zinc-950/50 backdrop-blur-2xl border border-white/12 border-t-white/25 shadow-[0_8px_32px_rgba(0,0,0,0.37)] flex flex-col justify-between relative overflow-hidden group hover:border-white/20 transition">
+          <div className="p-5 sm:p-6 rounded-3xl bg-[#101319] border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] flex flex-col justify-between relative overflow-hidden group hover:border-white/20 transition">
             <div>
               <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center text-zinc-200 mb-3">
                 <LogIn size={18} />
@@ -579,7 +579,7 @@ export const StudyRoomLobby: React.FC = () => {
                 <button
                   type="submit"
                   data-testid="btn-join-room-code"
-                  className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#60A5FA] text-[#0B1120] hover:bg-[#93C5FD] shadow-[0_4px_20px_rgba(96,165,250,0.22)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer active:scale-98"
+                  className="w-full min-h-[44px] py-2.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/15 text-[#ECEFF4] font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer active:scale-98"
                 >
                   <ArrowRight size={15} />
                   <span>Vào phòng học ngay</span>
@@ -627,10 +627,10 @@ export const StudyRoomLobby: React.FC = () => {
                 <div
                   key={pod.roomId}
                   data-testid={`pod-card-${pod.roomId}`}
-                  className={`p-5 rounded-2xl border transition-all duration-150 flex flex-col justify-between backdrop-blur-xl ${
+                  className={`p-5 rounded-2xl border transition-all duration-150 flex flex-col justify-between ${
                     isFull
-                      ? 'bg-zinc-950/40 border-rose-500/30 opacity-80'
-                      : 'bg-zinc-950/50 border-white/10 border-t-white/20 hover:border-white/25 hover:bg-zinc-900/60 shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
+                      ? 'bg-[#101319] border-rose-500/30 opacity-80'
+                      : 'bg-[#101319] border-white/10 hover:border-white/25 hover:bg-zinc-900/90 shadow-[0_8px_24px_rgba(0,0,0,0.35)]'
                   }`}
                 >
                   <div>
@@ -686,7 +686,7 @@ export const StudyRoomLobby: React.FC = () => {
                         type="button"
                         data-testid={`btn-join-${pod.roomId}`}
                         onClick={() => router.navigate(`/rooms/${pod.roomId}`)}
-                        className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-[#1F242D]/80 backdrop-blur-md border border-[#5F697A] text-[#ECEFF4] hover:bg-[#29303D] font-bold text-xs transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center gap-1.5"
+                        className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-zinc-900/90 border border-white/10 text-[#ECEFF4] hover:bg-zinc-800 font-semibold text-xs transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center gap-1.5"
                       >
                         <LogIn size={14} className="-translate-y-[0.5px]" />
                         <span>Vào học (1 chạm)</span>

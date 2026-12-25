@@ -562,16 +562,16 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-zinc-300 font-mono text-xs">
-                  <span className="text-zinc-400 flex items-center gap-1">
-                    <Building2 size={13} className="text-zinc-300" />
+                <div className="flex items-start justify-between gap-3 text-zinc-300 font-mono text-xs">
+                  <span className="text-zinc-400 flex items-center gap-1 whitespace-nowrap shrink-0">
+                    <Building2 size={13} className="text-zinc-300 shrink-0" />
                     <span>Ngân hàng:</span>
                   </span>
-                  <span className="font-semibold text-white">VPBank (ngân hàng việt nam thịnh vượng)</span>
+                  <span className="font-semibold text-white text-right">VPBank (Ngân hàng Việt Nam Thịnh Vượng)</span>
                 </div>
 
                 <div className="flex items-center justify-between text-zinc-300 font-mono text-xs">
-                  <span className="text-zinc-400">Số tài khoản va (SePay):</span>
+                  <span className="text-zinc-400">Số tài khoản VA (SePay):</span>
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-zinc-300 font-mono text-sm tracking-wider">{BANKING_CONFIG.accountNumber}</span>
                     <button

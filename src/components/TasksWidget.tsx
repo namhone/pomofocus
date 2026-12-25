@@ -5,6 +5,8 @@ import { useTaskStore } from '../stores/useTaskStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { TaskPriority } from '../types/tasks';
 import { haptics } from '../utils/haptics';
+import { db } from '../db';
+import { getVietnamTodayDateKey } from '../utils/timezone';
 
 export const TasksWidget: React.FC = () => {
   const {
@@ -27,7 +29,7 @@ export const TasksWidget: React.FC = () => {
 
   const timerDailyProgress = useTimerStore((s) => s.dailyProgress);
   const timerTodayMinutes = useTimerStore((s) => s.todayFocusMinutes);
-  const pomodoroMinutes = useTimerStore((s) => s.settings.pomodoroMinutes);
+  const [loggedTodayMinutes, setLoggedTodayMinutes] = useState<number | null>(null);
 
   const submittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,6 +49,26 @@ export const TasksWidget: React.FC = () => {
   useEffect(() => {
     loadTasksAndProjects();
   }, [loadTasksAndProjects]);
+
+  useEffect(() => {
+    let active = true;
+    const todayStr = getVietnamTodayDateKey();
+    db.focus_sessions
+      .where('dateString')
+      .equals(todayStr)
+      .toArray()
+      .then((sessions) => {
+        if (!active) return;
+        const minutes = sessions
+          .filter((s) => s.phase === 'pomodoro')
+          .reduce((sum, s) => sum + (typeof s.durationMinutes === 'number' && s.durationMinutes >= 0 ? s.durationMinutes : 0), 0);
+        setLoggedTodayMinutes(minutes);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [timerDailyProgress, timerTodayMinutes, tasks.length]);
 
   useEffect(() => {
     return () => {
@@ -166,8 +188,8 @@ export const TasksWidget: React.FC = () => {
   const totalMinutes =
     timerTodayMinutes > 0
       ? timerTodayMinutes
-      : totalCompleted > 0
-        ? totalCompleted * Math.max(1, pomodoroMinutes || 25)
+      : loggedTodayMinutes !== null
+        ? loggedTodayMinutes
         : 0;
   const completedTasksCount = tasks.filter((t) => t.status === 'completed').length;
 
@@ -210,7 +232,7 @@ export const TasksWidget: React.FC = () => {
       {showConfirmClearCompleted && (
         <div
           data-testid="confirm-clear-completed-dialog"
-          className="p-2.5 rounded-xl bg-black/60 border border-white/15 mb-2 flex items-center justify-between gap-2 shadow-lg backdrop-blur-md"
+          className="p-2.5 rounded-xl bg-[#171A21] border border-white/12 mb-2 flex items-center justify-between gap-2 shadow-lg"
         >
           <span className="text-xs text-neutral-200">Xóa tất cả {completedTasksCount} việc đã xong?</span>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -237,7 +259,7 @@ export const TasksWidget: React.FC = () => {
       {showUndoSnackbar && (
         <div
           data-testid="tasks-undo-snackbar"
-          className="fixed bottom-4 right-4 z-50 p-2.5 px-3.5 rounded-xl bg-zinc-900 border border-white/15 shadow-2xl flex items-center gap-3 text-xs text-white backdrop-blur-md"
+          className="fixed bottom-4 right-4 z-50 p-2.5 px-3.5 rounded-xl bg-[#171A21] border border-white/12 shadow-2xl flex items-center gap-3 text-xs text-white"
         >
           <span>Đã dọn {lastClearedTasks.length} việc hoàn thành</span>
           <button
@@ -330,7 +352,7 @@ export const TasksWidget: React.FC = () => {
       {/* Smart Task Composer Card - Tách 2 hàng rõ rệt */}
       <form
         onSubmit={handleAddTask}
-        className="rounded-xl border border-white/12 bg-white/[0.03] backdrop-blur-sm p-2 focus-within:border-white/30 transition-colors shadow-sm mb-2 space-y-1.5 shrink-0"
+        className="rounded-xl border border-white/12 bg-[#171A21] p-2 focus-within:border-white/30 transition-colors shadow-sm mb-2 space-y-1.5 shrink-0"
       >
         {/* Hàng 1: Ô input tên task rộng 100%, không bị che placeholder */}
         <input
@@ -431,14 +453,14 @@ export const TasksWidget: React.FC = () => {
               <div
                 key={task.id}
                 data-testid={`task-item-${task.id}`}
-                className={`min-h-[48px] p-2.5 sm:p-3 rounded-xl border transition-all duration-150 flex items-center justify-between gap-2.5 ${
+                className={`min-h-[48px] p-2.5 sm:p-3 rounded-xl border transition-all duration-150 flex flex-col gap-1.5 ${
                   isLinked
                     ? 'bg-white/[0.08] border-white/25 shadow-sm'
-                    : 'bg-black/20 border-white/[0.08] hover:border-white/20 hover:bg-black/30'
+                    : 'bg-white/[0.04] border-white/[0.08] hover:border-white/20 hover:bg-white/[0.07]'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <label className="relative flex items-center justify-center min-w-[32px] min-h-[32px] cursor-pointer -m-1 p-1">
+                <div className="flex items-start gap-2 min-w-0 w-full">
+                  <label className="relative flex items-center justify-center min-w-[32px] min-h-[32px] cursor-pointer -m-1.5 p-1 shrink-0">
                     <input
                       data-testid={`toggle-task-${task.id}`}
                       type="checkbox"
@@ -452,17 +474,18 @@ export const TasksWidget: React.FC = () => {
                         }
                         toggleTaskComplete(task.id);
                       }}
-                      className="sr-only"
+                      className="sr-only peer"
                     />
                     <div
-                      className={`w-4 h-4 rounded-full border transition-all flex items-center justify-center ${
+                      aria-hidden="true"
+                      className={`w-4 h-4 rounded-full border transition-all flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-[#60A5FA] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#09090b] ${
                         isCompleted
-                          ? 'bg-zinc-700 border-zinc-400 shadow-[0_0_8px_rgba(255,255,255,0.5)] animate-jade-burst'
+                          ? 'bg-zinc-200 border-zinc-200 shadow-[0_0_8px_rgba(255,255,255,0.5)] animate-jade-burst'
                           : 'border-white/35 bg-white/[0.04] hover:border-zinc-400 hover:bg-white/[0.08]'
                       }`}
                     >
                       {isCompleted && (
-                        <svg className="w-2.5 h-2.5 text-neutral-950 animate-draw-tick" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="w-2.5 h-2.5 text-zinc-950 animate-draw-tick" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="2.5 6 5 8.5 9.5 3.5" />
                         </svg>
                       )}
@@ -522,8 +545,8 @@ export const TasksWidget: React.FC = () => {
                         <span
                           data-testid={`task-title-${task.id}`}
                           onDoubleClick={() => startEditingTask(task.id, task.title, task.estimatedPomodoros || 1)}
-                          title="Nhấp đúp hoặc bấm bút chì để sửa tên"
-                          className={`text-xs font-medium truncate cursor-pointer select-none ${
+                          title={`${task.title} — Nhấp đúp hoặc bấm bút chì để sửa tên`}
+                          className={`text-xs font-medium truncate cursor-pointer select-none leading-5 ${
                             isCompleted ? 'line-through text-neutral-400' : 'text-neutral-200 hover:text-white'
                           }`}
                         >
@@ -533,74 +556,77 @@ export const TasksWidget: React.FC = () => {
                           type="button"
                           data-testid={`edit-task-btn-${task.id}`}
                           onClick={() => startEditingTask(task.id, task.title, task.estimatedPomodoros || 1)}
-                          className="opacity-0 group-hover/title:opacity-100 hover:!opacity-100 transition-opacity p-0.5 text-neutral-400 hover:text-zinc-300 cursor-pointer shrink-0"
+                          className="opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:!opacity-100 transition-opacity p-0.5 text-neutral-400 hover:text-zinc-300 cursor-pointer shrink-0"
                           title="Sửa nhiệm vụ"
                         >
                           <Pencil size={11} />
                         </button>
                       </div>
                     )}
-                    <div className="flex items-center gap-2 mt-0.5 text-[10px]">
-                      <span
-                        className={`px-1.5 py-0.2 rounded border normal-case font-bold text-[9px] ${getPriorityStyle(
-                          task.priority
-                        )}`}
-                      >
-                        {task.priority}
-                      </span>
-                      <span
-                        data-testid={`pomodoro-count-${task.id}`}
-                        onClick={() => startEditingTask(task.id, task.title, task.estimatedPomodoros || 1)}
-                        className="text-neutral-300 flex items-center gap-1 cursor-pointer hover:text-white"
-                        title="Bấm để sửa số hiệp"
-                      >
-                        <Timer size={11} className="text-rose-400 shrink-0" />
-                        <span>{task.completedPomodoros}/{task.estimatedPomodoros}</span>
-                      </span>
-                    </div>
                   </div>
                 </div>
 
-                {/* Actions: Link to timer & Delete */}
-                <div className="flex items-center gap-1 shrink-0 flex-nowrap">
-                  <button
-                    type="button"
-                    disabled={isCompleted}
-                    data-testid={isLinked ? `unlink-task-btn-${task.id}` : `link-task-btn-${task.id}`}
-                    onClick={() => {
-                      if (isCompleted) return;
-                      linkTaskToTimer(isLinked ? null : task.id);
-                    }}
-                    className={`text-xs px-2.5 py-1 rounded-lg font-medium transition-all duration-150 active:scale-[0.98] min-h-[32px] flex items-center gap-1 justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 shrink-0 ${
-                      isCompleted
-                        ? 'opacity-30 cursor-not-allowed bg-white/5 text-zinc-400 border border-white/5'
-                        : isLinked
-                        ? 'bg-rose-500/20 text-rose-200 border border-rose-500/35 shadow-xs cursor-pointer'
-                        : 'bg-white/8 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/5 cursor-pointer'
-                    }`}
-                    title={isCompleted ? 'Không thể gắn việc đã xong' : isLinked ? 'Đang gắn đồng hồ' : 'Gắn với đồng hồ Pomodoro'}
-                  >
-                    {isLinked ? (
-                      <>
-                        <Target size={12} className="text-rose-400 shrink-0" />
-                        <span className="whitespace-nowrap">Đang làm</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play size={10} className="text-neutral-400 shrink-0" />
-                        <span className="whitespace-nowrap">Gắn timer</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`delete-task-btn-${task.id}`}
-                    onClick={() => deleteTask(task.id)}
-                    aria-label="Xóa công việc"
-                    className="p-1 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-150 active:scale-[0.98] text-xs cursor-pointer min-w-[32px] min-h-[32px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400"
-                  >
-                    <Trash2 size={14} strokeWidth={1.5} />
-                  </button>
+                {/* Row 2: Metadata (priority, pomodoros) & Actions (Link to timer, Delete) */}
+                <div className="flex items-center justify-between gap-2 pl-7 min-w-0">
+                  <div className="flex items-center gap-2 text-[10px] min-w-0">
+                    <span
+                      className={`px-1.5 py-0.5 rounded border normal-case font-bold text-[9px] shrink-0 ${getPriorityStyle(
+                        task.priority
+                      )}`}
+                    >
+                      {task.priority}
+                    </span>
+                    <span
+                      data-testid={`pomodoro-count-${task.id}`}
+                      onClick={() => startEditingTask(task.id, task.title, task.estimatedPomodoros || 1)}
+                      className="text-neutral-300 flex items-center gap-1 cursor-pointer hover:text-white shrink-0"
+                      title="Bấm để sửa số hiệp"
+                    >
+                      <Timer size={11} className="text-rose-400 shrink-0" />
+                      <span>{task.completedPomodoros}/{task.estimatedPomodoros}</span>
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0 flex-nowrap">
+                    <button
+                      type="button"
+                      disabled={isCompleted}
+                      data-testid={isLinked ? `unlink-task-btn-${task.id}` : `link-task-btn-${task.id}`}
+                      onClick={() => {
+                        if (isCompleted) return;
+                        linkTaskToTimer(isLinked ? null : task.id);
+                      }}
+                      className={`text-[11px] px-2.5 py-1 rounded-lg font-medium transition-all duration-150 active:scale-[0.98] min-h-[30px] flex items-center gap-1 justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 shrink-0 ${
+                        isCompleted
+                          ? 'opacity-30 cursor-not-allowed bg-white/5 text-zinc-400 border border-white/5'
+                          : isLinked
+                          ? 'bg-rose-500/20 text-rose-200 border border-rose-500/35 shadow-xs cursor-pointer'
+                          : 'bg-white/8 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/5 cursor-pointer'
+                      }`}
+                      title={isCompleted ? 'Không thể gắn việc đã xong' : isLinked ? 'Đang gắn đồng hồ' : 'Gắn với đồng hồ Pomodoro'}
+                    >
+                      {isLinked ? (
+                        <>
+                          <Target size={12} className="text-rose-400 shrink-0" />
+                          <span className="whitespace-nowrap">Đang làm</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play size={10} className="text-neutral-400 shrink-0" />
+                          <span className="whitespace-nowrap">Gắn timer</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`delete-task-btn-${task.id}`}
+                      onClick={() => deleteTask(task.id)}
+                      aria-label="Xóa công việc"
+                      className="p-1 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-150 active:scale-[0.98] text-xs cursor-pointer min-w-[30px] min-h-[30px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

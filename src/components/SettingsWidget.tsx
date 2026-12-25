@@ -126,7 +126,7 @@ export const SettingsWidget: React.FC = () => {
       )}
 
       {/* Khối ưu tiên 1: Thời lượng Pomodoro & số hiệp (Hairline 1px) */}
-      <div className="space-y-2.5 rounded-xl bg-black/25 p-3 border border-white/[0.06]">
+      <div className="space-y-2.5 rounded-xl bg-white/[0.04] p-3 border border-white/[0.08]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-200">
             <Clock size={13} className="text-zinc-300 stroke-[1.5]" />
@@ -147,7 +147,7 @@ export const SettingsWidget: React.FC = () => {
             <label htmlFor="settings-pomo-min" className="block text-xs text-zinc-400 font-medium mb-1.5 text-center">
               Tập trung
             </label>
-            <div className="flex items-center justify-between bg-zinc-900/60 border border-white/[0.06] rounded-2xl p-1 shadow-inner backdrop-blur-md">
+            <div className="flex items-center justify-between bg-zinc-900/90 border border-white/[0.06] rounded-2xl p-1 shadow-inner focus-within:ring-2 focus-within:ring-[#93C5FD]/70 focus-within:border-[#93C5FD]/60">
               <button
                 type="button"
                 disabled={timerStatus !== 'idle'}
@@ -190,7 +190,7 @@ export const SettingsWidget: React.FC = () => {
             <label htmlFor="settings-short-min" className="block text-xs text-zinc-400 font-medium mb-1.5 text-center">
               Nghỉ ngắn
             </label>
-            <div className="flex items-center justify-between bg-zinc-900/60 border border-white/[0.06] rounded-2xl p-1 shadow-inner backdrop-blur-md">
+            <div className="flex items-center justify-between bg-zinc-900/90 border border-white/[0.06] rounded-2xl p-1 shadow-inner focus-within:ring-2 focus-within:ring-[#93C5FD]/70 focus-within:border-[#93C5FD]/60">
               <button
                 type="button"
                 disabled={timerStatus !== 'idle'}
@@ -233,7 +233,7 @@ export const SettingsWidget: React.FC = () => {
             <label htmlFor="settings-long-min" className="block text-xs text-zinc-400 font-medium mb-1.5 text-center">
               Nghỉ dài
             </label>
-            <div className="flex items-center justify-between bg-zinc-900/60 border border-white/[0.06] rounded-2xl p-1 shadow-inner backdrop-blur-md">
+            <div className="flex items-center justify-between bg-zinc-900/90 border border-white/[0.06] rounded-2xl p-1 shadow-inner focus-within:ring-2 focus-within:ring-[#93C5FD]/70 focus-within:border-[#93C5FD]/60">
               <button
                 type="button"
                 disabled={timerStatus !== 'idle'}
@@ -344,7 +344,7 @@ export const SettingsWidget: React.FC = () => {
       </div>
 
       {/* Section 1: Glassmorphism */}
-      <div className="space-y-2 rounded-xl bg-black/25 p-3 border border-white/[0.08] hidden lg:block">
+      <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 border border-white/[0.08] hidden lg:block">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-medium text-neutral-200">Hiệu ứng kính mờ</span>
           <button
@@ -436,7 +436,7 @@ export const SettingsWidget: React.FC = () => {
       </div>
 
       {/* Section 2: Window Management & Snap */}
-      <div className="space-y-2 rounded-xl bg-black/25 p-3 border border-white/[0.08] hidden lg:block">
+      <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 border border-white/[0.08] hidden lg:block">
         <span className="text-[11px] font-medium text-neutral-200 block">Sắp xếp cửa sổ tự động</span>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -486,7 +486,7 @@ export const SettingsWidget: React.FC = () => {
       </div>
 
       {/* Section 3: Dock Position & Auto-Hide */}
-      <div className="space-y-2 rounded-xl bg-black/25 p-3 border border-white/[0.08] hidden lg:block">
+      <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 border border-white/[0.08] hidden lg:block">
         <span className="block text-[11px] font-medium text-neutral-200">Vị trí thanh công cụ dockbar</span>
         <div className="grid grid-cols-4 gap-1.5">
           {dockPositions.map((position) => (
@@ -554,7 +554,7 @@ export const SettingsWidget: React.FC = () => {
       </div>
 
       {/* Section 4: Layout Templates */}
-      <div className="space-y-1.5 rounded-xl bg-black/25 p-3 border border-white/[0.08] hidden lg:block">
+      <div className="space-y-1.5 rounded-xl bg-white/[0.04] p-3 border border-white/[0.08] hidden lg:block">
         <span className="text-[11px] font-medium text-neutral-200 block">Bố cục định sẵn</span>
         <div className="space-y-1">
           <button
