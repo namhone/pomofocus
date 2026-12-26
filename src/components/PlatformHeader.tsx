@@ -272,7 +272,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           aria-label="Thanh điều hướng thu gọn"
           style={{ top: 'calc(max(env(safe-area-inset-top, 0px), var(--sat-native, 0px)) + 0.75rem)' }}
           {...liquidPointerProps}
-          className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} fixed right-4 sm:right-6 z-40 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full ${
+          className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} fixed right-4 sm:right-6 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full ${
             isEcoMode ? 'bg-[#0c0c0e]/95 border border-white/10 shadow-xl' : 'lg-surface-clear lg-rim-ring lg-interactive'
           } transition-all duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] select-none ${
             isAiOpen
@@ -328,7 +328,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             type="button"
             data-testid="capsule-home-btn"
             onClick={() => handleNavigate('/')}
-            className="p-1 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 p-1.5 rounded-full hover:bg-white/12 text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
             title="Về trang chủ"
             aria-label="Về trang chủ"
           >
@@ -349,7 +349,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 }, 50);
               }
             }}
-            className="p-1 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 p-1.5 rounded-full hover:bg-white/12 text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
             title="Mở cài đặt hệ thống ()"
             aria-label="Cài đặt"
           >
@@ -361,7 +361,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             type="button"
             data-testid="capsule-expand-btn"
             onClick={() => setHeaderExpanded(true)}
-            className="flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white text-[11px] font-medium transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-full hover:bg-white/12 text-zinc-300 hover:text-white text-[11px] font-medium transition cursor-pointer shrink-0 active:scale-95"
             title="Mở thanh header đầy đủ"
             aria-label="Mở menu"
           >

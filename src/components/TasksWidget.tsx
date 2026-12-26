@@ -295,15 +295,15 @@ export const TasksWidget: React.FC = () => {
       )}
 
       {/* Bộ lọc Dự án & Trạng thái - Tinh gọn trên cùng 1 hàng duy nhất */}
-      <div className="mb-2 flex items-center justify-between gap-1.5 text-xs shrink-0 flex-nowrap">
+      <div className="mb-3 flex items-center justify-between gap-1.5 text-xs shrink-0 flex-nowrap">
         <div className="flex items-center gap-1 min-w-0 flex-1">
-          <label htmlFor="filter-project" className="text-neutral-400 text-[10px] shrink-0">Dự án:</label>
+          <label htmlFor="filter-project" className="text-neutral-400 text-[10px] shrink-0 sr-only sm:not-sr-only">Dự án:</label>
           <select
             id="filter-project"
             data-testid="filter-project-select"
             value={selectedProjectId || ''}
             onChange={(e) => setSelectedProjectId(e.target.value || null)}
-            className="w-full min-w-0 bg-black/40 border border-white/15 rounded-lg px-2 py-0.5 text-neutral-200 text-[11px] focus:outline-none cursor-pointer h-7 focus-visible:ring-1 focus-visible:ring-white/40 truncate"
+            className="w-full min-w-[68px] bg-black/40 border border-white/15 rounded-lg px-2 py-1 text-neutral-200 text-[11px] focus:outline-none cursor-pointer h-8 focus-visible:ring-1 focus-visible:ring-white/40 truncate"
           >
             <option value="">Tất cả</option>
             {projects.map((p) => (
@@ -320,7 +320,7 @@ export const TasksWidget: React.FC = () => {
             type="button"
             data-testid="filter-status-all"
             onClick={() => setStatusFilter('all')}
-            className={`px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer h-6 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+            className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition cursor-pointer h-6 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
               statusFilter === 'all' ? 'liquid-glass-btn-active bg-zinc-700/20 text-zinc-300 font-semibold' : 'text-neutral-400 hover:text-white'
             }`}
           >
@@ -330,7 +330,7 @@ export const TasksWidget: React.FC = () => {
             type="button"
             data-testid="filter-status-todo"
             onClick={() => setStatusFilter('todo')}
-            className={`px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer h-6 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+            className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition cursor-pointer h-6 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
               statusFilter === 'todo' ? 'liquid-glass-btn-active bg-zinc-700/20 text-zinc-300 font-semibold' : 'text-neutral-400 hover:text-white'
             }`}
           >
@@ -340,7 +340,7 @@ export const TasksWidget: React.FC = () => {
             type="button"
             data-testid="filter-status-completed"
             onClick={() => setStatusFilter('completed')}
-            className={`px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer h-6 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+            className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition cursor-pointer h-6 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
               statusFilter === 'completed' ? 'liquid-glass-btn-active bg-zinc-700/20 text-zinc-300 font-semibold' : 'text-neutral-400 hover:text-white'
             }`}
           >
@@ -352,7 +352,7 @@ export const TasksWidget: React.FC = () => {
       {/* Smart Task Composer Card - Tách 2 hàng rõ rệt */}
       <form
         onSubmit={handleAddTask}
-        className="rounded-xl border border-white/12 bg-[#171A21] p-2 focus-within:border-white/30 transition-colors shadow-sm mb-2 space-y-1.5 shrink-0"
+        className="rounded-2xl border border-white/12 bg-[#171A21] p-2.5 focus-within:border-white/30 transition-colors shadow-sm mb-3 space-y-2.5 shrink-0"
       >
         {/* Hàng 1: Ô input tên task rộng 100%, không bị che placeholder */}
         <input
@@ -362,12 +362,12 @@ export const TasksWidget: React.FC = () => {
           placeholder="Thêm công việc mới cần làm..."
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
-          className="w-full text-xs px-2 py-1.5 rounded-lg bg-black/25 border border-white/5 text-white placeholder-zinc-400 focus:outline-none focus:border-white/20"
+          className="w-full text-xs px-3 py-2 rounded-xl bg-black/25 border border-white/5 text-white placeholder-zinc-400 focus:outline-none focus:border-white/20"
         />
 
-        {/* Hàng 2: Nhóm ưu tiên & Stepper bên trái; Nút + Thêm nằm gọn bên phải */}
-        <div className="flex items-center justify-between gap-1.5 pt-1 text-xs flex-nowrap">
-          <div className="flex items-center gap-1.5 overflow-hidden flex-nowrap">
+        {/* Hàng 2: Nhóm ưu tiên & Stepper bên trái; Nút + Thêm nằm gọn bên phải (tự wrap khi khung hẹp) */}
+        <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 pt-0.5 text-xs">
+          <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
             {/* Priority Chips kính mờ */}
             <div className="flex items-center gap-1 flex-nowrap shrink-0">
               {(['p1', 'p2', 'p3'] as TaskPriority[]).map((p) => (
@@ -376,7 +376,7 @@ export const TasksWidget: React.FC = () => {
                   type="button"
                   data-testid={`priority-btn-${p}`}
                   onClick={() => setPriority(p)}
-                  className={`px-2 py-0.5 rounded-xl border text-[9px] normal-case font-bold transition cursor-pointer active:scale-95 flex items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 shrink-0 ${
+                  className={`px-2 py-1 rounded-xl border text-[9px] normal-case font-bold transition cursor-pointer active:scale-95 flex items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 shrink-0 ${
                     priority === p
                       ? getPriorityStyle(p)
                       : 'bg-white/5 border-white/10 text-neutral-400 hover:text-neutral-200 hover:border-white/20'
@@ -407,7 +407,7 @@ export const TasksWidget: React.FC = () => {
                 aria-label="Số Pomodoro dự kiến"
                 value={estimatedPomodoros}
                 onChange={(e) => setEstimatedPomodoros(parseInt(e.target.value, 10) || 1)}
-                className="w-6 text-center bg-transparent text-white text-xs font-mono font-semibold focus:outline-none [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-5 text-center bg-transparent text-white text-xs font-mono font-semibold focus:outline-none [-moz-appearance:textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
               />
               <button
                 type="button"
@@ -417,7 +417,7 @@ export const TasksWidget: React.FC = () => {
               >
                 +
               </button>
-              <span className="text-[10px] text-rose-400 px-1 flex items-center" title="Số phiên Pomodoro dự tính">
+              <span className="text-[10px] text-rose-400 px-0.5 flex items-center" title="Số phiên Pomodoro dự tính">
                 <Timer size={11} />
               </span>
             </div>
@@ -427,7 +427,7 @@ export const TasksWidget: React.FC = () => {
             data-testid="add-task-btn"
             type="submit"
             disabled={isSubmitting}
-            className="liquid-glass-btn px-3.5 py-1 text-xs font-bold text-[#0B1120] bg-[#60A5FA] hover:bg-[#93C5FD] transition cursor-pointer min-h-[36px] gap-1 shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]"
+            className="liquid-glass-btn px-3 py-1 text-xs font-bold text-[#0B1120] bg-[#60A5FA] hover:bg-[#93C5FD] transition cursor-pointer min-h-[34px] gap-1 shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD]"
           >
             + Thêm
           </button>

@@ -131,8 +131,8 @@ export const AudioWidget: React.FC = () => {
       )}
 
       {/* Master Volume Section */}
-      <div className="p-3 bg-white/[0.04] rounded-2xl border border-white/[0.08] mb-3 shrink-0">
-        <div className="flex items-center justify-between mb-2 flex-nowrap shrink-0">
+      <div className="p-3.5 bg-white/[0.04] rounded-2xl border border-white/[0.08] mb-3.5 shrink-0">
+        <div className="flex items-center justify-between gap-2 mb-2.5 flex-nowrap shrink-0">
           <div className="flex items-center gap-2">
             <label htmlFor="master-volume-slider" className="text-xs font-medium text-neutral-300">
               Âm lượng tổng: {settings.isMuted ? 'Tắt' : `${Math.round(settings.masterVolume * 100)}%`}
@@ -190,7 +190,7 @@ export const AudioWidget: React.FC = () => {
       </div>
 
       {/* Tabs Switcher: 2 mục rõ ràng */}
-      <div className="grid grid-cols-2 gap-1 p-0.5 bg-white/[0.04] rounded-xl border border-white/[0.08] mb-3 shrink-0">
+      <div className="grid grid-cols-2 gap-1.5 p-1 bg-white/[0.04] rounded-xl border border-white/[0.08] mb-3.5 shrink-0">
         <button
           type="button"
           data-testid="tab-chime"
@@ -200,7 +200,7 @@ export const AudioWidget: React.FC = () => {
               setActiveTab('chime');
             }
           }}
-          className={`py-1.5 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
+          className={`py-2 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             activeTab === 'chime'
               ? 'bg-white/15 text-white shadow-sm'
               : 'text-neutral-400 hover:text-neutral-200'
@@ -219,7 +219,7 @@ export const AudioWidget: React.FC = () => {
               setActiveTab('ambient');
             }
           }}
-          className={`py-1.5 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
+          className={`py-2 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             activeTab === 'ambient'
               ? 'bg-white/15 text-white shadow-sm'
               : 'text-neutral-400 hover:text-neutral-200'
@@ -242,7 +242,7 @@ export const AudioWidget: React.FC = () => {
             <label className="text-xs text-neutral-400 mb-2 block font-medium">
               Chọn âm báo khi kết thúc hiệp:
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {chimeOptions.map((opt) => (
                 <button
                   key={opt.value}

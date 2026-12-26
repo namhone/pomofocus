@@ -297,7 +297,7 @@ export const DockBar: React.FC = () => {
       } ${isVertical ? 'rounded-[28px]' : 'rounded-full'} select-none transition-all duration-300 ${
         isAiOpen ? 'opacity-0 pointer-events-none translate-y-8 invisible' : 'opacity-100 translate-y-0 hover:opacity-100'
       } ${
-        isVertical ? 'flex-col w-16 p-2 gap-1.5' : 'flex-row px-2.5 py-1.5 gap-1'
+        isVertical ? 'flex-col w-16 p-2.5 gap-2' : 'flex-row px-3.5 py-2 gap-1.5'
       } ${getDockPositionClass()}`}
     >
       {/* Pointer-tracking inner illumination clipped cleanly inside capsule */}
@@ -306,7 +306,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 1: ⏱ TẬP TRUNG (TIMER & FOCUS MODES) — ĐƠN LỚP (ANTI GLASS-ON-GLASS) */}
       {/* ========================================================================= */}
       <div
-        className={`relative z-10 flex items-center gap-1 ${
+        className={`relative z-10 flex items-center gap-1.5 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm tập trung"
@@ -372,7 +372,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 2: 📋 KẾ HOẠCH (TASKS, NOTES, CALENDAR)                               */}
       {/* ========================================================================= */}
       <div
-        className={`relative z-10 flex items-center gap-1 ${
+        className={`relative z-10 flex items-center gap-1.5 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm kế hoạch"
@@ -386,7 +386,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 3: 🎧 KHÔNG GIAN (SPACES, SOUNDS, MEDIA)                              */}
       {/* ========================================================================= */}
       <div
-        className={`relative z-10 flex items-center gap-1 ${
+        className={`relative z-10 flex items-center gap-1.5 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm không gian & âm thanh"
@@ -400,7 +400,7 @@ export const DockBar: React.FC = () => {
       {/* NHÓM 4: ✨ TRỢ LÝ AI & CÀI ĐẶT BỐ CỤC (TINH GỌN 2 NÚT CHÍNH)               */}
       {/* ========================================================================= */}
       <div
-        className={`relative z-10 flex items-center gap-1 ${
+        className={`relative z-10 flex items-center gap-1.5 ${
           isVertical ? 'flex-col' : 'flex-row'
         }`}
         title="Nhóm trợ lý AI & bố cục"
@@ -455,7 +455,7 @@ export const DockBar: React.FC = () => {
           data-testid="dock-quick-menu"
           className={`absolute z-[60] rounded-[24px] lg-materialize ${
             isEcoMode ? 'bg-[#121216] border border-white/15' : 'lg-surface-regular lg-rim-ring'
-          } p-3.5 space-y-2.5 text-xs select-none w-64 ${
+          } p-4 space-y-3 text-xs select-none w-[272px] ${
             dockPosition === 'top' || dockPosition === 'top-left' || dockPosition === 'top-right'
               ? 'top-full mt-3 left-0 origin-top-left'
               : dockPosition === 'right'

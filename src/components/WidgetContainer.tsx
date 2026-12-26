@@ -665,7 +665,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           </h2>
         </div>
 
-        <div className="relative z-30 flex shrink-0 items-center gap-1" data-no-drag="true">
+        <div className="relative z-30 flex shrink-0 items-center gap-1.5" data-no-drag="true">
           {isLayoutEditMode && (
             <button
               type="button"
@@ -720,7 +720,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               e.stopPropagation();
               toggleCollapseWidget(id);
             }}
-            className="w-6 h-6 sm:w-6 sm:h-6 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             title={isCollapsed ? 'Mở rộng cửa sổ' : 'Thu nhỏ cửa sổ'}
             aria-label={isCollapsed ? 'Mở rộng cửa sổ' : 'Thu nhỏ cửa sổ'}
           >
@@ -730,7 +730,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
             type="button"
             data-testid={`close-widget-${id}`}
             onClick={() => closeWidget(id)}
-            className="w-6 h-6 sm:w-6 sm:h-6 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             title={`Đóng ${displayTitle}`}
             aria-label={`Đóng ${displayTitle}`}
           >
@@ -758,7 +758,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
             ? 'p-0 overflow-hidden bg-black/95'
             : id === 'notes' || id === 'spaces'
               ? `p-0 ${disableBlur ? 'bg-[#101319]/[0.96]' : 'bg-[#101319]/[0.86]'}`
-              : `${density === 'compact' ? 'p-3' : 'p-3.5 sm:p-4'} ${
+              : `${density === 'compact' ? 'p-3' : 'p-4'} ${
                   disableBlur
                     ? 'bg-[#101319]/[0.96]'
                     : id === 'timer'

@@ -99,8 +99,8 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
       </span>
       <div className={isEmbeddedInZen ? 'w-full rounded-[20px] border-t border-t-white/[0.24] border-x border-x-white/[0.10] border-b border-b-white/[0.05] bg-[#101319]/90 p-6 shadow-2xl' : 'w-full flex flex-col justify-between h-auto min-h-fit overflow-visible'}>
         {/* Header Indicators */}
-        <div className="flex items-center justify-between gap-2 text-xs text-neutral-300 pt-1 pb-1.5 mb-2 select-none">
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 text-xs text-neutral-300 pt-0.5 pb-2 mb-3 select-none">
+          <div className="flex items-center gap-2 min-w-0">
             <span data-testid="leader-indicator" className="sr-only">{isLeader ? 'Leader Tab' : 'Follower Tab'}</span>
             <span
               data-testid="round-indicator"
@@ -165,7 +165,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
           const phases: TimerPhase[] = ['pomodoro', 'short_break', 'long_break'];
           const activeIndex = Math.max(0, phases.indexOf(phase));
           return (
-            <div className="relative flex flex-nowrap overflow-x-auto scrollbar-none p-1 rounded-full bg-white/[0.06] shadow-[inset_0_1px_2px_rgba(0,0,0,0.32)] mb-2.5 min-h-[36px] items-stretch select-none">
+            <div className="relative flex flex-nowrap overflow-x-auto scrollbar-none p-1 rounded-full bg-white/[0.06] shadow-[inset_0_1px_2px_rgba(0,0,0,0.32)] mb-3.5 min-h-[38px] items-stretch select-none">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full bg-white/[0.16] shadow-[0_2px_10px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.42)] transition-transform duration-300 ease-[cubic-bezier(0.22,1.25,0.36,1)]"
@@ -204,7 +204,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
 
         {/* Timer Display Area (Specular Highlight + Tabular Figures Không Rung) */}
         <div
-          className={`relative isolate w-full flex flex-col items-center justify-center rounded-2xl py-2.5 px-3 text-center transition-all duration-300 ${currentPhaseStyle.bg} ${status === 'running' && !isEcoMode ? 'animate-zen-breathe' : ''}`}
+          className={`relative isolate w-full flex flex-col items-center justify-center rounded-2xl py-4 px-4 text-center transition-all duration-300 ${currentPhaseStyle.bg} ${status === 'running' && !isEcoMode ? 'animate-zen-breathe' : ''}`}
         >
           {!isEcoMode && <div aria-hidden="true" data-testid="timer-ambient-glow" className="liquid-ambient absolute inset-0 rounded-2xl pointer-events-none -z-10 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.06),transparent_72%)]" />}
           <div
@@ -218,7 +218,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
           </div>
 
           {/* Session Round Dots */}
-          <div className="flex items-center gap-1.5 mt-0.5">
+          <div className="flex items-center gap-2 mt-1.5">
             {Array.from({ length: settings.roundsBeforeLongBreak }).map((_, idx) => {
               const isCompleted = idx + 1 < currentRound;
               const isCurrent = idx + 1 === currentRound;
@@ -245,8 +245,8 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
         </div>
 
         {/* Daily Focus Goal Bar (4px) */}
-        <div className="w-full mt-1 px-0.5">
-          <div className="flex items-center justify-between text-[10px] text-neutral-400 mb-0.5">
+        <div className="w-full mt-3 mb-1.5 px-0.5">
+          <div className="flex items-center justify-between text-[10px] text-neutral-400 mb-1.5">
             <span>Tiến độ ngày</span>
             <span data-testid="daily-progress-text" className="font-mono text-neutral-300">
               {dailyProgress}/{settings.roundsBeforeLongBreak * 2}
@@ -264,7 +264,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
         </div>
 
         {/* Control Buttons Area (Snappy Spring Motion + Optical Cap-Height Alignment) */}
-        <div className="flex flex-row items-center justify-center flex-nowrap gap-2.5 w-full shrink-0 select-none py-1">
+        <div className="flex flex-row items-center justify-center flex-nowrap gap-3 w-full shrink-0 select-none py-2">
           {status === 'idle' && (
             <button
               data-testid="timer-start-btn"
@@ -376,7 +376,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
 
         {/* Quick Settings Panel (chỉ hiển thị ở Workspace thường, ẩn trong Zen Mode) */}
         {!isEmbeddedInZen && !aiOpen && (
-          <div className="mt-2.5 border-t border-white/[0.08] pt-2.5 pb-1.5 text-xs text-neutral-300 space-y-1.5">
+          <div className="mt-3 border-t border-white/[0.08] pt-3 pb-1 text-xs text-neutral-300 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-neutral-200 text-[11px] leading-snug flex items-center gap-1.5 whitespace-nowrap">
                 <span>{settings.pomodoroMinutes} phút • {settings.shortBreakMinutes} phút • {settings.longBreakMinutes} phút</span>

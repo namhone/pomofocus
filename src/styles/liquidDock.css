@@ -15,7 +15,7 @@
 
   display: inline-flex;
   align-items: center;
-  padding: 6px 10px;
+  padding: 7px 14px;
 
   /* True translucent Liquid Glass (Clear-Regular hybrid) — lets 4K wallpaper refract cleanly */
   background: linear-gradient(
@@ -164,7 +164,7 @@
   width: 1px;
   height: calc(var(--s) * 0.44);
   background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.22), transparent);
-  margin: 0 4px;
+  margin: 0 7px;
   align-self: center;
   flex-shrink: 0;
 }
