@@ -8,44 +8,43 @@
 }
 
 .dock {
-  --s: 48px;
+  --s: 40px;
   --max: 1.75;
-  --gap: max(3px, calc(var(--s) * 0.08));
-  --pad: max(6px, calc(var(--s) * 0.12));
+  --gap: max(4px, calc(var(--s) * 0.12));
+  --pad: max(6px, calc(var(--s) * 0.15));
 
   display: inline-flex;
   align-items: center;
-  padding: 7px 14px;
+  padding: 7px 10px;
 
-  /* True translucent Liquid Glass (Clear-Regular hybrid) — lets 4K wallpaper refract cleanly */
+  /* True Apple Tahoe Clear Liquid Glass — lets wallpaper & city lights shine through */
   background: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.16) 0%,
-      rgba(255, 255, 255, 0.05) 48%,
-      rgba(255, 255, 255, 0.02) 100%
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.04) 48%,
+      rgba(255, 255, 255, 0.01) 100%
     ),
     rgba(16, 20, 30, 0.34) !important;
 
-  -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.06) !important;
-  backdrop-filter: blur(26px) saturate(185%) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.08) !important;
+  backdrop-filter: blur(26px) saturate(185%) brightness(1.08) !important;
 
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 0 !important;
   border-radius: 9999px;
 
-  /* Directional top-left catchlight + subtle grounding shadow */
+  /* Soft whisper-fine directional catchlight + deep ambient lift */
   box-shadow:
-    0 20px 48px -10px rgba(0, 0, 0, 0.50),
+    0 22px 52px -12px rgba(0, 0, 0, 0.54),
     0 6px 18px -4px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 1px 0 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.10),
-    inset -1px 0 0 rgba(255, 255, 255, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.10);
 
   isolation: isolate;
   position: relative;
 }
 
-/* Soft continuous directional rim highlight (replaces harsh horizontal band cut) */
+/* Soft continuous directional rim highlight — whisper-light Apple edge */
 .dock::before {
   content: "";
   position: absolute;
@@ -53,11 +52,11 @@
   border-radius: inherit;
   padding: 1px;
   background: linear-gradient(
-    142deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(255, 255, 255, 0.14) 28%,
-    rgba(255, 255, 255, 0.02) 55%,
-    rgba(255, 255, 255, 0.24) 100%
+    145deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.08) 32%,
+    rgba(255, 255, 255, 0.01) 60%,
+    rgba(255, 255, 255, 0.16) 100%
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -65,7 +64,7 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-  opacity: 0.78;
+  opacity: 0.65;
   z-index: 1;
 }
 
@@ -150,14 +149,14 @@
 /* Pearl White Activity Dot — tucked cleanly inside the circular glass pill */
 .dock__dot {
   position: absolute;
-  bottom: 5px;
+  bottom: 3px;
   left: 50%;
   transform: translateX(-50%);
   width: 3px;
   height: 3px;
   border-radius: 50%;
   background-color: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .dock__divider {

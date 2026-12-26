@@ -66,7 +66,7 @@ describe('PomoFocus v6.1 Ultimate Verification Suite', () => {
 
       expect(content).toContain('rounded-full border transition-all');
       expect(content).toContain('className="sr-only"');
-      expect(content).toContain('rounded-xl border text-[9px]');
+      expect(content).toContain('rounded-full text-[9px]');
     });
   });
 

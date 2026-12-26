@@ -98,13 +98,13 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
         {currentPhaseStyle.label}. Hiệp {currentRound} / {settings.roundsBeforeLongBreak}. {status === 'running' ? 'Đang chạy' : status === 'paused' ? 'Tạm dừng' : 'Chờ bắt đầu'}
       </span>
       <div className={isEmbeddedInZen ? 'w-full rounded-[20px] border-t border-t-white/[0.24] border-x border-x-white/[0.10] border-b border-b-white/[0.05] bg-[#101319]/90 p-6 shadow-2xl' : 'w-full flex flex-col justify-between h-auto min-h-fit overflow-visible'}>
-        {/* Header Indicators */}
-        <div className="flex items-center justify-between gap-2 text-xs text-neutral-300 pt-0.5 pb-2 mb-3 select-none">
-          <div className="flex items-center gap-2 min-w-0">
+        {/* Header Indicators — quiet Apple metadata, no boxed chips */}
+        <div className="flex items-center justify-between gap-2 text-xs text-white/70 pb-2 mb-2.5 select-none">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span data-testid="leader-indicator" className="sr-only">{isLeader ? 'Leader Tab' : 'Follower Tab'}</span>
             <span
               data-testid="round-indicator"
-              className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] leading-snug font-medium text-white min-h-[26px] inline-flex items-center whitespace-nowrap"
+              className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] leading-snug font-medium text-white/90 min-h-[24px] inline-flex items-center whitespace-nowrap"
             >
               Hiệp {currentRound} / {settings.roundsBeforeLongBreak}
             </span>
@@ -120,8 +120,8 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               aria-label={`Bắt đầu lại chu kỳ (Hiệp 1/${settings.roundsBeforeLongBreak})`}
               className="group relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 cursor-pointer focus-visible:outline-none"
             >
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] group-hover:bg-white/[0.12] group-active:scale-95 border border-white/[0.10] group-focus-visible:ring-2 group-focus-visible:ring-white/40 px-2 py-0.5 min-h-[26px] text-[10.5px] leading-snug font-medium text-zinc-300 group-hover:text-white transition-all whitespace-nowrap">
-                <StepBack size={11} />
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] group-hover:bg-white/[0.12] group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/40 px-2 py-0.5 min-h-[24px] text-[10.5px] leading-snug font-medium text-white/65 group-hover:text-white transition-all whitespace-nowrap">
+                <StepBack size={10} />
                 <span>Về hiệp 1</span>
               </span>
             </button>
@@ -129,7 +129,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
 
           <span
             data-testid="status-indicator"
-            className="font-medium text-[11px] leading-snug text-neutral-300 py-0.5 whitespace-nowrap shrink-0"
+            className="font-medium text-[11px] leading-snug text-white/60 py-0.5 whitespace-nowrap shrink-0"
           >
             {status === 'running' ? 'Đang chạy' : status === 'paused' ? 'Tạm dừng' : 'Chờ bắt đầu'}
           </span>
@@ -202,23 +202,23 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
           );
         })()}
 
-        {/* Timer Display Area (Specular Highlight + Tabular Figures Không Rung) */}
+        {/* Timer Display Area — pure Apple Clock numerals floating directly on glass (NO grey box!) */}
         <div
-          className={`relative isolate w-full flex flex-col items-center justify-center rounded-2xl py-4 px-4 text-center transition-all duration-300 ${currentPhaseStyle.bg} ${status === 'running' && !isEcoMode ? 'animate-zen-breathe' : ''}`}
+          className={`relative isolate w-full flex flex-col items-center justify-center py-5 px-2 text-center transition-all duration-300 ${status === 'running' && !isEcoMode ? 'animate-zen-breathe' : ''}`}
         >
-          {!isEcoMode && <div aria-hidden="true" data-testid="timer-ambient-glow" className="liquid-ambient absolute inset-0 rounded-2xl pointer-events-none -z-10 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.06),transparent_72%)]" />}
+          {!isEcoMode && <div aria-hidden="true" data-testid="timer-ambient-glow" className="liquid-ambient absolute inset-0 pointer-events-none -z-10 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.08),transparent_68%)]" />}
           <div
             data-testid="timer-display"
             role="timer"
             aria-label="Đồng hồ Pomodoro"
             aria-live="off"
-            className="font-mono tabular-nums text-4xl sm:text-5xl font-bold tracking-tight text-white text-center w-full select-none drop-shadow-[0_4px_24px_rgba(255,255,255,0.18)] [font-variant-numeric:tabular-nums] [font-feature-settings:'tnum'_1]"
+            className="tabular-nums text-[56px] leading-none font-semibold tracking-[-0.04em] text-[#F5F5F7] text-center w-full select-none [font-variant-numeric:tabular-nums] [font-feature-settings:'tnum'_1] drop-shadow-[0_2px_18px_rgba(0,0,0,0.28)]"
           >
             {formatTime(remainingMs)}
           </div>
 
           {/* Session Round Dots */}
-          <div className="flex items-center gap-2 mt-1.5">
+          <div className="flex items-center gap-2 mt-3">
             {Array.from({ length: settings.roundsBeforeLongBreak }).map((_, idx) => {
               const isCompleted = idx + 1 < currentRound;
               const isCurrent = idx + 1 === currentRound;
@@ -278,7 +278,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               className="liquid-glow lg-primary-pill h-11 min-h-[44px] px-7 rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Play size={16} fill="currentColor" className="-translate-y-[0.5px]" />
-              <span className="font-bold text-sm tracking-wide text-[#0B1120] whitespace-nowrap">Bắt đầu</span>
+              <span className="font-bold text-sm tracking-wide text-[#09090b] whitespace-nowrap">Bắt đầu</span>
             </button>
           )}
 
@@ -295,7 +295,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               className="liquid-glow lg-primary-pill h-11 min-h-[44px] px-7 rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Pause size={16} fill="currentColor" className="-translate-y-[0.5px]" />
-              <span className="font-bold text-sm tracking-wide text-[#0B1120] whitespace-nowrap">Tạm dừng</span>
+              <span className="font-bold text-sm tracking-wide text-[#09090b] whitespace-nowrap">Tạm dừng</span>
             </button>
           )}
 
@@ -312,7 +312,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               className="liquid-glow lg-primary-pill h-11 min-h-[44px] px-7 rounded-full flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Play size={16} fill="currentColor" className="-translate-y-[0.5px]" />
-              <span className="font-bold text-sm tracking-wide text-[#0B1120] whitespace-nowrap">Tiếp tục</span>
+              <span className="font-bold text-sm tracking-wide text-[#09090b] whitespace-nowrap">Tiếp tục</span>
             </button>
           )}
 
@@ -374,12 +374,12 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
           </div>
         )}
 
-        {/* Quick Settings Panel (chỉ hiển thị ở Workspace thường, ẩn trong Zen Mode) */}
+        {/* Quick Settings Panel — whisper-quiet Apple footer */}
         {!isEmbeddedInZen && !aiOpen && (
-          <div className="mt-3 border-t border-white/[0.08] pt-3 pb-1 text-xs text-neutral-300 space-y-2">
+          <div className="mt-3 pt-2.5 border-t border-white/[0.06] text-xs text-white/70 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-neutral-200 text-[11px] leading-snug flex items-center gap-1.5 whitespace-nowrap">
-                <span>{settings.pomodoroMinutes} phút • {settings.shortBreakMinutes} phút • {settings.longBreakMinutes} phút</span>
+              <span className="font-medium text-white/75 text-[11px] leading-snug flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+                <span>{settings.pomodoroMinutes} · {settings.shortBreakMinutes} · {settings.longBreakMinutes} phút</span>
               </span>
               <button
                 data-testid="btn-request-notification"
@@ -388,15 +388,14 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
                   soundEffects.playClick();
                   requestNotificationPermission();
                 }}
-                className="text-[11px] leading-snug text-zinc-400 hover:text-white underline cursor-pointer inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 rounded px-1.5 min-h-[44px] -my-2.5 whitespace-nowrap shrink-0"
+                className="text-[11px] leading-snug text-white/65 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] rounded-full cursor-pointer inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 px-2.5 py-1 transition whitespace-nowrap shrink-0"
               >
                 <Bell size={11} />
-                <span>Bật thông báo</span>
+                <span>Thông báo</span>
               </button>
             </div>
 
-            <p className="text-[11px] leading-snug text-zinc-300">Thời lượng phiên học được điều chỉnh trong Cài đặt.</p>
-            <div className="flex items-center justify-between pt-0.5 pb-0.5">
+            <div className="flex items-center justify-between pt-1">
               <label className="flex items-center gap-2.5 cursor-pointer select-none group py-0.5">
                 <div className="relative flex items-center justify-center">
                   {/* Input ẩn nguyên bản bảo đảm accessibility & form state */}
@@ -410,12 +409,12 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
                     }}
                     className="sr-only peer"
                   />
-                  {/* Hộp Checkmark Chuẩn Monochrome 90-10 */}
+                  {/* Circular Apple checkmark */}
                   <div
-                    className={`w-5 h-5 rounded-lg border transition-all duration-200 ease-out flex items-center justify-center ${
+                    className={`w-[18px] h-[18px] rounded-full transition-all duration-200 ease-out flex items-center justify-center ${
                       settings.autoTransition
-                        ? 'bg-white border-white text-zinc-950 shadow-sm'
-                        : 'border-white/20 bg-white/5 group-hover:border-white/40 group-hover:bg-white/10 text-transparent'
+                        ? 'bg-[#F5F5F7] text-[#09090b] shadow-sm'
+                        : 'bg-white/[0.10] group-hover:bg-white/[0.18] text-transparent'
                     }`}
                   >
                     {/* Dấu tick SVG sắc nét đen tương phản cao khi checked */}

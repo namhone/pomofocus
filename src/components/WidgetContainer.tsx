@@ -615,34 +615,35 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         minHeight: id === 'timer' && !isCollapsed ? `${currentHeight}px` : undefined,
         maxHeight: id === 'timer' && !isCollapsed ? '520px' : undefined,
         zIndex: widget.zIndex,
-        backgroundColor: isEcoMode || prefersReducedTransparency ? 'rgba(14, 17, 23, 0.98)' : 'rgba(13, 16, 23, 0.88)',
-        backdropFilter: isEcoMode || prefersReducedTransparency ? 'none' : 'blur(20px) saturate(145%)',
-        WebkitBackdropFilter: isEcoMode || prefersReducedTransparency ? 'none' : 'blur(20px) saturate(145%)',
-        opacity: isActiveWindow ? 1 : 0.9,
+        backgroundColor:
+          isEcoMode || prefersReducedTransparency
+            ? 'rgba(16, 18, 24, 0.98)'
+            : id === 'timer'
+              ? 'rgba(18, 20, 28, 0.40)'
+              : 'rgba(16, 18, 26, 0.56)',
+        backdropFilter: isEcoMode || prefersReducedTransparency ? 'none' : 'blur(36px) saturate(185%) brightness(1.06)',
+        WebkitBackdropFilter: isEcoMode || prefersReducedTransparency ? 'none' : 'blur(36px) saturate(185%) brightness(1.06)',
+        opacity: isActiveWindow ? 1 : 0.88,
         ...(glassSettings.preset === 'high_contrast'
           ? {
-              borderTopColor: 'rgba(255, 255, 255, 0.45)',
-              borderLeftColor: 'rgba(255, 255, 255, 0.22)',
-              borderRightColor: 'rgba(255, 255, 255, 0.22)',
-              borderBottomColor: 'rgba(255, 255, 255, 0.15)',
-              boxShadow: '0 28px 60px -12px rgba(0,0,0,0.75), inset 0 1px 1px 0 rgba(255,255,255,0.32)'
+              boxShadow: '0 28px 60px -12px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.32)'
             }
           : {})
       }}
       data-layout-editing={isLayoutEditMode ? 'true' : undefined}
-      className={`pointer-events-auto rounded-[24px] border-t ${
+      className={`pointer-events-auto rounded-[28px] border-0 ${
         isActiveWindow
-          ? 'border-t-white/40 border-x-white/20 border-b-white/10 ring-1 ring-white/15 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.34),inset_1px_0_0_rgba(255,255,255,0.12)]'
-          : 'border-t-white/14 border-x-white/[0.07] border-b-white/[0.04] shadow-[0_10px_26px_-6px_rgba(0,0,0,0.38)]'
+          ? 'shadow-[0_28px_68px_-16px_rgba(0,0,0,0.62),0_6px_20px_-6px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.28),inset_1px_0_0_rgba(255,255,255,0.08),inset_0_0_0_0.5px_rgba(255,255,255,0.12)]'
+          : 'shadow-[0_14px_34px_-10px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_0_0_0.5px_rgba(255,255,255,0.06)]'
       } flex flex-col ${id === 'timer' ? 'overflow-visible h-auto min-h-fit' : 'overflow-hidden'} ${
-        prefersReducedMotion ? 'transition-none' : 'transition-[box-shadow,border-color,opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
+        prefersReducedMotion ? 'transition-none' : 'transition-[box-shadow,opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
       } ${
-        isDragging || isResizing ? 'ring-2 ring-zinc-300/45 shadow-2xl scale-[1.008]' : ''
+        isDragging || isResizing ? 'shadow-2xl scale-[1.01]' : ''
       } ${
         isLayoutEditMode ? 'outline outline-1 outline-dashed outline-white/25' : ''
       } ${className}`}
     >
-      {/* Desktop Drag Handle Header */}
+      {/* Desktop Drag Handle Header — seamless macOS Tahoe title bar */}
       <div
         data-drag-handle="true"
         onPointerDown={handlePointerDownHeader}
@@ -650,12 +651,10 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         onPointerUp={handlePointerUpHeader}
         onPointerCancel={handlePointerUpHeader}
         className={`relative z-20 ${
-          density === 'compact' ? 'h-9 px-3' : 'h-10 px-3.5'
-        } flex items-center justify-between gap-2 border-b ${
-          isActiveWindow ? 'border-white/[0.10] bg-gradient-to-b from-white/[0.09] to-white/[0.03]' : 'border-white/[0.05] bg-white/[0.015]'
-        } hover:bg-white/[0.08] ${
+          density === 'compact' ? 'h-9 px-4' : 'h-10 px-4'
+        } flex items-center justify-between gap-2 ${
           !isMobile && !widget.isLocked ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-default'
-        } select-none shrink-0 rounded-t-[24px] ${prefersReducedMotion ? 'transition-none' : 'transition-colors'}`}
+        } select-none shrink-0 rounded-t-[28px] ${prefersReducedMotion ? 'transition-none' : 'transition-colors'}`}
         title={widget.isLocked ? 'Widget đang khóa' : 'Kéo để di chuyển widget'}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -757,13 +756,9 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           isMedia
             ? 'p-0 overflow-hidden bg-black/95'
             : id === 'notes' || id === 'spaces'
-              ? `p-0 ${disableBlur ? 'bg-[#101319]/[0.96]' : 'bg-[#101319]/[0.86]'}`
-              : `${density === 'compact' ? 'p-3' : 'p-4'} ${
-                  disableBlur
-                    ? 'bg-[#101319]/[0.96]'
-                    : id === 'timer'
-                      ? 'bg-[#101319]/[0.78]'
-                      : 'bg-[#101319]/[0.86]'
+              ? `p-0 ${disableBlur ? 'bg-[#101319]/[0.96]' : 'bg-transparent'}`
+              : `${density === 'compact' ? 'px-3.5 pb-3.5 pt-1' : 'px-4 pb-4 pt-1'} ${
+                  disableBlur ? 'bg-[#101319]/[0.96]' : 'bg-transparent'
                 }`
         } ${
           id === 'timer'

@@ -7,29 +7,29 @@
   /* Functional Layer — Regular Variant (legible controls, menus, expanded bars) */
   --lg-regular-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(255, 255, 255, 0.04) 45%,
-    rgba(16, 20, 30, 0.56) 100%
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.03) 48%,
+    rgba(16, 18, 26, 0.42) 100%
   );
-  --lg-regular-fill: rgba(18, 22, 32, 0.48);
-  --lg-regular-blur: blur(26px) saturate(175%) brightness(1.05);
+  --lg-regular-fill: rgba(16, 18, 26, 0.38);
+  --lg-regular-blur: blur(36px) saturate(190%) brightness(1.07);
 
   /* Functional Layer — Clear Variant (floating capsules & controls over media) */
   --lg-clear-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.05) 48%,
-    rgba(255, 255, 255, 0.02) 100%
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(255, 255, 255, 0.01) 100%
   );
-  --lg-clear-fill: rgba(14, 18, 28, 0.30);
-  --lg-clear-blur: blur(18px) saturate(190%) brightness(1.07);
+  --lg-clear-fill: rgba(18, 20, 28, 0.22);
+  --lg-clear-blur: blur(32px) saturate(200%) brightness(1.10);
 
-  /* Specular directional bevel rims (top-left light source -> soft bottom bounce) */
+  /* Whisper-fine directional catchlight (NO wireframe box borders) */
   --lg-rim-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 1px 0 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    inset -1px 0 0 rgba(255, 255, 255, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 1px 0 0 rgba(255, 255, 255, 0.10),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.09);
 
   --lg-elevation-float:
     0 18px 44px -10px rgba(0, 0, 0, 0.52),
@@ -44,12 +44,12 @@
   --lg-ease-morph: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Regular Liquid Glass: adaptive frosted functional surface */
+/* Regular Liquid Glass: adaptive frosted functional surface (borderless silhouette) */
 .lg-surface-regular {
   background: var(--lg-regular-bg), var(--lg-regular-fill);
   -webkit-backdrop-filter: var(--lg-regular-blur);
   backdrop-filter: var(--lg-regular-blur);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 0;
   box-shadow: var(--lg-elevation-float), var(--lg-rim-shadow);
   position: relative;
 }
@@ -59,7 +59,7 @@
   background: var(--lg-clear-bg), var(--lg-clear-fill);
   -webkit-backdrop-filter: var(--lg-clear-blur);
   backdrop-filter: var(--lg-clear-blur);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 0;
   box-shadow: var(--lg-elevation-float), var(--lg-rim-shadow);
   position: relative;
 }
@@ -181,30 +181,28 @@
   will-change: transform, opacity, filter;
 }
 
-/* Translucent Liquid Glass Primary CTA (retains depth & top specular light) */
+/* Iconic Apple Pearl-White Primary Pill (restrained, calm, unmistakably Apple) */
 .lg-primary-pill {
   background: linear-gradient(
     180deg,
-    rgba(147, 197, 253, 0.96) 0%,
-    rgba(96, 165, 250, 0.90) 60%,
-    rgba(59, 130, 246, 0.92) 100%
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(238, 241, 246, 0.90) 100%
   );
-  color: #0b1120;
+  color: #09090b;
   box-shadow:
-    0 10px 28px -6px rgba(96, 165, 250, 0.42),
-    0 2px 6px rgba(0, 0, 0, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    inset 0 -1px 0 rgba(11, 17, 32, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+    0 10px 26px -8px rgba(0, 0, 0, 0.48),
+    0 2px 6px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  border: 0;
   transition: transform 220ms var(--lg-spring), box-shadow 200ms ease, filter 180ms ease;
 }
 .lg-primary-pill:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.03);
   transform: translateY(-1px) scale(1.015);
   box-shadow:
-    0 14px 34px -6px rgba(96, 165, 250, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1px 0 rgba(11, 17, 32, 0.2);
+    0 14px 32px -8px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 .lg-primary-pill:active {
   transform: scale(0.955);

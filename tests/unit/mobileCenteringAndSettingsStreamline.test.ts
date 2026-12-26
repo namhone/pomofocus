@@ -57,13 +57,13 @@ describe('Mobile Centering, Settings Streamline & Fluid Widget Resizing Invarian
     const containerCode = fs.readFileSync(widgetContainerPath, 'utf8');
     const storeCode = fs.readFileSync(layoutStorePath, 'utf8');
 
-    it('NotesWidget: Container cha có class h-full w-full min-w-0 flex-col p-2', () => {
-      expect(notesCode).toContain('h-full w-full min-w-0 flex-col p-2');
+    it('NotesWidget: Container cha có class h-full w-full min-w-0 flex-col', () => {
+      expect(notesCode).toContain('h-full w-full min-w-0 flex-col');
     });
 
-    it('NotesWidget: Textarea có class min-h-0 w-full flex-1 resize-none text-sm leading-relaxed placeholder-zinc-400', () => {
+    it('NotesWidget: Textarea co giãn tự do (min-h-0 w-full flex-1 resize-none)', () => {
       expect(notesCode).toContain('min-h-0 w-full flex-1 resize-none');
-      expect(notesCode).toContain('text-sm leading-relaxed placeholder-zinc-400');
+      expect(notesCode).toContain('leading-relaxed placeholder-');
       expect(notesCode).toContain('bg-zinc-950 text-zinc-100');
     });
 

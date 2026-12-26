@@ -133,19 +133,19 @@ export const CookieConsentBanner: React.FC = () => {
             type="button"
             data-testid="consent-details-btn"
             onClick={handleOpenPrivacy}
-            className="inline-flex items-center min-h-[44px] px-1 gap-0.5 text-[11px] font-medium text-[#93C5FD] hover:underline whitespace-nowrap shrink-0 cursor-pointer align-baseline"
+            className="inline-flex items-center min-h-[44px] px-1 gap-0.5 text-[11px] font-medium text-white/90 hover:text-white underline decoration-white/30 underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer align-baseline"
           >
             <span>Xem chính sách</span>
             <ChevronRight size={12} className="shrink-0" />
           </button>
         </p>
 
-        <div className="grid grid-cols-2 gap-3 pt-1">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
             data-testid="consent-decline-btn"
             onClick={handleDecline}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-transparent border-[1.5px] border-[#687385] hover:bg-[#29303D] text-[#ECEFF4] text-xs font-semibold whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
+            className="min-h-[42px] px-3 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border-0 text-[#F5F5F7] text-xs font-medium whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center"
           >
             Từ chối
           </button>
@@ -153,7 +153,7 @@ export const CookieConsentBanner: React.FC = () => {
             type="button"
             data-testid="consent-accept-btn"
             onClick={handleAccept}
-            className="min-h-[44px] px-3 py-2 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-bold whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
+            className="min-h-[42px] px-3 py-2 rounded-full bg-[#F5F5F7] hover:bg-white text-[#09090b] text-xs font-semibold whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer flex items-center justify-center shadow-sm"
           >
             Đồng ý &amp; tiếp tục
           </button>

@@ -297,7 +297,7 @@ export const DockBar: React.FC = () => {
       } ${isVertical ? 'rounded-[28px]' : 'rounded-full'} select-none transition-all duration-300 ${
         isAiOpen ? 'opacity-0 pointer-events-none translate-y-8 invisible' : 'opacity-100 translate-y-0 hover:opacity-100'
       } ${
-        isVertical ? 'flex-col w-16 p-2.5 gap-2' : 'flex-row px-3.5 py-2 gap-1.5'
+        isVertical ? 'flex-col w-16 p-2 gap-1.5' : 'flex-row px-2.5 py-1.5 gap-1'
       } ${getDockPositionClass()}`}
     >
       {/* Pointer-tracking inner illumination clipped cleanly inside capsule */}
