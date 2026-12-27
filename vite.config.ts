@@ -106,7 +106,7 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['logo.svg', 'favicon.svg'],
       manifest: {
         name: 'PomoFocus — Không Gian Làm Việc & Học Tập Tập Trung',

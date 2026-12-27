@@ -882,6 +882,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     const checkAudioLevels = () => {
       if (!isRunning) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        animId = requestAnimationFrame(checkAudioLevels);
+        return;
+      }
       const now = Date.now();
       const nextSpeakingMap: Record<string, boolean> = {};
 

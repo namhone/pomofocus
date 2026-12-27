@@ -10,8 +10,12 @@ declare const self: ServiceWorkerGlobalScope;
 
 const SW_CACHE_VERSION = 'v3.12.0-real-2fa-avatar-settings';
 
-// Bắt buộc Service Worker kích hoạt ngay lập tức và giành quyền kiểm soát mọi client
-self.skipWaiting();
+// Chỉ kích hoạt Service Worker mới khi client chủ động yêu cầu (tránh reload cưỡng bức giữa phiên Meet / Pomodoro)
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 clientsClaim();
 cleanupOutdatedCaches();
 
