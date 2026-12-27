@@ -61,13 +61,31 @@ export interface WebRTCCallbacks {
   onConnectionStateChange?: (peerId: string, state: RTCPeerConnectionState) => void;
 }
 
-export const DEFAULT_RTC_CONFIG: RTCConfiguration = {
-  iceServers: [
+const buildIceServers = (): RTCIceServer[] => {
+  const servers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'turn:openrelay.metered.ca:80', username: 'openrelay', credential: 'openrelay' },
     { urls: 'turn:openrelay.metered.ca:443', username: 'openrelay', credential: 'openrelay' },
-  ],
+  ];
+  try {
+    const env = (import.meta as any)?.env;
+    const customUrls = typeof env?.VITE_TURN_URLS === 'string'
+      ? env.VITE_TURN_URLS.split(',').map((s: string) => s.trim()).filter(Boolean)
+      : [];
+    if (customUrls.length > 0 && env?.VITE_TURN_USERNAME && env?.VITE_TURN_CREDENTIAL) {
+      servers.push({
+        urls: customUrls,
+        username: String(env.VITE_TURN_USERNAME),
+        credential: String(env.VITE_TURN_CREDENTIAL),
+      });
+    }
+  } catch {}
+  return servers;
+};
+
+export const DEFAULT_RTC_CONFIG: RTCConfiguration = {
+  iceServers: buildIceServers(),
   iceCandidatePoolSize: 10,
 };
 
@@ -809,6 +827,46 @@ export class WebRTCConnectionManager {
   /** Lấy danh sách ID các peer hiện đang có kết nối trong Mesh */
   public getConnectedPeerIds(): string[] {
     return Array.from(this.peerConnections.keys());
+  }
+
+  /** Chẩn đoán chi tiết từng PeerConnection (dùng cho chế độ ?debug=1 trên thiết bị thật) */
+  public async getDiagnostics(): Promise<Array<{
+    peerId: string;
+    connectionState: string;
+    iceConnectionState: string;
+    signalingState: string;
+    candidateType: string;
+  }>> {
+    const entries = Array.from(this.peerConnections.entries());
+    return Promise.all(
+      entries.map(async ([peerId, pc]) => {
+        let candidateType = 'unknown';
+        try {
+          if (typeof pc.getStats === 'function') {
+            const stats = await pc.getStats();
+            const candidates = new Map<string, string>();
+            let localCandidateId: string | null = null;
+            stats.forEach((report: any) => {
+              if (report.type === 'local-candidate' && report.id) {
+                candidates.set(report.id, report.candidateType || 'unknown');
+              } else if (report.type === 'candidate-pair' && (report.nominated || report.state === 'succeeded')) {
+                localCandidateId = report.localCandidateId || localCandidateId;
+              }
+            });
+            if (localCandidateId && candidates.has(localCandidateId)) {
+              candidateType = candidates.get(localCandidateId) || 'unknown';
+            }
+          }
+        } catch {}
+        return {
+          peerId,
+          connectionState: pc.connectionState || 'unknown',
+          iceConnectionState: pc.iceConnectionState || 'unknown',
+          signalingState: pc.signalingState || 'unknown',
+          candidateType,
+        };
+      })
+    );
   }
 
   /** Giải phóng toàn bộ ma trận P2P khi bản thân rời phòng */

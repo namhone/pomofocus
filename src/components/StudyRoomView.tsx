@@ -564,10 +564,30 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     }
   }, [room?.title, room?.passcode, room?.roomGoal, room?.roomCategory, room?.silentMode, room?.requireCam, room?.hostOnlyTimer, room?.maxParticipants]);
 
-  // Cài đặt chất lượng Video & Xử lý Âm thanh chống ồn
-  const [videoQuality, setVideoQuality] = useState<VideoQualityLevel>('standard');
+  // Cài đặt chất lượng Video (mặc định 360p trên điện thoại để tiết kiệm RAM/4G/pin) & Xử lý Âm thanh chống ồn
+  const [videoQuality, setVideoQuality] = useState<VideoQualityLevel>(() => {
+    if (typeof window === 'undefined') return 'standard';
+    const mobile =
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      window.innerWidth < 768;
+    return mobile ? 'low' : 'standard';
+  });
   const [noiseSuppression, setNoiseSuppression] = useState<boolean>(true);
   const [echoCancellation, setEchoCancellation] = useState<boolean>(true);
+
+  // Trạng thái kết nối từng peer, Wake Lock giữ sáng màn hình & chế độ chẩn đoán ?debug=1
+  const [peerConnStates, setPeerConnStates] = useState<Record<string, RTCPeerConnectionState>>({});
+  const [isManualReconnecting, setIsManualReconnecting] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [debugSnapshots, setDebugSnapshots] = useState<Array<{
+    peerId: string;
+    connectionState: string;
+    iceConnectionState: string;
+    signalingState: string;
+    candidateType: string;
+  }>>([]);
+  const isDebugMode = router.currentRoute.searchParams.get('debug') === '1';
+  const lastTrackSignatureRef = useRef<string>('');
 
   // Đặc quyền VIP Nóc Nhà & Hiệu ứng Thả Tim Ngập Màn Hình
   const [showLadyBossToast, setShowLadyBossToast] = useState(false);
@@ -1779,7 +1799,16 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       onRemoteStream: (peerId, stream) => {
         setRemoteStreams((prev) => ({ ...prev, [peerId]: stream }));
       },
+      onConnectionStateChange: (peerId, state) => {
+        setPeerConnStates((prev) => (prev[peerId] === state ? prev : { ...prev, [peerId]: state }));
+      },
       onPeerLeave: (peerId) => {
+        setPeerConnStates((prev) => {
+          if (!prev[peerId]) return prev;
+          const next = { ...prev };
+          delete next[peerId];
+          return next;
+        });
         setRemoteStreams((prev) => {
           if (!prev[peerId]) return prev;
           const next = { ...prev };
@@ -2246,7 +2275,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
         try {
-          await channel.track({
+          const initialPayload = {
             userId: userRef.current?.id,
             displayName: participantNameRef.current,
             avatar: userRef.current?.avatarUrl || '',
@@ -2255,7 +2284,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             isVideoOn: cameraEnabledRef.current,
             deviceType,
             deviceLabel
-          });
+          };
+          lastTrackSignatureRef.current = JSON.stringify(initialPayload);
+          await channel.track(initialPayload);
         } catch {
           // ignore track error
         }
@@ -2323,20 +2354,25 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     };
   }, [hasJoined, roomId, participantId]);
 
-  // Đồng bộ trạng thái Media / Danh tính lên Supabase Presence & Broadcast tức thì (<50ms)
+  // Đồng bộ trạng thái Media / Danh tính lên Supabase Presence & Broadcast tức thì (bỏ qua nếu payload không đổi)
   useEffect(() => {
     if (!hasJoined || !channelRef.current) return;
 
-    channelRef.current.track({
+    const trackPayload = {
       userId: user?.id,
       displayName: participantName,
-            avatar: user?.avatarUrl || '',
+      avatar: user?.avatarUrl || '',
       role: userRole,
       isMicOn: micEnabled,
       isVideoOn: cameraEnabled,
       deviceType,
       deviceLabel
-    });
+    };
+    const nextSignature = JSON.stringify(trackPayload);
+    if (lastTrackSignatureRef.current !== nextSignature) {
+      lastTrackSignatureRef.current = nextSignature;
+      channelRef.current.track(trackPayload);
+    }
 
     try {
       channelRef.current.send({
@@ -2356,6 +2392,69 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       // Ignored
     }
   }, [hasJoined, participantId, user?.id, user?.avatarUrl, participantName, userRole, micEnabled, cameraEnabled, isHandRaised, deviceType, deviceLabel]);
+
+  // Giữ sáng màn hình trên điện thoại khi đang trong phòng học (Screen Wake Lock API)
+  useEffect(() => {
+    if (!hasJoined || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    let sentinel: any = null;
+    let cancelled = false;
+
+    const requestLock = async () => {
+      try {
+        if (cancelled || document.hidden) return;
+        sentinel = await (navigator as any).wakeLock.request('screen');
+        if (!cancelled) setWakeLockActive(true);
+        sentinel?.addEventListener?.('release', () => {
+          if (!cancelled) setWakeLockActive(false);
+        });
+      } catch {
+        if (!cancelled) setWakeLockActive(false);
+      }
+    };
+
+    void requestLock();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void requestLock();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVis);
+      setWakeLockActive(false);
+      try {
+        void sentinel?.release?.();
+      } catch {}
+    };
+  }, [hasJoined]);
+
+  // Thu thập telemetry chẩn đoán khi mở phòng với ?debug=1
+  useEffect(() => {
+    if (!hasJoined || !isDebugMode) return;
+    const poll = async () => {
+      const snaps = await rtcManagerRef.current?.getDiagnostics();
+      if (snaps) setDebugSnapshots(snaps);
+    };
+    void poll();
+    const t = setInterval(() => { void poll(); }, 2500);
+    return () => clearInterval(t);
+  }, [hasJoined, isDebugMode]);
+
+  const handleManualReconnect = useCallback(() => {
+    if (isManualReconnecting) return;
+    setIsManualReconnecting(true);
+    void handleBackgroundRecovery();
+    rtcManagerRef.current?.restartAllPeers();
+    setTimeout(() => setIsManualReconnecting(false), 3000);
+  }, [isManualReconnecting, handleBackgroundRecovery]);
+
+  const overallConnHealth = useMemo<'idle' | 'connected' | 'connecting' | 'degraded'>(() => {
+    if (otherParticipants.length === 0) return 'idle';
+    const states = otherParticipants.map((p) => peerConnStates[p.id]).filter(Boolean);
+    if (states.some((s) => s === 'failed' || s === 'disconnected')) return 'degraded';
+    if (states.length === 0 || states.some((s) => s === 'new' || s === 'connecting')) return 'connecting';
+    return 'connected';
+  }, [otherParticipants, peerConnStates]);
 
   // Chu kỳ Heartbeat (15s) và Quét dọn Zombie Sessions (> 90s) bảo vệ mạng Mobile/4G/Wi-Fi
   useEffect(() => {
@@ -3206,6 +3305,32 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         </div>
       )}
 
+      {/* Bảng chẩn đoán kết nối WebRTC/WS (?debug=1) */}
+      {isDebugMode && (
+        <div
+          data-testid="meet-debug-panel"
+          className="fixed top-16 left-3 z-40 max-w-xs rounded-xl bg-black/85 border border-white/15 p-3 text-[10px] font-mono text-zinc-200 shadow-xl backdrop-blur-md space-y-1"
+        >
+          <div className="font-bold text-white flex items-center justify-between gap-2">
+            <span>Meet Debug · {roomId}</span>
+            <span className={wakeLockActive ? 'text-emerald-400' : 'text-zinc-500'}>
+              WL:{wakeLockActive ? 'ON' : 'OFF'}
+            </span>
+          </div>
+          <div>me: {participantId} · {videoQuality}</div>
+          <div>ws: {channelRef.current?.state || 'none'} · peers: {otherParticipants.length}</div>
+          {debugSnapshots.length === 0 ? (
+            <div className="text-zinc-500">Không có PeerConnection</div>
+          ) : (
+            debugSnapshots.map((s) => (
+              <div key={s.peerId} className="truncate text-zinc-300">
+                {s.peerId.slice(0, 12)}: {s.connectionState}/{s.iceConnectionState}/{s.signalingState} ({s.candidateType})
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       {/* Room Header - Responsive: Rich for Desktop (md:), Clean & Compact for Mobile (<md:) */}
       {!(activeTab === 'whiteboard' && isWhiteboardFullscreen) && (
         <header className="border-b border-white/10 bg-neutral-900/80 backdrop-blur-md shrink-0 z-20">
@@ -3525,6 +3650,35 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               >
                 <Settings size={15} />
               </button>
+
+              {overallConnHealth !== 'idle' && (
+                overallConnHealth === 'degraded' ? (
+                  <button
+                    type="button"
+                    data-testid="btn-room-reconnect"
+                    onClick={handleManualReconnect}
+                    disabled={isManualReconnecting}
+                    className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 transition cursor-pointer disabled:opacity-60 shrink-0"
+                    title="Kết nối đang yếu hoặc bị gián đoạn — bấm để nối lại"
+                  >
+                    <RefreshCw size={12} className={isManualReconnecting ? 'animate-spin' : ''} />
+                    <span className="hidden sm:inline">{isManualReconnecting ? 'Đang nối lại...' : 'Kết nối lại'}</span>
+                  </button>
+                ) : (
+                  <span
+                    data-testid="room-conn-status"
+                    className="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300 shrink-0"
+                    title={overallConnHealth === 'connected' ? 'Kết nối P2P ổn định' : 'Đang thiết lập kết nối P2P'}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        overallConnHealth === 'connected' ? 'bg-emerald-400' : 'bg-zinc-400 animate-pulse'
+                      }`}
+                    />
+                    <span>{overallConnHealth === 'connected' ? 'Ổn định' : 'Đang nối…'}</span>
+                  </span>
+                )
+              )}
 
               <button
                 type="button"
