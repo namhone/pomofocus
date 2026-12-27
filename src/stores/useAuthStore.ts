@@ -750,6 +750,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
       // Xóa dữ liệu bộ nhớ store cũ và nạp lại dữ liệu khách (user isolation)
       try {
+        userSettingsService.resetLocalStateForLogout();
+      } catch {}
+      try {
         const { useTaskStore } = await import('./useTaskStore');
         useTaskStore.setState({ tasks: [], projects: [], activeTaskId: null });
         useTaskStore.getState().loadTasksAndProjects();

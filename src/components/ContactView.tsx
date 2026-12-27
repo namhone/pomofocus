@@ -2,6 +2,7 @@ import '../styles/satellitePages.css';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from '../services/router';
 import { useAuthStore } from '../stores/useAuthStore';
+import { supabase } from '../lib/supabase';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
 import {
   Mail,
@@ -25,6 +26,7 @@ export const ContactView: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [orderCode, setOrderCode] = useState('');
   const [formData, setFormData] = useState({
     name: user?.displayName || '',
     email: user?.email || '',
@@ -43,6 +45,25 @@ export const ContactView: React.FC = () => {
     }
   }, [isAuthenticated, user]);
 
+  // Điền sẵn chủ đề & mã đơn nếu người dùng bấm "Báo lỗi đơn hàng" từ Hồ sơ / Thanh toán
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search || '');
+    const topicParam = params.get('topic');
+    const orderParam = params.get('order');
+    if (orderParam) {
+      const cleanOrder = orderParam.trim().slice(0, 80);
+      setOrderCode(cleanOrder);
+      setFormData((prev) => ({
+        ...prev,
+        topic: topicParam || 'billing',
+        message: prev.message || `Mình cần kiểm tra / hỗ trợ đơn hàng ${cleanOrder}. `,
+      }));
+    } else if (topicParam && ['support', 'billing', 'bug', 'feedback'].includes(topicParam)) {
+      setFormData((prev) => ({ ...prev, topic: topicParam }));
+    }
+  }, []);
+
   const emailContact = 'support@pomofocus.vn';
 
   const handleCopyEmail = () => {
@@ -57,13 +78,23 @@ export const ContactView: React.FC = () => {
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      try {
+        const { data: sess } = await supabase.auth.getSession();
+        if (sess?.session?.access_token) {
+          headers.Authorization = `Bearer ${sess.session.access_token}`;
+        }
+      } catch {}
+
       const res = await fetch('/api/contact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           name: formData.name.trim(),
           email: formData.email.trim(),
-          message: `[${formData.topic}] ${formData.message.trim()}`,
+          topic: formData.topic,
+          orderCode: orderCode.trim() || undefined,
+          message: formData.message.trim(),
           website: formData.website,
         })
       });

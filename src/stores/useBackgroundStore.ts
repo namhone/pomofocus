@@ -76,6 +76,31 @@ function persistBackground(state: typeof DEFAULT_BACKGROUND_STATE): void {
   } catch (err) {
     console.warn('Lỗi lưu background vào localStorage:', err);
   }
+  // Đồng bộ nền & chất lượng video lên Cloud theo đúng tài khoản đang đăng nhập
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const rawUser = window.localStorage.getItem('pomodoro_study_auth_session');
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        if (u?.id) {
+          import('../services/userSettingsService')
+            .then(({ userSettingsService }) => {
+              userSettingsService.saveSettings(u.id, {
+                background: {
+                  activePresetId: state.activePresetId === 'custom' ? 'deep-space' : state.activePresetId,
+                  blurLevel: state.blurLevel,
+                  brightnessLevel: state.brightnessLevel,
+                  overlayOpacity: state.overlayOpacity,
+                  ambientEffect: state.ambientEffect,
+                  videoQuality: state.videoQuality,
+                },
+              });
+            })
+            .catch(() => {});
+        }
+      }
+    }
+  } catch {}
 }
 
 export interface BackgroundStoreState {

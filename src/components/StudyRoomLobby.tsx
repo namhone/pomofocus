@@ -32,7 +32,9 @@ import {
   Sliders,
   X,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Search,
+  WifiOff
 } from 'lucide-react';
 
 export const StudyRoomLobby: React.FC = () => {
@@ -78,28 +80,51 @@ export const StudyRoomLobby: React.FC = () => {
   const [enteredPasscode, setEnteredPasscode] = useState('');
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
 
-  // 1. Đồng bộ Realtime Presence của 10 phòng học công khai qua Supabase
+  // 1. Đồng bộ Realtime Presence qua 1 kênh lobby duy nhất thay vì 10 kênh WebSocket rời
   const [realtimeCounts, setRealtimeCounts] = useState<Record<string, number>>({});
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  );
+  const [roomSearch, setRoomSearch] = useState('');
+  const [roomFilter, setRoomFilter] = useState<'all' | 'occupied' | 'mine'>('all');
 
   useEffect(() => {
-    PUBLIC_FREE_PODS.forEach((pod) => {
-      const channel = supabase.channel(`room:${pod.roomId}`);
-      const updateCount = () => {
-        const state = channel.presenceState();
-        const count = Object.keys(state).length;
-        setRealtimeCounts((prev) => ({ ...prev, [pod.roomId]: count }));
-      };
-
-      channel.on('presence', { event: 'sync' }, updateCount);
-      channel.on('presence', { event: 'join' }, updateCount);
-      channel.on('presence', { event: 'leave' }, updateCount);
-      channel.subscribe();
-    });
-
+    if (typeof window === 'undefined') return;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
-      PUBLIC_FREE_PODS.forEach((pod) => supabase.removeChannel(`room:${pod.roomId}`));
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOnline) return;
+    const channel = supabase.channel('lobby:public-pods');
+    const syncLobbyCounts = () => {
+      const state = channel.presenceState() as Record<string, Array<{ roomId?: string }>>;
+      const counts: Record<string, number> = {};
+      Object.values(state).forEach((entries) => {
+        entries.forEach((entry) => {
+          if (entry?.roomId) {
+            counts[entry.roomId] = (counts[entry.roomId] || 0) + 1;
+          }
+        });
+      });
+      setRealtimeCounts(counts);
+    };
+
+    channel.on('presence', { event: 'sync' }, syncLobbyCounts);
+    channel.on('presence', { event: 'join' }, syncLobbyCounts);
+    channel.on('presence', { event: 'leave' }, syncLobbyCounts);
+    channel.subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isOnline]);
 
   // 2. Lắng nghe cập nhật sĩ số phòng từ BroadcastChannel và storage nội bộ
   useEffect(() => {
@@ -127,11 +152,29 @@ export const StudyRoomLobby: React.FC = () => {
     };
   }, []);
 
-  // Lấy danh sách các phòng đang hoạt động
+  // Lấy danh sách các phòng đang hoạt động & lọc nhanh
   const allRooms = studyRoomService.getAllRooms();
   const activeRooms = Object.values(allRooms).filter(
     (r) => r.status === 'active' && !r.roomId.startsWith('pod-free-')
   );
+  const filteredActiveRooms = activeRooms.filter((r) => {
+    const q = roomSearch.trim().toLowerCase();
+    if (q) {
+      const hay = `${r.title} ${r.roomId} ${r.roomGoal || ''} ${r.roomCategory || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (roomFilter === 'occupied') {
+      return Object.keys(r.participants || {}).length > 0;
+    }
+    if (roomFilter === 'mine') {
+      return Boolean(
+        user &&
+          (r.hostUserId === user.id ||
+            (user.email && r.hostEmail?.toLowerCase() === user.email.toLowerCase()))
+      );
+    }
+    return true;
+  });
 
   const isProUser = Boolean(user && hasVipAccess(user));
 
@@ -686,6 +729,17 @@ export const StudyRoomLobby: React.FC = () => {
           </div>
         </div>
 
+        {/* Thông báo ngoại tuyến nhẹ khi mất mạng */}
+        {!isOnline && (
+          <div
+            data-testid="meet-offline-banner"
+            className="mb-5 p-3 rounded-xl bg-white/[0.04] border border-white/10 text-zinc-300 text-xs flex items-center gap-2"
+          >
+            <WifiOff size={14} className="text-zinc-400 shrink-0" />
+            <span>Thiết bị đang ngoại tuyến. Danh sách phòng trực tuyến sẽ tự đồng bộ khi có mạng trở lại.</span>
+          </div>
+        )}
+
         {/* Thông báo thao tác thành công (Toast) */}
         {deleteNotice && (
           <div className="mb-6 p-3 rounded-xl bg-zinc-700/15 border border-zinc-500/30 text-zinc-300 text-xs flex items-center gap-2 shadow-lg animate-in fade-in slide-in-from-top-2">
@@ -696,16 +750,55 @@ export const StudyRoomLobby: React.FC = () => {
 
         {/* Section: Danh sách phòng đang hoạt động */}
         <div className="mb-10">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2">
               <Users size={16} className="text-zinc-300" />
-              <h3 className="font-bold text-sm text-white">Phòng học đang hoạt động ({activeRooms.length})</h3>
+              <h3 className="font-bold text-sm text-white">Phòng học đang hoạt động ({filteredActiveRooms.length})</h3>
             </div>
-            <span className="text-[11px] text-zinc-400">Cập nhật tức thời</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  data-testid="meet-room-search"
+                  value={roomSearch}
+                  onChange={(e) => setRoomSearch(e.target.value)}
+                  placeholder="Tìm tên phòng / mã..."
+                  className="pl-7 pr-2.5 py-1 rounded-full bg-zinc-900 border border-white/10 text-[11px] text-white placeholder-zinc-400 focus:outline-none focus:border-white/30 w-44"
+                />
+              </div>
+              <div className="inline-flex items-center p-0.5 rounded-full bg-white/[0.06] gap-0.5">
+                {(
+                  [
+                    { id: 'all', label: 'Tất cả' },
+                    { id: 'occupied', label: 'Có người' },
+                    { id: 'mine', label: 'Của tôi' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    data-testid={`meet-filter-${tab.id}`}
+                    aria-pressed={roomFilter === tab.id}
+                    onClick={() => setRoomFilter(tab.id)}
+                    className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium transition cursor-pointer ${
+                      roomFilter === tab.id ? 'bg-white/[0.16] text-white' : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
+          {filteredActiveRooms.length === 0 ? (
+            <div className="p-8 rounded-xl border border-white/[0.07] bg-white/[0.02] text-center text-xs text-zinc-400">
+              Không tìm thấy phòng phù hợp bộ lọc hiện tại.
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {activeRooms.map((r) => {
+            {filteredActiveRooms.map((r) => {
               const participantCount = Object.keys(r.participants || {}).length;
               const isMyRoom = Boolean(
                 user && (
@@ -824,6 +917,7 @@ export const StudyRoomLobby: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
       </div>
 

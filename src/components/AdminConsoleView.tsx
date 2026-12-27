@@ -142,11 +142,14 @@ export const AdminRouteGuard: React.FC<{ children: React.ReactNode }> = ({ child
   const { user, isAuthenticated } = useAuthStore();
   const router = useRouter();
 
+  const isConfirmedOwner = Boolean(
+    isOwnerEmail(user?.email) && (user as any)?.emailConfirmed !== false
+  );
   const isPrivilegedAdmin = Boolean(
     isAuthenticated &&
       user &&
       !isVipFriend(user.email) &&
-      (isAdminUser(user) || isOwnerEmail(user.email))
+      (isAdminUser(user) || isConfirmedOwner)
   );
 
   if (!isPrivilegedAdmin) {

@@ -2,7 +2,37 @@ import { ProfileService } from './profileService';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { useAudioStore } from '../stores/useAudioStore';
-import { DockPosition, DockSize, ThemeAccent } from '../types/layout';
+import { useBackgroundStore } from '../stores/useBackgroundStore';
+import { DockPosition, DockSize, GlassSettings, ThemeAccent, WidgetId, WidgetState, WorkspaceDensity } from '../types/layout';
+import { AmbientEffectType, VideoQualityMode } from '../types/background';
+
+export interface SavedWidgetLayoutSnapshot {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isOpen: boolean;
+  isCollapsed?: boolean;
+  zIndex?: number;
+}
+
+export interface SavedWorkspaceLayout {
+  widgets: Partial<Record<WidgetId, SavedWidgetLayoutSnapshot>>;
+  isHeaderExpanded?: boolean;
+  isEcoMode?: boolean;
+  dockAutoHide?: boolean;
+  density?: WorkspaceDensity;
+  glassSettings?: GlassSettings;
+}
+
+export interface SavedBackgroundSettings {
+  activePresetId: string;
+  blurLevel: number;
+  brightnessLevel: number;
+  overlayOpacity: number;
+  ambientEffect: AmbientEffectType;
+  videoQuality: VideoQualityMode;
+}
 
 export interface UserCustomSettings {
   dock_position?: DockPosition;
@@ -15,33 +45,86 @@ export interface UserCustomSettings {
     longBreakMinutes: number;
     roundsBeforeLongBreak: number;
   };
+  workspace_layout?: SavedWorkspaceLayout;
+  background?: SavedBackgroundSettings;
   updated_at?: number;
   last_modified?: number;
 }
 
 export const USER_SETTINGS_KEY_PREFIX = 'pomofocus_user_settings_';
+export const USER_SETTINGS_TS_PREFIX = 'pomofocus_user_settings_ts_';
 
-let saveDebounceTimer: any = null;
+let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function getTimestampKey(userId: string): string {
+  return `${USER_SETTINGS_TS_PREFIX}${userId || 'guest'}`;
+}
+
+function readTimestamp(userId: string): number {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    const raw = localStorage.getItem(getTimestampKey(userId));
+    if (raw) {
+      const parsed = parseInt(raw, 10);
+      if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+    }
+  } catch {}
+  return 0;
+}
+
+function writeTimestamp(userId: string, ts: number): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    localStorage.setItem(getTimestampKey(userId), String(ts));
+  } catch {}
+}
+
+export function buildWorkspaceLayoutSnapshot(): SavedWorkspaceLayout {
+  const layout = useLayoutStore.getState();
+  const widgets: Partial<Record<WidgetId, SavedWidgetLayoutSnapshot>> = {};
+  for (const [id, w] of Object.entries(layout.widgets || {})) {
+    if (!w) continue;
+    widgets[id as WidgetId] = {
+      x: Math.round(w.x),
+      y: Math.round(w.y),
+      width: Math.round(w.width),
+      height: Math.round(w.height),
+      isOpen: Boolean(w.isOpen),
+      isCollapsed: Boolean(w.isCollapsed),
+      zIndex: w.zIndex,
+    };
+  }
+  return {
+    widgets,
+    isHeaderExpanded: Boolean(layout.isHeaderExpanded),
+    isEcoMode: Boolean(layout.isEcoMode),
+    dockAutoHide: Boolean(layout.dockAutoHide),
+    density: layout.density,
+    glassSettings: layout.glassSettings,
+  };
+}
+
+export function buildBackgroundSnapshot(): SavedBackgroundSettings {
+  const bg = useBackgroundStore.getState();
+  return {
+    activePresetId: bg.activePresetId === 'custom' ? 'deep-space' : bg.activePresetId,
+    blurLevel: bg.blurLevel,
+    brightnessLevel: bg.brightnessLevel,
+    overlayOpacity: bg.overlayOpacity,
+    ambientEffect: bg.ambientEffect,
+    videoQuality: bg.videoQuality,
+  };
+}
 
 export const userSettingsService = {
   /**
-   * Thu thập cài đặt hiện tại từ tất cả các store
+   * Thu thập cài đặt, bố cục widget /app và nền hiện tại của người dùng.
    */
-  collectCurrent(): UserCustomSettings {
+  collectCurrent(userId = 'guest'): UserCustomSettings {
     const layout = useLayoutStore.getState();
     const timer = useTimerStore.getState().settings;
     const audio = useAudioStore.getState();
-
-    let lastModified = Date.now();
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const raw = localStorage.getItem('pomofocus_user_settings_last_modified');
-      if (raw) {
-        const parsed = parseInt(raw, 10);
-        if (!isNaN(parsed) && parsed > 0) {
-          lastModified = parsed;
-        }
-      }
-    }
+    const lastModified = readTimestamp(userId) || Date.now();
 
     return {
       dock_position: layout.dockPosition,
@@ -52,20 +135,22 @@ export const userSettingsService = {
         pomodoroMinutes: timer.pomodoroMinutes,
         shortBreakMinutes: timer.shortBreakMinutes,
         longBreakMinutes: timer.longBreakMinutes,
-        roundsBeforeLongBreak: timer.roundsBeforeLongBreak
+        roundsBeforeLongBreak: timer.roundsBeforeLongBreak,
       },
+      workspace_layout: buildWorkspaceLayoutSnapshot(),
+      background: buildBackgroundSnapshot(),
       updated_at: lastModified,
-      last_modified: lastModified
+      last_modified: lastModified,
     };
   },
 
   /**
-   * Áp dụng cài đặt đã lưu vào các store ứng dụng
+   * Áp dụng toàn bộ cài đặt, bố cục sắp xếp /app và nền đã lưu vào các store.
    */
-  applySettings(settings: UserCustomSettings | null | undefined): void {
+  applySettings(settings: UserCustomSettings | null | undefined, userId?: string): void {
     if (!settings || typeof settings !== 'object') return;
 
-    // 1. Cài đặt bố cục & giao diện (Layout Store)
+    // 1. Cài đặt Dock & Theme
     const layout = useLayoutStore.getState();
     if (settings.dock_position && settings.dock_position !== layout.dockPosition) {
       layout.setDockPosition(settings.dock_position);
@@ -77,56 +162,97 @@ export const userSettingsService = {
       layout.setThemeAccent(settings.theme);
     }
 
-    // 2. Cài đặt thời gian đồng hồ Pomodoro (Timer Store)
+    // 2. Bố cục sắp xếp trang /app (vị trí, kích thước, trạng thái mở/thu gọn từng widget)
+    if (settings.workspace_layout && typeof settings.workspace_layout === 'object') {
+      const ws = settings.workspace_layout;
+      const currentWidgets = { ...useLayoutStore.getState().widgets };
+      let widgetChanged = false;
+      if (ws.widgets && typeof ws.widgets === 'object') {
+        for (const [id, snap] of Object.entries(ws.widgets)) {
+          const existing = currentWidgets[id as WidgetId];
+          if (!existing || !snap) continue;
+          currentWidgets[id as WidgetId] = {
+            ...existing,
+            x: typeof snap.x === 'number' ? snap.x : existing.x,
+            y: typeof snap.y === 'number' ? snap.y : existing.y,
+            width: typeof snap.width === 'number' ? snap.width : existing.width,
+            height: typeof snap.height === 'number' ? snap.height : existing.height,
+            isOpen: typeof snap.isOpen === 'boolean' ? snap.isOpen : existing.isOpen,
+            isCollapsed: typeof snap.isCollapsed === 'boolean' ? snap.isCollapsed : existing.isCollapsed,
+            zIndex: typeof snap.zIndex === 'number' ? snap.zIndex : existing.zIndex,
+          } as WidgetState;
+          widgetChanged = true;
+        }
+      }
+      const patch: Partial<ReturnType<typeof useLayoutStore.getState>> = {};
+      if (widgetChanged) patch.widgets = currentWidgets;
+      if (typeof ws.isHeaderExpanded === 'boolean') patch.isHeaderExpanded = ws.isHeaderExpanded;
+      if (typeof ws.isEcoMode === 'boolean') patch.isEcoMode = ws.isEcoMode;
+      if (typeof ws.dockAutoHide === 'boolean') patch.dockAutoHide = ws.dockAutoHide;
+      if (ws.density) patch.density = ws.density;
+      if (ws.glassSettings) patch.glassSettings = ws.glassSettings;
+      if (Object.keys(patch).length > 0) {
+        useLayoutStore.setState(patch);
+      }
+    }
+
+    // 3. Hình nền & chất lượng video
+    if (settings.background && typeof settings.background === 'object') {
+      const bg = useBackgroundStore.getState();
+      if (settings.background.activePresetId) bg.selectPreset(settings.background.activePresetId);
+      if (typeof settings.background.blurLevel === 'number') bg.setBlur(settings.background.blurLevel);
+      if (typeof settings.background.brightnessLevel === 'number') bg.setBrightness(settings.background.brightnessLevel);
+      if (typeof settings.background.overlayOpacity === 'number') bg.setOverlayOpacity(settings.background.overlayOpacity);
+      if (settings.background.ambientEffect) bg.setAmbientEffect(settings.background.ambientEffect);
+      if (settings.background.videoQuality) bg.setVideoQuality(settings.background.videoQuality);
+    }
+
+    // 4. Cài đặt thời gian đồng hồ Pomodoro
     if (settings.pomodoro_custom_times) {
       useTimerStore.getState().updateSettings({
         pomodoroMinutes: settings.pomodoro_custom_times.pomodoroMinutes,
         shortBreakMinutes: settings.pomodoro_custom_times.shortBreakMinutes,
         longBreakMinutes: settings.pomodoro_custom_times.longBreakMinutes,
-        roundsBeforeLongBreak: settings.pomodoro_custom_times.roundsBeforeLongBreak
+        roundsBeforeLongBreak: settings.pomodoro_custom_times.roundsBeforeLongBreak,
       });
     }
 
-    // 3. Âm lượng âm thanh không gian (Audio Store)
+    // 5. Âm lượng tổng
     if (typeof settings.volume === 'number') {
       try {
         useAudioStore.getState().setMasterVolume(settings.volume);
-      } catch {
-        // Fallback safely
-      }
+      } catch {}
     }
 
-    // Đồng bộ timestamp nếu có
     const ts = settings.updated_at || settings.last_modified;
-    if (ts && typeof window !== 'undefined' && window.localStorage) {
-      localStorage.setItem('pomofocus_user_settings_last_modified', String(ts));
+    if (ts && userId) {
+      writeTimestamp(userId, ts);
     }
   },
 
   /**
-   * Lưu cài đặt ngầm vào Supabase Cloud (public.profiles.settings) và cache cục bộ
+   * Lưu cài đặt + bố cục + nền theo đúng userId lên Supabase Cloud (profiles.settings).
    */
   async saveSettings(userId: string, partial?: Partial<UserCustomSettings>): Promise<void> {
     if (!userId) return;
 
     const now = Date.now();
-    if (typeof window !== 'undefined' && window.localStorage) {
-      localStorage.setItem('pomofocus_user_settings_last_modified', String(now));
-    }
+    writeTimestamp(userId, now);
 
-    const current = this.collectCurrent();
+    const current = this.collectCurrent(userId);
     const merged: UserCustomSettings = {
       ...current,
       ...(partial || {}),
       updated_at: now,
-      last_modified: now
+      last_modified: now,
     };
 
     if (typeof window !== 'undefined' && window.localStorage) {
-      localStorage.setItem(`${USER_SETTINGS_KEY_PREFIX}${userId}`, JSON.stringify(merged));
+      try {
+        localStorage.setItem(`${USER_SETTINGS_KEY_PREFIX}${userId}`, JSON.stringify(merged));
+      } catch {}
     }
 
-    // Debounce 400ms để tránh spam API Supabase khi người dùng kéo thanh trượt / gõ liên tục
     if (saveDebounceTimer) {
       clearTimeout(saveDebounceTimer);
     }
@@ -134,17 +260,14 @@ export const userSettingsService = {
     saveDebounceTimer = setTimeout(async () => {
       try {
         await ProfileService.updateFields(userId, {
-          settings: merged as Record<string, any>
+          settings: merged as Record<string, any>,
         });
       } catch (err) {
         console.warn('[userSettingsService] Lỗi lưu settings lên Supabase Cloud:', err);
       }
-    }, 400);
+    }, 450);
   },
 
-  /**
-   * Nạp cài đặt từ cache cục bộ (nếu offline)
-   */
   loadLocalSettings(userId: string): UserCustomSettings | null {
     if (!userId || typeof window === 'undefined' || !window.localStorage) return null;
     try {
@@ -156,9 +279,7 @@ export const userSettingsService = {
   },
 
   /**
-   * Hợp nhất cài đặt trên cơ sở Dấu thời gian (Timestamp-Based Merge) khi đăng nhập.
-   * Nếu cài đặt khách cục bộ được chỉnh sửa gần đây hơn cài đặt đám mây, bảo lưu cài đặt
-   * cục bộ và tải lên Supabase Cloud, tránh ghi đè các tùy chỉnh của người dùng bằng mặc định cũ.
+   * Hợp nhất cài đặt theo đúng userId (KHÔNG dùng timestamp toàn cục của tài khoản khác).
    */
   async mergeSettingsOnLogin(
     userId: string,
@@ -167,55 +288,72 @@ export const userSettingsService = {
   ): Promise<void> {
     if (!userId) return;
 
-    // 1. Xác định timestamp của cài đặt cục bộ (khách)
-    let localTimestamp = 0;
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const storedTs = localStorage.getItem('pomofocus_user_settings_last_modified');
-      if (storedTs) {
-        localTimestamp = parseInt(storedTs, 10) || 0;
-      }
-      if (!localTimestamp) {
-        const guestSettingsRaw = localStorage.getItem(`${USER_SETTINGS_KEY_PREFIX}guest`);
-        if (guestSettingsRaw) {
-          try {
-            const guestSettings = JSON.parse(guestSettingsRaw);
-            localTimestamp = guestSettings.updated_at || guestSettings.last_modified || 0;
-          } catch {}
-        }
-      }
-    }
+    // Chỉ đọc timestamp của chính userId này — tránh rò rỉ cài đặt từ tài khoản A sang tài khoản B!
+    const localTimestamp = readTimestamp(userId);
 
-    // 2. Xác định timestamp của cài đặt trên đám mây
     let cloudTimestamp = 0;
     if (cloudSettings) {
       cloudTimestamp = cloudSettings.updated_at || cloudSettings.last_modified || 0;
     }
     if (!cloudTimestamp && cloudUpdatedAtIso) {
       const parsed = new Date(cloudUpdatedAtIso).getTime();
-      if (!isNaN(parsed)) {
+      if (!Number.isNaN(parsed)) {
         cloudTimestamp = parsed;
       }
     }
 
-    // 3. Nếu Cloud hoàn toàn chưa có cài đặt, đẩy cài đặt cục bộ hiện tại lên Cloud
+    // Nếu Cloud chưa có settings: khôi phục cache riêng của userId này (nếu có) rồi đẩy lên Cloud
     if (!cloudSettings) {
-      await this.saveSettings(userId);
+      const localOwn = this.loadLocalSettings(userId);
+      if (localOwn) {
+        this.applySettings(localOwn, userId);
+        await this.saveSettings(userId, localOwn);
+      } else {
+        await this.saveSettings(userId);
+      }
       return;
     }
 
-    // 4. So sánh: Nếu cài đặt cục bộ mới hơn cài đặt Cloud
     if (localTimestamp > 0 && localTimestamp > cloudTimestamp) {
-      // Bảo lưu cài đặt cục bộ hiện tại và đồng bộ ngược lên Cloud
+      const localOwn = this.loadLocalSettings(userId);
+      if (localOwn) {
+        this.applySettings(localOwn, userId);
+        await this.saveSettings(userId, localOwn);
+        return;
+      }
       await this.saveSettings(userId);
     } else {
-      // Cài đặt đám mây mới hơn hoặc bằng: Áp dụng cài đặt đám mây vào stores
-      this.applySettings(cloudSettings);
+      this.applySettings(cloudSettings, userId);
       if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(`${USER_SETTINGS_KEY_PREFIX}${userId}`, JSON.stringify(cloudSettings));
-        if (cloudTimestamp > 0) {
-          localStorage.setItem('pomofocus_user_settings_last_modified', String(cloudTimestamp));
-        }
+        try {
+          localStorage.setItem(`${USER_SETTINGS_KEY_PREFIX}${userId}`, JSON.stringify(cloudSettings));
+        } catch {}
+      }
+      if (cloudTimestamp > 0) {
+        writeTimestamp(userId, cloudTimestamp);
       }
     }
-  }
+  },
+
+  /**
+   * Hủy timer lưu chờ và đặt lại các store về mặc định khi đăng xuất
+   * để đảm bảo 0 dữ liệu tài khoản A rò sang tài khoản B trên cùng máy.
+   */
+  resetLocalStateForLogout(): void {
+    if (saveDebounceTimer) {
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = null;
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        localStorage.removeItem('pomofocus_user_settings_last_modified');
+      }
+    } catch {}
+    try {
+      useLayoutStore.getState().resetLayout();
+    } catch {}
+    try {
+      useBackgroundStore.getState().resetBackground();
+    } catch {}
+  },
 };

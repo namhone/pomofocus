@@ -995,11 +995,12 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
           const u = JSON.parse(rawUser);
           if (u?.id) {
             import('../services/userSettingsService')
-              .then(({ userSettingsService }) => {
+              .then(({ userSettingsService, buildWorkspaceLayoutSnapshot }) => {
                 userSettingsService.saveSettings(u.id, {
                   dock_position: state.dockPosition,
                   dock_size: state.dockSize,
-                  theme: state.themeAccent
+                  theme: state.themeAccent,
+                  workspace_layout: buildWorkspaceLayoutSnapshot()
                 });
               })
               .catch(() => {});

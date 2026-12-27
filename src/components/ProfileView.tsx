@@ -6,6 +6,7 @@ import { useRouter } from '../services/router';
 import { authService, getEffectiveAvatarUrl, isValidAvatarUrl } from '../services/authService';
 import { ProfileService, localProfileCache } from '../services/profileService';
 import { processAndSaveCustomAvatar } from '../services/avatarUploadService';
+import { fetchMyOrders, recheckOrderStatus, UserOrderRecord } from '../services/userOrdersService';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
 import {
@@ -32,7 +33,9 @@ import {
   Ghost,
   Loader2,
   Globe,
-  AlertCircle
+  AlertCircle,
+  RefreshCw,
+  Receipt
 } from 'lucide-react';
 import { MONOCHROME_GEOMETRIC_AVATARS } from '../utils/monochromeAvatars';
 import { UserAvatar } from './common/UserAvatar';
@@ -80,6 +83,45 @@ export const ProfileView: React.FC = () => {
       setIncognitoJoinRoom(Boolean(user.incognitoJoinRoom));
     }
   }, [user, isEditing]);
+
+  // Lịch sử đơn hàng, khôi phục gói & báo lỗi đơn hàng
+  const [myOrders, setMyOrders] = useState<UserOrderRecord[]>([]);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(false);
+  const [checkingOrderCode, setCheckingOrderCode] = useState<string | null>(null);
+  const [ordersNotice, setOrdersNotice] = useState<{ type: 'info' | 'success' | 'error'; text: string } | null>(null);
+
+  const loadOrders = async (uid: string) => {
+    setIsLoadingOrders(true);
+    const res = await fetchMyOrders(uid);
+    setMyOrders(res.orders);
+    if (res.error) {
+      setOrdersNotice({ type: 'error', text: res.error });
+    }
+    setIsLoadingOrders(false);
+  };
+
+  useEffect(() => {
+    if (user?.id) {
+      loadOrders(user.id);
+    }
+  }, [user?.id]);
+
+  const handleRecheckOrder = async (orderCode: string) => {
+    setCheckingOrderCode(orderCode);
+    setOrdersNotice(null);
+    const res = await recheckOrderStatus(orderCode);
+    setOrdersNotice({
+      type: res.paid ? 'success' : res.success ? 'info' : 'error',
+      text: res.message,
+    });
+    if (res.paid && user?.id) {
+      await loadOrders(user.id);
+      try {
+        await useAuthStore.getState().syncUserFromSupabase?.(user.id);
+      } catch {}
+    }
+    setCheckingOrderCode(null);
+  };
 
   if (!isAuthenticated || !user) {
     return (
@@ -821,6 +863,127 @@ export const ProfileView: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Section: Lịch sử đơn hàng, khôi phục gói & báo lỗi */}
+        <div
+          data-testid="section-profile-orders"
+          className="p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-zinc-900/40 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-zinc-800">
+            <div className="flex items-center gap-2">
+              <Receipt size={16} className="text-zinc-300 shrink-0" />
+              <h2 className="text-sm font-semibold text-white">Đơn hàng &amp; hỗ trợ</h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="btn-refresh-orders"
+                onClick={() => user?.id && loadOrders(user.id)}
+                disabled={isLoadingOrders}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-medium text-zinc-200 transition cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={isLoadingOrders ? 'animate-spin' : ''} />
+                <span>Đồng bộ đơn hàng</span>
+              </button>
+              <button
+                type="button"
+                data-testid="btn-report-general-issue"
+                onClick={() => router.navigate('/contact?topic=billing')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-medium text-zinc-200 transition cursor-pointer"
+              >
+                <Mail size={11} />
+                <span>Liên hệ / Báo lỗi</span>
+              </button>
+            </div>
+          </div>
+
+          {ordersNotice && (
+            <div
+              role="status"
+              className={`p-3 rounded-xl text-xs flex items-center gap-2 border ${
+                ordersNotice.type === 'success'
+                  ? 'border-emerald-500/30 bg-emerald-950/30 text-emerald-200'
+                  : ordersNotice.type === 'error'
+                  ? 'border-rose-500/30 bg-rose-950/30 text-rose-200'
+                  : 'border-white/10 bg-white/[0.04] text-zinc-300'
+              }`}
+            >
+              <span>{ordersNotice.text}</span>
+            </div>
+          )}
+
+          {isLoadingOrders ? (
+            <div className="py-6 text-center text-xs text-zinc-400">Đang tải lịch sử đơn hàng...</div>
+          ) : myOrders.length === 0 ? (
+            <div className="py-5 text-center space-y-2 text-xs text-zinc-400">
+              <p>Chưa có đơn hàng nào được ghi nhận cho tài khoản này.</p>
+              <button
+                type="button"
+                onClick={() => router.navigate('/billing')}
+                className="text-zinc-200 underline underline-offset-2 hover:text-white cursor-pointer"
+              >
+                Xem gói PRO &amp; nạp AI Credits
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {myOrders.map((order) => {
+                const statusLower = String(order.status || 'pending').toLowerCase();
+                const isDone = statusLower === 'completed' || statusLower === 'paid';
+                const statusLabel = isDone ? 'Đã thanh toán' : statusLower === 'expired' ? 'Hết hạn' : 'Đang chờ';
+                return (
+                  <div
+                    key={order.id}
+                    className="p-3 rounded-xl border border-white/[0.07] bg-zinc-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <code className="font-mono text-[11px] text-zinc-100">{order.order_code}</code>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                            isDone
+                              ? 'bg-white/[0.12] text-white'
+                              : 'bg-white/[0.05] text-zinc-400'
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {Number(order.amount || 0).toLocaleString('vi-VN')}₫
+                        {order.credits_to_add ? ` · +${order.credits_to_add}⚡` : ''}
+                        {' · '}
+                        {new Date(order.created_at).toLocaleDateString('vi-VN')}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isDone && (
+                        <button
+                          type="button"
+                          onClick={() => handleRecheckOrder(order.order_code)}
+                          disabled={checkingOrderCode === order.order_code}
+                          className="px-2.5 py-1 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                        >
+                          {checkingOrderCode === order.order_code ? 'Đang kiểm tra...' : 'Khôi phục / Kiểm tra'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          router.navigate(`/contact?topic=billing&order=${encodeURIComponent(order.order_code)}`)
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 text-[11px] transition cursor-pointer"
+                      >
+                        Báo lỗi
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </MobileSubViewLayout>
