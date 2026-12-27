@@ -981,19 +981,29 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
   const isPublicPod = useMemo(() => Boolean(roomId && roomId.startsWith('pod-free-')), [roomId]);
 
-  // Kiểm tra phòng Free và giới hạn thời lượng 45 phút (Nóc Nhà & PRO không bao giờ bị giới hạn)
+  // Kiểm tra phòng Free RIÊNG TƯ và giới hạn 45 phút/phiên (Public Pod dùng quota riêng 90 phút/ngày, không tính từ createdAt cũ trong localStorage)
   const isFreeRoom = useMemo(() => {
-    if (!room) return true;
+    if (isPublicPod) return false;
+    if (!room) return false;
     if (room.hostEmail && (isOwnerEmail(room.hostEmail) || isLadyBoss(room.hostEmail) || isVipFriend(room.hostEmail))) return false;
     if (isProUser) return false;
-    return true;
-  }, [room, isProUser]);
+    return Boolean(room.isFreeRoom);
+  }, [room, isProUser, isPublicPod]);
 
   const FREE_ROOM_MAX_SECONDS = 45 * 60; // 45 phút = 2700 giây
+  const freeSessionStartRef = useRef<number>(Date.now());
   const [remainingFreeSeconds, setRemainingFreeSeconds] = useState(FREE_ROOM_MAX_SECONDS);
   const [isFreeExpiredModalOpen, setIsFreeExpiredModalOpen] = useState(false);
   const [graceCountdown, setGraceCountdown] = useState(10);
   const [expiredReason, setExpiredReason] = useState<string>('Phiên học 45 phút của phòng Free đã kết thúc.');
+
+  useEffect(() => {
+    setIsFreeExpiredModalOpen(false);
+    setRemainingFreeSeconds(FREE_ROOM_MAX_SECONDS);
+    if (hasJoined) {
+      freeSessionStartRef.current = Date.now();
+    }
+  }, [hasJoined, roomId, isProUser]);
 
   // Quản trị thành viên trong phòng (Context menu & modal)
   // Bảng Quản Trị Phòng (Host Controls) State
@@ -1096,9 +1106,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         }
       }
 
-      // 2. Kiểm tra giới hạn 45 phút của Private Free Room
+      // 2. Kiểm tra giới hạn 45 phút/phiên của Private Free Room (đếm theo phiên tham gia hiện tại, không lấy createdAt cũ lưu vĩnh viễn)
       if (isFreeRoom) {
-        const start = room?.createdAt || Date.now();
+        const start = freeSessionStartRef.current;
         const elapsed = Math.floor((Date.now() - start) / 1000);
         const remaining = Math.max(0, FREE_ROOM_MAX_SECONDS - elapsed);
         setRemainingFreeSeconds(remaining);
@@ -1112,7 +1122,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     computeLimits();
     const interval = setInterval(computeLimits, 1000);
     return () => clearInterval(interval);
-  }, [hasJoined, isFreeRoom, isPublicPod, isProUser, user?.id, room?.createdAt]);
+  }, [hasJoined, isFreeRoom, isPublicPod, isProUser, user?.id]);
 
   // Bộ đếm lùi 10s grace period khi hết thời gian
   useEffect(() => {
