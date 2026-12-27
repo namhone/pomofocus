@@ -234,6 +234,8 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
     e.stopPropagation();
     const isMobile = useLayoutStore.getState().isMobile || (typeof window !== 'undefined' && window.innerWidth < 768);
     if (isMobile) {
+      setIsMobileMenuOpen(false);
+      setIsUserDropdownOpen(false);
       setIsGuestMenuOpen((prev) => !prev);
     } else {
       handleNavigate('/login');
@@ -241,6 +243,8 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
   };
 
   const handleAvatarClick = () => {
+    setIsMobileMenuOpen(false);
+    setIsGuestMenuOpen(false);
     setIsUserDropdownOpen((prev) => !prev);
   };
 
@@ -567,18 +571,18 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 />
               </button>
 
-              {/* User Dropdown Menu */}
+              {/* User Dropdown Menu — đồng nhất kích thước & bo góc với menu điều hướng */}
               {isUserDropdownOpen && (
                 <div
                   data-testid="header-user-dropdown"
-                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-zinc-800 bg-zinc-950/95 backdrop-blur-xl p-2 shadow-2xl z-[60] animate-in fade-in zoom-in-95 duration-150"
+                  className="absolute right-0 top-full mt-2 w-56 rounded-xl border border-white/[0.12] bg-zinc-950/92 backdrop-blur-2xl p-1.5 shadow-2xl z-[60] animate-in fade-in zoom-in-95 duration-150"
                 >
-                  {/* Mini Header Profile Info */}
-                  <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/5 flex items-center gap-2.5 mb-1.5">
+                  {/* Mini Profile Header */}
+                  <div className="px-2.5 py-2 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center gap-2.5 mb-1">
                     <UserAvatar
                       user={user}
                       size="sm"
-                      ring="ring-1 ring-zinc-700"
+                      ring="ring-1 ring-white/[0.10]"
                       alt={user.displayName}
                       testId="dropdown-user-avatar"
                     />
@@ -607,27 +611,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                   </div>
 
                   {/* Dropdown Options */}
-                  <div className="space-y-0.5">
-                    {/* Lối tắt điều hướng nhanh */}
-
-
-
-
-
-
-
-
-                    <div className="border-t border-white/10 my-1.5" />
-
+                  <div className="flex flex-col gap-0.5">
                     {canAccessAdmin && (
                       <button
                         type="button"
                         data-testid="header-user-admin-btn"
                         onClick={() => handleNavigate('/admin')}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-200 hover:text-white hover:bg-white/10 transition cursor-pointer text-left"
+                        className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.06] transition cursor-pointer text-left"
                       >
-                        <Shield size={14} className="text-[#60A5FA] shrink-0" />
-                        <span className="font-medium">Quản trị hệ thống</span>
+                        <Shield size={15} className="text-[#60A5FA] shrink-0" />
+                        <span>Quản trị hệ thống</span>
                       </button>
                     )}
 
@@ -635,10 +628,10 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                       type="button"
                       data-testid="header-user-profile-btn"
                       onClick={() => handleNavigate('/profile')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-200 hover:text-white hover:bg-white/10 transition cursor-pointer text-left"
+                      className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.06] transition cursor-pointer text-left"
                     >
-                      <User size={14} className="text-zinc-400 shrink-0" />
-                      <span className="font-medium">Hồ sơ cá nhân &amp; avatar</span>
+                      <User size={15} className="text-zinc-400 shrink-0" />
+                      <span>Hồ sơ &amp; avatar</span>
                     </button>
 
                     <button
@@ -646,58 +639,56 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                       data-testid="header-user-settings-btn"
                       onClick={() => {
                         setIsUserDropdownOpen(false);
-    setMobileHeaderOpen(false);
-    setHeaderExpanded(false);
+                        setMobileHeaderOpen(false);
+                        setHeaderExpanded(false);
                         if (isWorkspace) {
                           useLayoutStore.getState().openWidget('settings');
                         } else {
                           handleNavigate('/settings');
                         }
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-200 hover:text-white hover:bg-white/10 transition cursor-pointer text-left"
+                      className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.06] transition cursor-pointer text-left"
                     >
-                      <Settings size={14} className="text-zinc-400 shrink-0" />
-                      <span className="font-medium">Cài đặt hệ thống</span>
+                      <Settings size={15} className="text-zinc-400 shrink-0" />
+                      <span>Cài đặt</span>
                     </button>
 
                     <button
                       type="button"
                       data-testid="header-user-security-btn"
                       onClick={() => handleNavigate('/account/security')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-200 hover:text-white hover:bg-white/10 transition cursor-pointer text-left"
+                      className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.06] transition cursor-pointer text-left"
                     >
-                      <Shield size={14} className="text-zinc-400 shrink-0" />
-                      <span className="font-medium">Bảo mật &amp; phiên đăng nhập</span>
+                      <Shield size={15} className="text-zinc-400 shrink-0" />
+                      <span>Bảo mật</span>
                     </button>
 
                     <button
                       type="button"
                       data-testid="header-user-privacy-btn"
                       onClick={() => handleNavigate('/privacy-data')}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-200 hover:text-white hover:bg-white/10 transition cursor-pointer text-left"
+                      className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.06] transition cursor-pointer text-left"
                     >
-                      <Database size={14} className="text-zinc-400 shrink-0" />
-                      <span className="font-medium">Quyền riêng tư &amp; dữ liệu</span>
+                      <Database size={15} className="text-zinc-400 shrink-0" />
+                      <span>Dữ liệu cá nhân</span>
                     </button>
+                  </div>
 
-                                      </div>
+                  <div className="border-t border-white/[0.08] my-1" />
 
-                  <div className="border-t border-white/10 my-1.5" />
-
-                  {/* Logout item triggers Confirm Modal */}
                   <button
                     type="button"
                     data-testid="header-logout-btn"
                     onClick={() => {
                       setIsUserDropdownOpen(false);
-    setMobileHeaderOpen(false);
-    setHeaderExpanded(false);
+                      setMobileHeaderOpen(false);
+                      setHeaderExpanded(false);
                       setIsLogoutModalOpen(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer text-left font-medium"
+                    className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer text-left"
                   >
-                    <LogOut size={14} className="shrink-0" />
-                    <span>Đăng xuất tài khoản</span>
+                    <LogOut size={15} className="shrink-0" />
+                    <span>Đăng xuất</span>
                   </button>
                 </div>
               )}
@@ -721,7 +712,11 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             type="button"
             id="header-mobile-menu-btn"
             data-testid="header-mobile-menu-btn"
-            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setIsUserDropdownOpen(false);
+              setIsGuestMenuOpen(false);
+              setIsMobileMenuOpen((prev) => !prev);
+            }}
             className="xl:hidden w-11 h-11 min-w-[44px] min-h-[44px] md:w-9 md:h-9 md:min-w-0 md:min-h-0 flex items-center justify-center rounded-lg bg-white/[0.05] hover:bg-white/[0.10] text-zinc-200 hover:text-white border border-white/[0.09] transition cursor-pointer shrink-0 active:scale-95"
             title="Menu điều hướng"
             aria-label="Menu điều hướng"
@@ -823,16 +818,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             data-testid="mobile-drawer-link-stats"
             onClick={() => {
               setIsMobileMenuOpen(false);
-              handleNavigate('/stats');
+              handleNavigate('/dashboard');
             }}
             className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
-              currentPath === '/stats'
+              currentPath === '/dashboard' || currentPath === '/stats'
                 ? 'bg-white/[0.10] text-white font-semibold'
                 : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
             <span className="flex items-center gap-2.5">
-              <BarChart3 size={15} className={currentPath === '/stats' ? 'text-white' : 'text-zinc-400'} />
+              <BarChart3 size={15} className={currentPath === '/dashboard' || currentPath === '/stats' ? 'text-white' : 'text-zinc-400'} />
               <span>Thống kê</span>
             </span>
           </button>
