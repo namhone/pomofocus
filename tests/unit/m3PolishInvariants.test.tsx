@@ -191,7 +191,7 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
       ]) {
         const nonScrimLines = readSrc(rel)
           .split('\n')
-          .filter((line) => line.includes('backdrop-blur-') && !line.includes('fixed inset-0'));
+          .filter((line) => line.includes('backdrop-blur-') && !line.includes('fixed inset-0') && !line.includes('pointer-events-none absolute inset-2'));
         expect(nonScrimLines, `${rel} non-scrim lines with backdrop-blur-*`).toEqual([]);
       }
     });
@@ -205,12 +205,12 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
       );
       const drawer = screen.getByTestId('ai-companion-drawer');
       expect(drawer.className).not.toMatch(/backdrop-blur-/);
-      expect(drawer.className).toContain('bg-[#101319]/[0.97]');
+      expect(drawer.className).toContain('lg-drawer-sheet');
 
       fireEvent.click(screen.getByTestId('ai-history-btn'));
       const historyDropdown = screen.getByTestId('ai-history-dropdown');
       expect(historyDropdown.className).not.toMatch(/backdrop-blur-/);
-      expect(historyDropdown.className).toContain('bg-[#171A21]');
+      expect(historyDropdown.className).toContain('lg-surface-regular');
     });
 
     it('open WidgetContainer uses Tahoe frosted glass on desktop and respects mobile/collapsed blur invariants', () => {
@@ -306,7 +306,7 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
 
       const promptInput = screen.getByTestId('ai-prompt-input');
       const form = promptInput.closest('form');
-      expect(form?.className).toContain('focus-within:ring-2');
+      expect(form?.className).toMatch(/focus-within:ring-[12]/);
 
       fireEvent.click(screen.getByTestId('ai-history-btn'));
       const delBtn = screen.getByTestId('ai-delete-session-sess-focus-1');

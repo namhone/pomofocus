@@ -174,12 +174,12 @@ describe('V7.5.3 Comprehensive Android APK Fixes', () => {
 
       expect(useAiStore.getState().aiCreditsBalance).toBe(50);
       const lastMsg = useAiStore.getState().messages.at(-1);
-      expect(lastMsg?.content).toContain('Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng');
+      expect(lastMsg?.content).toContain('Không thể kết nối máy chủ AI. Vui lòng kiểm tra mạng');
 
       useLayoutStore.setState({ activeMobileTab: 'ai' as any });
       render(<MobileAppShell />);
       const banner = screen.getByTestId('mobile-ai-error-banner');
-      expect(banner.textContent).toContain('Không thể kết nối máy chủ AI, vui lòng kiểm tra mạng');
+      expect(banner.textContent).toContain('Không thể kết nối máy chủ AI. Vui lòng kiểm tra mạng');
     });
 
     it('3.4 Logging out resets AI chat messages & sessions to avoid cross-account leakage', async () => {

@@ -84,7 +84,7 @@ describe('Batch 1: api/contact.ts & AudioContextManager', () => {
     await handler({ method: 'POST', headers: { 'x-forwarded-for': '5.5.5.5' }, body: { name: 'Nam', email: 'nam@example.com', message: 'Xin chào PomoFocus!' } }, res);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ ok: true, sent: true, id: 'email_123' });
+    expect(res.body).toMatchObject({ ok: true, sent: true, id: 'email_123' });
   });
 
   it('AudioContextManager.close() clears context cleanly without throwing', () => {

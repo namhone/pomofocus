@@ -53,7 +53,7 @@ describe('Phase 3 hardware release', () => {
     expect(local.track.stop).toHaveBeenCalledOnce();
     expect(remote.track.stop).toHaveBeenCalledOnce();
     expect(pc.dc.close).toHaveBeenCalledOnce();
-    expect(channel.off).toHaveBeenCalledTimes(5);
+    expect(channel.off).toHaveBeenCalledTimes(6);
     const sent = channel.send.mock.calls.length; vi.advanceTimersByTime(60000);
     expect(channel.send).toHaveBeenCalledTimes(sent);
     await m.callPeer('new-user'); expect(Peer.peers).toHaveLength(1);

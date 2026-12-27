@@ -97,7 +97,15 @@ describe('PomoFocus K-12 AI Companion — Automated Fine-Tuning Pipeline Unit Te
   });
 
   it('6. API companion hỗ trợ biến môi trường GEMINI_TUNED_MODEL_ID và tự động fallback nếu cần', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
     process.env.GEMINI_TUNED_MODEL_ID = 'tunedModels/pomofocus-gia-su-k12-v1';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'Định lý Pythagoras: a² + b² = c².' }] } }]
+      })
+    } as any);
 
     const req: any = {
       method: 'POST',
@@ -128,12 +136,17 @@ describe('PomoFocus K-12 AI Companion — Automated Fine-Tuning Pipeline Unit Te
       }
     };
 
-    await aiCompanionHandler(req, res);
-
-    expect(res.statusCode).toBe(200);
-    expect(res.data.success).toBe(true);
-    expect(res.data.reply).toBeTruthy();
-
-    delete process.env.GEMINI_TUNED_MODEL_ID;
+    try {
+      await aiCompanionHandler(req, res);
+      expect(res.statusCode).toBe(200);
+      expect(res.data.success).toBe(true);
+      expect(res.data.reply).toContain('Pythagoras');
+      expect(fetchSpy).toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      delete process.env.GEMINI_TUNED_MODEL_ID;
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+    }
   });
 });

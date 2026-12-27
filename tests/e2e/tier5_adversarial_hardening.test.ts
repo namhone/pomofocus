@@ -60,7 +60,7 @@ describe('Tier 5: Adversarial Coverage Hardening — Pomofocus v6.0 Ultimate', (
       const headerPath = path.resolve(__dirname, '../../src/components/PlatformHeader.tsx');
       const headerCode = fs.readFileSync(headerPath, 'utf-8');
 
-      expect(headerCode).toContain("opacity-0 -translate-y-2 pointer-events-none scale-95");
+      expect(headerCode).toContain("max-sm:opacity-0 max-sm:-translate-y-2 max-sm:pointer-events-none");
       expect(headerCode).toContain("useAiStore");
       expect(headerCode).toContain("data-testid=\"capsule-home-btn\"");
     });
