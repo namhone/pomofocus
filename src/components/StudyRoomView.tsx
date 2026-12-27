@@ -369,9 +369,19 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     if (preJoinVideoRef.current && preJoinVideoRef.current !== node) preJoinVideoRef.current.srcObject = null;
     preJoinVideoRef.current = node;
   }, []);
+  const localVideoNodesRef = useRef<Set<HTMLVideoElement>>(new Set());
   const attachMainVideo = useCallback((node: HTMLVideoElement | null) => {
-    if (mainVideoRef.current && mainVideoRef.current !== node) mainVideoRef.current.srcObject = null;
-    mainVideoRef.current = node;
+    if (node) {
+      localVideoNodesRef.current.add(node);
+      mainVideoRef.current = node;
+      if (localStreamRef.current && node.srcObject !== localStreamRef.current) {
+        node.srcObject = localStreamRef.current;
+        node.play?.().catch(() => {});
+      }
+    } else if (mainVideoRef.current) {
+      localVideoNodesRef.current.delete(mainVideoRef.current);
+      mainVideoRef.current = localVideoNodesRef.current.values().next().value || null;
+    }
   }, []);
   const attachScreenVideo = useCallback((node: HTMLVideoElement | null) => {
     if (screenVideoRef.current && screenVideoRef.current !== node) screenVideoRef.current.srcObject = null;
@@ -2190,6 +2200,21 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       router.navigate('/rooms');
     });
 
+    // Đồng bộ sĩ số lên kênh lobby duy nhất cho 10 phòng công khai (/rooms)
+    const lobbyChannel = roomId.startsWith('pod-free-')
+      ? supabase.channel('lobby:public-pods', { config: { presence: { key: `${roomId}:${participantId}` } } })
+      : null;
+
+    if (lobbyChannel) {
+      lobbyChannel.subscribe(async (st) => {
+        if (st === 'SUBSCRIBED') {
+          try {
+            await lobbyChannel.track({ roomId, participantId });
+          } catch {}
+        }
+      });
+    }
+
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
         try {
@@ -2257,6 +2282,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       channelRef.current = null;
       if (channel && supabase && typeof supabase.removeChannel === 'function') {
         void supabase.removeChannel(channel);
+      }
+      if (lobbyChannel && supabase && typeof supabase.removeChannel === 'function') {
+        void supabase.removeChannel(lobbyChannel);
       }
     };
   }, [hasJoined, roomId, participantId]);
@@ -2412,7 +2440,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       if (!constraints.video && !constraints.audio) {
         localStreamRef.current = null;
         if (preJoinVideoRef.current) preJoinVideoRef.current.srcObject = null;
-        if (mainVideoRef.current) mainVideoRef.current.srcObject = null;
+        localVideoNodesRef.current.forEach((el) => { el.srcObject = null; });
         return;
       }
 
@@ -2432,8 +2460,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       if (preJoinVideoRef.current && cameraEnabled) {
         preJoinVideoRef.current.srcObject = stream;
       }
-      if (mainVideoRef.current && cameraEnabled) {
-        mainVideoRef.current.srcObject = stream;
+      if (cameraEnabled) {
+        localVideoNodesRef.current.forEach((el) => {
+          el.srcObject = stream;
+          el.play?.().catch(() => {});
+        });
       }
     } catch (err: any) {
       if (request !== mediaRequestRef.current) return;
@@ -2492,8 +2523,13 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
   // Connect local stream to video refs when view changes
   useEffect(() => {
-    if (hasJoined && mainVideoRef.current && localStreamRef.current && cameraEnabled) {
-      mainVideoRef.current.srcObject = localStreamRef.current;
+    if (hasJoined && localStreamRef.current && cameraEnabled) {
+      localVideoNodesRef.current.forEach((el) => {
+        if (el.srcObject !== localStreamRef.current) {
+          el.srcObject = localStreamRef.current;
+          el.play?.().catch(() => {});
+        }
+      });
     } else if (!hasJoined && preJoinVideoRef.current && localStreamRef.current && cameraEnabled) {
       preJoinVideoRef.current.srcObject = localStreamRef.current;
     }
@@ -3166,9 +3202,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 type="button"
                 data-testid="btn-room-leave"
                 onClick={handleLeaveRoom}
-                className="hidden md:flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition cursor-pointer"
+                className="hidden md:flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition cursor-pointer whitespace-nowrap shrink-0"
               >
-                <ArrowLeft size={16} />
+                <ArrowLeft size={15} className="shrink-0" />
                 <span>Rời phòng</span>
               </button>
               <button
@@ -3201,9 +3237,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               </div>
 
               {/* Desktop Info Cluster */}
-              <div className="hidden md:flex items-center gap-2">
-                <Radio size={16} className="text-zinc-300 animate-pulse shrink-0" />
-                <span className="text-sm font-bold truncate max-w-[160px] sm:max-w-[240px]" title={room?.title || `#${roomId}`}>
+              <div className="hidden md:flex items-center gap-2 min-w-0">
+                <Radio size={15} className="text-zinc-300 animate-pulse shrink-0" />
+                <span className="text-sm font-bold whitespace-nowrap truncate max-w-[140px] xl:max-w-[220px]" title={room?.title || `#${roomId}`}>
                   {room?.title || `#${roomId}`}
                 </span>
                 {userRole === 'host' && (
@@ -3242,8 +3278,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                     Thành viên Pro
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-[10px] text-zinc-400 font-bold">
-                    Khách mời
+                  <span className="px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-[10px] text-zinc-400 font-bold whitespace-nowrap shrink-0">
+                    Khách
                   </span>
                 )}
 
@@ -3251,11 +3287,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   type="button"
                   data-testid="btn-copy-room-id"
                   onClick={handleCopyRoomId}
-                  className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-neutral-300 transition cursor-pointer border border-white/5"
+                  className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 transition cursor-pointer border border-white/5 whitespace-nowrap shrink-0"
                   title="Sao chép mã phòng"
                 >
-                  {copiedCode ? <Check size={12} className="text-zinc-300" /> : <Copy size={12} />}
-                  <span>{copiedCode ? 'Đã sao chép mã' : 'Sao chép mã'}</span>
+                  {copiedCode ? <Check size={12} className="text-zinc-300 shrink-0" /> : <Copy size={12} className="shrink-0" />}
+                  <span className="hidden xl:inline">{copiedCode ? 'Đã sao chép mã' : 'Sao chép mã'}</span>
+                  <span className="xl:hidden">{copiedCode ? 'Đã chép' : 'Mã'}</span>
                 </button>
               </div>
             </div>
