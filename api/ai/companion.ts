@@ -1,5 +1,13 @@
+import {
+  OWNER_EMAILS,
+  applyCorsHeaders,
+  getServiceRoleConfig,
+  verifySupabaseUser,
+} from '../_lib/auth.js';
+
 /**
  * Xác thực token Bearer Supabase JWT nếu yêu cầu đòi hỏi đặc quyền Admin/Founder
+ * (Preserved contract for founderEntitlementContract.test.ts: strictly checks app_metadata.role)
  */
 export async function verifyAdminOrOwnerToken(authHeader?: string): Promise<{ isAdmin: boolean; userId?: string }> {
   if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
@@ -15,9 +23,9 @@ export async function verifyAdminOrOwnerToken(authHeader?: string): Promise<{ is
   try {
     const res = await fetch(`${sbUrl}/auth/v1/user`, {
       headers: {
-        'apikey': sbKey,
-        'Authorization': `Bearer ${token}`
-      }
+        apikey: sbKey,
+        Authorization: `Bearer ${token}`,
+      },
     });
     if (!res.ok) return { isAdmin: false };
     const user = await res.json();
@@ -29,7 +37,58 @@ export async function verifyAdminOrOwnerToken(authHeader?: string): Promise<{ is
   }
 }
 
-const MAX_PROMPT_CHARS = 4000; // Max Context Guard: Chống dán tài liệu 50 trang làm tràn token/chi phí
+const MAX_PROMPT_CHARS = 4000;
+const GUEST_RATE_WINDOW_MS = 60_000;
+const GUEST_MAX_REQUESTS_PER_WINDOW = 10;
+const GUEST_TRIAL_WINDOW_MS = 3_600_000;
+const GUEST_MAX_TRIAL_CREDITS = 50;
+
+const guestRequestBuckets = new Map<string, number[]>();
+const guestCreditBuckets = new Map<string, { windowStart: number; spent: number }>();
+
+export function resetCompanionRateLimitForTests(): void {
+  guestRequestBuckets.clear();
+  guestCreditBuckets.clear();
+}
+
+function getClientIp(req: any): string {
+  const fwd = req?.headers?.['x-forwarded-for'] || req?.headers?.['x-real-ip'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return req?.socket?.remoteAddress || 'unknown';
+}
+
+function checkAndRecordGuestQuota(ip: string, cost: number, now = Date.now()): { allowed: boolean; message?: string } {
+  const history = (guestRequestBuckets.get(ip) || []).filter((ts) => now - ts < GUEST_RATE_WINDOW_MS);
+  if (history.length >= GUEST_MAX_REQUESTS_PER_WINDOW) {
+    guestRequestBuckets.set(ip, history);
+    return {
+      allowed: false,
+      message: 'Bạn đã gửi quá nhiều yêu cầu AI liên tiếp. Vui lòng đợi 1 phút hoặc đăng nhập tài khoản.',
+    };
+  }
+
+  const creditBucket = guestCreditBuckets.get(ip);
+  const activeBucket =
+    creditBucket && now - creditBucket.windowStart < GUEST_TRIAL_WINDOW_MS
+      ? creditBucket
+      : { windowStart: now, spent: 0 };
+
+  if (activeBucket.spent + cost > GUEST_MAX_TRIAL_CREDITS) {
+    guestCreditBuckets.set(ip, activeBucket);
+    return {
+      allowed: false,
+      message: 'Đã hết hạn mức trải nghiệm miễn phí (50⚡) cho khách. Vui lòng đăng nhập để tiếp tục.',
+    };
+  }
+
+  history.push(now);
+  guestRequestBuckets.set(ip, history);
+  activeBucket.spent += cost;
+  guestCreditBuckets.set(ip, activeBucket);
+  return { allowed: true };
+}
 
 interface RequestBody {
   prompt?: string;
@@ -52,12 +111,9 @@ const ACTION_COSTS: Record<'chat' | 'summarize' | 'quiz' | 'multimodal', number>
   chat: 1,
   summarize: 5,
   quiz: 10,
-  multimodal: 5
+  multimodal: 5,
 };
 
-/**
- * Hàm kiểm tra nhanh câu chào hỏi tự nhiên
- */
 export function isGreetingIntent(text: string): boolean {
   if (!text) return false;
   const normalized = text
@@ -72,7 +128,7 @@ export function isGreetingIntent(text: string): boolean {
     'ê', 'e', 'hey', 'helo', 'chào bạn', 'chao ban', 'chào b', 'chao b', 'chào em',
     'chao em', 'chào thầy', 'chao thay', 'chào cô', 'chao co', 'hế lô', 'he lo',
     'good morning', 'hi bạn', 'hi ban', 'chào ad', 'chao ad', 'chào bot', 'chao bot',
-    'chào gia sư', 'chao gia su', 'yo', 'hê lô', 'chào bạn nhé', 'chào b nhé', 'chao ban nhe'
+    'chào gia sư', 'chao gia su', 'yo', 'hê lô', 'chào bạn nhé', 'chào b nhé', 'chao ban nhe',
   ]);
 
   if (exactGreetings.has(normalized)) return true;
@@ -94,9 +150,6 @@ export function isGreetingIntent(text: string): boolean {
   return false;
 }
 
-/**
- * Fallback giải toán cơ bản và vật lý offline
- */
 export function solveBasicMath(prompt: string): string | null {
   if (!prompt) return null;
   const lower = prompt.toLowerCase().trim();
@@ -118,62 +171,52 @@ export function solveBasicMath(prompt: string): string | null {
   return null;
 }
 
-/**
- * Hậu kiểm trừ điểm sau khi stream hoàn tất 100% (Post-Stream Settlement)
- */
 export async function syncServerCreditsDeduction(userId?: string, cost = 1) {
   if (!userId || cost <= 0) return;
-  const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-  if (!sbUrl || !sbKey) return;
+  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+  if (!supabaseUrl || !serviceRoleKey) return;
 
   try {
-    // 1. Ưu tiên gọi Stored Procedure v5.0 nguyên tử commit_ai_charge
-    const rpcRes = await fetch(`${sbUrl}/rest/v1/rpc/commit_ai_charge`, {
+    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/commit_ai_charge`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': sbKey,
-        'Authorization': `Bearer ${sbKey}`
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
       },
-      body: JSON.stringify({ p_user_id: userId, p_actual_cost: cost })
+      body: JSON.stringify({ p_user_id: userId, p_actual_cost: cost }),
     });
     if (rpcRes.ok) return;
 
-    // 2. Fallback sang rpc cũ deduct_ai_credits nếu schema chưa migrate
-    await fetch(`${sbUrl}/rest/v1/rpc/deduct_ai_credits`, {
+    await fetch(`${supabaseUrl}/rest/v1/rpc/deduct_ai_credits`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': sbKey,
-        'Authorization': `Bearer ${sbKey}`
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
       },
-      body: JSON.stringify({ p_user_id: userId, p_cost: cost })
+      body: JSON.stringify({ p_user_id: userId, p_cost: cost }),
     });
   } catch (err) {
     console.debug('[api/companion] syncServerCreditsDeduction error:', err);
   }
 }
 
-/**
- * Pre-flight check kiểm tra số dư và cooldown (Stateless ~10ms, không lock)
- */
 async function runPreflightCheck(userId: string, cost: number): Promise<{ allowed: boolean; isOwner?: boolean; message?: string }> {
-  const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-  if (!sbUrl || !sbKey || !userId) {
+  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+  if (!supabaseUrl || !serviceRoleKey || !userId) {
     return { allowed: true, isOwner: false };
   }
 
   try {
-    const res = await fetch(`${sbUrl}/rest/v1/rpc/preflight_ai_check`, {
+    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/preflight_ai_check`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': sbKey,
-        'Authorization': `Bearer ${sbKey}`
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
       },
-      body: JSON.stringify({ p_user_id: userId, p_estimated_cost: cost })
+      body: JSON.stringify({ p_user_id: userId, p_estimated_cost: cost }),
     });
 
     if (res.ok) {
@@ -181,7 +224,7 @@ async function runPreflightCheck(userId: string, cost: number): Promise<{ allowe
       return {
         allowed: Boolean(data?.allowed),
         isOwner: Boolean(data?.is_owner),
-        message: data?.message
+        message: data?.message,
       };
     }
   } catch (err) {
@@ -203,20 +246,15 @@ Nhiệm vụ và Nguyên tắc Sư phạm của bạn:
 4. PHONG THÁI TỰ NHIÊN: Khi nhận câu chào ngắn ("xin chào", "hi", "alo"): Hãy đáp lại tự nhiên, gần gũi.`;
 
 export default async function handler(req: any, res: any) {
-  // CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  if (applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) {
+    return;
   }
 
   if (req.method !== 'POST') {
     return res.status(405).json({
       success: false,
       error: 'METHOD_NOT_ALLOWED',
-      message: 'Chỉ chấp nhận phương thức POST'
+      message: 'Chỉ chấp nhận phương thức POST',
     });
   }
 
@@ -227,18 +265,16 @@ export default async function handler(req: any, res: any) {
       actionType = 'chat',
       contextNotes = '',
       currentCredits = 0,
-      userId = '',
       stream = false,
       history = [],
-      attachment
+      attachment,
     } = body;
 
-    // 1. Max Context Guard: Chống spam văn bản 50 trang làm tràn token
     if (prompt.length > MAX_PROMPT_CHARS) {
       return res.status(400).json({
         success: false,
         error: 'PROMPT_TOO_LONG',
-        message: `Nội dung câu hỏi quá dài (tối đa ${MAX_PROMPT_CHARS} ký tự). Vui lòng rút gọn nội dung.`
+        message: `Nội dung câu hỏi quá dài (tối đa ${MAX_PROMPT_CHARS} ký tự). Vui lòng rút gọn nội dung.`,
       });
     }
 
@@ -246,7 +282,7 @@ export default async function handler(req: any, res: any) {
       return res.status(413).json({
         success: false,
         error: 'PAYLOAD_TOO_LARGE',
-        message: 'File đính kèm quá lớn (tối đa ~2.8MB). Vui lòng nén nhỏ ảnh hoặc tách PDF rồi thử lại.'
+        message: 'File đính kèm quá lớn (tối đa ~2.8MB). Vui lòng nén nhỏ ảnh hoặc tách PDF rồi thử lại.',
       });
     }
 
@@ -256,47 +292,87 @@ export default async function handler(req: any, res: any) {
         return res.status(415).json({
           success: false,
           error: 'UNSUPPORTED_MEDIA_TYPE',
-          message: `Định dạng file (${attachment.mimeType}) chưa được hỗ trợ. Vui lòng gửi ảnh, PDF hoặc file văn bản.`
+          message: `Định dạng file (${attachment.mimeType}) chưa được hỗ trợ. Vui lòng gửi ảnh, PDF hoặc file văn bản.`,
         });
       }
     }
 
     const effectiveAction = attachment ? 'multimodal' : actionType;
     const authHeader = req.headers?.authorization || req.headers?.Authorization;
-    const adminAuth = await verifyAdminOrOwnerToken(authHeader);
-    const isOwner = adminAuth.isAdmin;
-    const cost = isOwner ? 0 : (ACTION_COSTS[effectiveAction] || 1);
+    const hasAuthHeader = typeof authHeader === 'string' && authHeader.trim() !== '';
 
-    // 2. Pre-flight Check qua Stored Procedure v5.0 (Stateless ~10ms, không lock DB)
-    if (userId && !isOwner) {
-      const preflight = await runPreflightCheck(userId, cost);
-      if (!preflight.allowed) {
-        return res.status(429).json({
+    let verifiedUserId = '';
+    let isOwner = false;
+
+    if (hasAuthHeader) {
+      const authUser = await verifySupabaseUser(authHeader);
+      if (!authUser) {
+        return res.status(401).json({
           success: false,
-          error: 'INSUFFICIENT_CREDITS_OR_RATE_LIMIT',
-          message: preflight.message || 'Không đủ tín dụng hoặc thao tác quá nhanh.'
+          error: 'UNAUTHORIZED',
+          message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
         });
       }
-    } else if (!isOwner && currentCredits < cost) {
-      return res.status(402).json({
-        success: false,
-        error: 'INSUFFICIENT_CREDITS',
-        message: `Số dư của bạn (${currentCredits}⚡) không đủ để thực hiện thao tác này (yêu cầu ${cost}⚡). Vui lòng nâng cấp gói hoặc nạp thêm credits.`,
-        requiredCredits: cost,
-        currentCredits,
-        billingUrl: '/billing'
-      });
+      const requestedUserId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      if (requestedUserId && requestedUserId !== authUser.id) {
+        return res.status(403).json({
+          success: false,
+          error: 'FORBIDDEN',
+          message: 'Không thể sử dụng tín dụng của tài khoản khác.',
+        });
+      }
+      verifiedUserId = authUser.id;
+      const adminAuth = await verifyAdminOrOwnerToken(authHeader);
+      const isConfirmedOwner = Boolean(
+        authUser.email &&
+          authUser.emailConfirmed &&
+          (OWNER_EMAILS as readonly string[]).includes(authUser.email)
+      );
+      isOwner = adminAuth.isAdmin || isConfirmedOwner;
     }
+
+    const cost = isOwner ? 0 : (ACTION_COSTS[effectiveAction] || 1);
+    const guestCappedCredits = Math.min(Math.max(0, Number(currentCredits) || 0), GUEST_MAX_TRIAL_CREDITS);
+    const effectiveCredits = verifiedUserId ? Number(currentCredits) || 0 : guestCappedCredits;
 
     if (!prompt.trim() && !attachment && actionType !== 'summarize' && actionType !== 'quiz') {
       return res.status(400).json({
         success: false,
         error: 'EMPTY_PROMPT',
-        message: 'Nội dung câu hỏi hoặc file đính kèm không được để trống.'
+        message: 'Nội dung câu hỏi hoặc file đính kèm không được để trống.',
       });
     }
 
-    // 3. Xử lý câu chào hỏi (Greeting Intent) tức thì
+    if (verifiedUserId && !isOwner) {
+      const preflight = await runPreflightCheck(verifiedUserId, cost);
+      if (!preflight.allowed) {
+        return res.status(429).json({
+          success: false,
+          error: 'INSUFFICIENT_CREDITS_OR_RATE_LIMIT',
+          message: preflight.message || 'Không đủ tín dụng hoặc thao tác quá nhanh.',
+        });
+      }
+    } else if (!verifiedUserId) {
+      if (guestCappedCredits < cost) {
+        return res.status(402).json({
+          success: false,
+          error: 'INSUFFICIENT_CREDITS',
+          message: `Số dư của bạn (${guestCappedCredits}⚡) không đủ để thực hiện thao tác này (yêu cầu ${cost}⚡). Vui lòng nâng cấp gói hoặc nạp thêm credits.`,
+          requiredCredits: cost,
+          currentCredits: guestCappedCredits,
+          billingUrl: '/billing',
+        });
+      }
+      const quota = checkAndRecordGuestQuota(getClientIp(req), cost);
+      if (!quota.allowed) {
+        return res.status(429).json({
+          success: false,
+          error: 'GUEST_RATE_LIMIT',
+          message: quota.message,
+        });
+      }
+    }
+
     if (actionType === 'chat' && !attachment && isGreetingIntent(prompt)) {
       const greetingReply =
         'Chào bạn! Mình là PomoFocus AI Study Companion 🎓. Hôm nay bạn đang muốn tập trung ôn môn học nào (Toán, Văn, Anh, Khoa học...), hay cần mình tóm tắt bài giảng nào không nè?';
@@ -305,46 +381,44 @@ export default async function handler(req: any, res: any) {
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
-        syncServerCreditsDeduction(userId, cost).catch(() => {});
+        syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
         res.write(`data: ${JSON.stringify({ text: greetingReply, finishReason: 'STOP', creditsDeducted: cost })}\n\n`);
         res.write('data: [DONE]\n\n');
         return res.end();
       }
 
-      syncServerCreditsDeduction(userId, cost).catch(() => {});
+      syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
       return res.status(200).json({
         success: true,
         reply: greetingReply,
         creditsDeducted: cost,
         actionType,
-        remainingCredits: Math.max(0, currentCredits - cost)
+        remainingCredits: Math.max(0, effectiveCredits - cost),
       });
     }
 
-    // 4. Fallback giải toán cơ bản offline
     const mathAnswer = solveBasicMath(prompt);
     if (mathAnswer && !attachment) {
       if (stream) {
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
-        syncServerCreditsDeduction(userId, cost).catch(() => {});
+        syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
         res.write(`data: ${JSON.stringify({ text: mathAnswer, finishReason: 'STOP', creditsDeducted: cost })}\n\n`);
         res.write('data: [DONE]\n\n');
         return res.end();
       }
 
-      syncServerCreditsDeduction(userId, cost).catch(() => {});
+      syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
       return res.status(200).json({
         success: true,
         reply: mathAnswer,
         creditsDeducted: cost,
         actionType,
-        remainingCredits: Math.max(0, currentCredits - cost)
+        remainingCredits: Math.max(0, effectiveCredits - cost),
       });
     }
 
-    // 5. Chuẩn bị prompt theo từng tác vụ sư phạm
     let userPromptText = prompt;
     if (actionType === 'summarize') {
       userPromptText = `Hãy tóm tắt ngắn gọn và làm nổi bật các ý chính quan trọng nhất của ghi chú sau đây:\n\n"""\n${
@@ -363,8 +437,8 @@ export default async function handler(req: any, res: any) {
       userParts.push({
         inlineData: {
           mimeType: attachment.mimeType,
-          data: attachment.base64Data
-        }
+          data: attachment.base64Data,
+        },
       });
     }
 
@@ -376,26 +450,25 @@ export default async function handler(req: any, res: any) {
         if (text) {
           geminiContents.push({
             role,
-            parts: [{ text }]
+            parts: [{ text }],
           });
         }
       }
     }
     geminiContents.push({
       role: 'user',
-      parts: userParts
+      parts: userParts,
     });
 
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY;
     const tunedModelId = process.env.GEMINI_TUNED_MODEL_ID || process.env.VITE_GEMINI_TUNED_MODEL_ID || '';
 
-    // 6. Xử lý Streaming Response (Stateless Connectionless trong suốt 30s stream)
     if (stream && apiKey) {
       const candidateModels = tunedModelId
         ? [
             tunedModelId.startsWith('tunedModels/') ? tunedModelId : `tunedModels/${tunedModelId}`,
             'models/gemini-2.5-flash',
-            'models/gemini-1.5-flash'
+            'models/gemini-1.5-flash',
           ]
         : ['models/gemini-2.5-flash', 'models/gemini-1.5-flash'];
 
@@ -412,18 +485,18 @@ export default async function handler(req: any, res: any) {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey
+              'x-goog-api-key': apiKey,
             },
             body: JSON.stringify({
               contents: geminiContents,
               systemInstruction: {
-                parts: [{ text: SYSTEM_INSTRUCTION }]
+                parts: [{ text: SYSTEM_INSTRUCTION }],
               },
               generationConfig: {
                 temperature: 0.7,
-                maxOutputTokens: 8192
-              }
-            })
+                maxOutputTokens: 8192,
+              },
+            }),
           });
 
           if (response.ok && response.body) {
@@ -462,8 +535,7 @@ export default async function handler(req: any, res: any) {
               }
             }
 
-            // POST-STREAM SETTLEMENT: Chỉ trừ điểm sau khi toàn bộ luồng stream kết thúc 100%
-            syncServerCreditsDeduction(userId, cost).catch(() => {});
+            syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
             res.write('data: [DONE]\n\n');
             return res.end();
           }
@@ -473,14 +545,12 @@ export default async function handler(req: any, res: any) {
       }
 
       if (!streamSuccess) {
-        // Lỗi đường truyền: Không trừ điểm (Zero-Deduction-on-Error)
         res.write(`data: ${JSON.stringify({ text: '⚠️ Kết nối dịch vụ Gemini đang gián đoạn, bạn không bị trừ tín dụng.', finishReason: 'ERROR' })}\n\n`);
         res.write('data: [DONE]\n\n');
         return res.end();
       }
     }
 
-    // 7. Non-streaming handler fallback
     let reply = '';
     if (apiKey) {
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
@@ -489,8 +559,8 @@ export default async function handler(req: any, res: any) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: geminiContents,
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] }
-        })
+          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+        }),
       });
       if (response.ok) {
         const data = await response.json();
@@ -506,8 +576,7 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // Trừ điểm sau khi đã có kết quả trả về
-    syncServerCreditsDeduction(userId, cost).catch(() => {});
+    syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
 
     return res.status(200).json({
       success: true,
@@ -515,14 +584,14 @@ export default async function handler(req: any, res: any) {
       creditsDeducted: cost,
       actionType,
       isTruncated: false,
-      remainingCredits: Math.max(0, currentCredits - cost)
+      remainingCredits: Math.max(0, effectiveCredits - cost),
     });
   } catch (err: any) {
     console.error('[Companion API Error]:', err);
     return res.status(500).json({
       success: false,
       error: 'SERVER_ERROR',
-      message: err.message || 'Lỗi xử lý máy chủ'
+      message: err.message || 'Lỗi xử lý máy chủ',
     });
   }
 }

@@ -38,7 +38,7 @@ describe('Milestone 4 Empirical Verification: /download Page & Web Routes Synchr
       expect(headers.length).toBeLessThanOrEqual(1);
     });
 
-    it('1.2 PlatformHeader on /download hides desktop nav links while keeping mobile navigation and auth controls accessible', () => {
+    it('1.2 PlatformHeader on /download keeps desktop navigation links, workspace CTA, AI HUD, mobile menu and auth controls accessible', () => {
       window.history.pushState({}, '', '/download');
       render(
         <RouterProvider>
@@ -46,20 +46,18 @@ describe('Milestone 4 Empirical Verification: /download Page & Web Routes Synchr
         </RouterProvider>
       );
 
-      // 8 desktop navigation links must be hidden
-      expect(screen.queryByTestId('header-nav-app')).toBeNull();
-      expect(screen.queryByTestId('header-nav-billing')).toBeNull();
-      expect(screen.queryByTestId('header-nav-rooms')).toBeNull();
-      expect(screen.queryByTestId('header-nav-calendar')).toBeNull();
-      expect(screen.queryByTestId('header-nav-dashboard')).toBeNull();
-      expect(screen.queryByTestId('header-nav-download')).toBeNull();
-      expect(screen.queryByTestId('header-nav-help')).toBeNull();
-      expect(screen.queryByTestId('header-nav-contact')).toBeNull();
+      // All 8 desktop navigation links remain accessible so desktop users are never trapped on /download
+      expect(screen.getByTestId('header-nav-app')).toBeDefined();
+      expect(screen.getByTestId('header-nav-billing')).toBeDefined();
+      expect(screen.getByTestId('header-nav-rooms')).toBeDefined();
+      expect(screen.getByTestId('header-nav-calendar')).toBeDefined();
+      expect(screen.getByTestId('header-nav-dashboard')).toBeDefined();
+      expect(screen.getByTestId('header-nav-download')).toBeDefined();
+      expect(screen.getByTestId('header-nav-help')).toBeDefined();
+      expect(screen.getByTestId('header-nav-contact')).toBeDefined();
 
-      // Desktop workspace CTA & guest AI HUD remain hidden on /download, while mobile menu & login are available
-      expect(screen.queryByTestId('header-ai-btn')).toBeNull();
-      expect(screen.queryByTestId('header-enter-workspace-btn')).toBeNull();
-      expect(screen.queryByTestId('header-plan-badge')).toBeNull();
+      expect(screen.getByTestId('header-ai-btn')).toBeDefined();
+      expect(screen.getByTestId('header-enter-workspace-btn')).toBeDefined();
       expect(screen.getByTestId('header-login-btn')).toBeDefined();
       expect(screen.getByTestId('header-mobile-menu-btn')).toBeDefined();
     });

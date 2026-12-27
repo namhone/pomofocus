@@ -4,35 +4,31 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   authService,
   OWNER_EMAIL,
-  THREE_YEARS_MS,
   hasProEntitlement,
   getPlanLabel
 } from '../../src/services/authService';
 
-describe('PomoFocus Demo Beta — Account & Entitlement Integrity', () => {
+describe('PomoFocus Onboarding & Entitlement Integrity', () => {
   beforeEach(() => {
     localStorage.clear();
     installProfileCloud();
   });
 
-  describe('1. Beta Pro Policy (3-Year Free Access)', () => {
-    it('Tự động cấp 3 năm PRO miễn phí cho tài khoản đăng ký mới bằng Email/Password', async () => {
-      const user = await authService.signup('student.beta@gmail.com', 'password123', 'Học viên Beta');
+  describe('1. Default Free Onboarding Policy (50⚡)', () => {
+    it('Tự động cấp gói Free (50⚡) cho tài khoản đăng ký mới bằng Email/Password', async () => {
+      const user = await authService.signup('student.beta@gmail.com', 'password123', 'Học viên Free');
 
       expect(user.email).toBe('student.beta@gmail.com');
-      expect(user.plan).toBe('pro_beta');
+      expect(user.plan).toBe('free');
       expect(user.isLifetime).toBe(false);
-      expect(user.proExpiresAt).toBeDefined();
+      expect(user.proExpiresAt).toBeNull();
+      expect(user.credits).toBe(50);
 
-      const threeYearsFromNow = Date.now() + THREE_YEARS_MS;
-      expect(user.proExpiresAt).toBeGreaterThanOrEqual(threeYearsFromNow - 5000);
-      expect(user.proExpiresAt).toBeLessThanOrEqual(threeYearsFromNow + 5000);
-
-      expect(hasProEntitlement(user.plan)).toBe(true);
-      expect(getPlanLabel(user)).toContain('PRO BETA');
+      expect(hasProEntitlement(user.plan)).toBe(false);
+      expect(getPlanLabel(user)).toBe('FREE');
     });
 
-    it('Tự động cấp 3 năm PRO miễn phí cho tài khoản đăng nhập lần đầu qua Google', async () => {
+    it('Tự động cấp gói Free (50⚡) cho tài khoản đăng nhập lần đầu qua Google', async () => {
       const googleUser = await authService.loginWithGoogle({
         sub: 'google_beta_test_123',
         email: 'google.tester@gmail.com',
@@ -40,22 +36,22 @@ describe('PomoFocus Demo Beta — Account & Entitlement Integrity', () => {
         email_verified: true
       });
 
-      expect(googleUser.plan).toBe('pro_beta');
+      expect(googleUser.plan).toBe('free');
       expect(googleUser.isLifetime).toBe(false);
-      expect(googleUser.proExpiresAt).toBeGreaterThan(Date.now());
-      expect(hasProEntitlement(googleUser.plan)).toBe(true);
+      expect(googleUser.proExpiresAt).toBeNull();
+      expect(hasProEntitlement(googleUser.plan)).toBe(false);
     });
 
-    it('Duy trì trạng thái PRO Beta sau khi đăng xuất và đăng nhập lại', async () => {
+    it('Duy trì trạng thái tài khoản sau khi đăng xuất và đăng nhập lại', async () => {
       const initial = await authService.signup('retention.test@gmail.com', 'pass123456', 'Retention User');
-      const initialExpiry = initial.proExpiresAt;
+      expect(initial.plan).toBe('free');
 
       authService.logout();
       expect(authService.getCurrentSession()).toBeNull();
 
       const restored = await authService.login('retention.test@gmail.com', 'pass123456');
-      expect(restored.plan).toBe('pro_beta');
-      expect(restored.proExpiresAt).toBe(initialExpiry);
+      expect(restored.plan).toBe('free');
+      expect(restored.proExpiresAt).toBeNull();
     });
   });
 

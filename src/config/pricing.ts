@@ -364,9 +364,9 @@ export const STREAMLINED_COMPARISON_FEATURES: StreamlinedComparisonFeature[] = [
   {
     id: 'ai_limit',
     name: "Hạn mức trợ lý AI companion",
-    free: "50 (dùng thử)",
-    pro: "500 / tuần",
-    lifetime: "1.000 / tuần (vĩnh viễn)",
+    free: "50⚡ (dùng thử)",
+    pro: "1.500⚡/tháng • 20.000⚡/năm",
+    lifetime: "1.000⚡/tuần (vĩnh viễn)",
     highlightLifetime: true
   },
   {

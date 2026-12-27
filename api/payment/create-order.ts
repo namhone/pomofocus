@@ -1,11 +1,12 @@
-export default async function handler(req: any, res: any) {
-  // CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+import {
+  applyCorsHeaders,
+  getServiceRoleConfig,
+  verifySupabaseUser,
+} from '../_lib/auth.js';
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+export default async function handler(req: any, res: any) {
+  if (applyCorsHeaders(req, res, 'POST, OPTIONS')) {
+    return;
   }
 
   if (req.method !== 'POST') {
@@ -16,7 +17,6 @@ export default async function handler(req: any, res: any) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const { userId, amount, creditsToAdd, userEmail, email } = body;
 
-    // BUG-14 & M0 Remediation: Từ chối tuyệt đối khách chưa đăng nhập / guest / sentinel IDs
     const trimmedUserId = typeof userId === 'string' ? userId.trim() : '';
     const lowerUserId = trimmedUserId.toLowerCase();
     if (
@@ -36,21 +36,33 @@ export default async function handler(req: any, res: any) {
     }
 
     const numAmount = Number(amount);
-    const numCredits = Number(creditsToAdd || Math.round(numAmount / 100)); // Mặc định 10.000đ = 100⚡
+    const numCredits = Number(creditsToAdd || Math.round(numAmount / 100));
     const effectiveUserId = trimmedUserId;
     const effectiveUserEmail = (userEmail || email || '').trim().toLowerCase();
 
-    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
     const hasServiceRoleKey = Boolean(serviceRoleKey);
 
-    // Fail-fast nếu SUPABASE_URL được cấu hình nhưng thiếu SUPABASE_SERVICE_ROLE_KEY khi thực thi tác vụ đặc quyền
-    if (process.env.SUPABASE_URL && !hasServiceRoleKey) {
+    if (supabaseUrl && !hasServiceRoleKey) {
       console.error('[create-order] CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing when executing service-role privileged operations.');
       return res.status(500).json({
         success: false,
-        error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required for payment order creation'
+        error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required for payment order creation',
       });
+    }
+
+    if (supabaseUrl) {
+      const authHeader = req.headers?.authorization || req.headers?.Authorization;
+      const authUser = await verifySupabaseUser(authHeader);
+      if (!authUser) {
+        return res.status(401).json({ error: 'Yêu cầu đăng nhập tài khoản thật để tạo đơn hàng thanh toán' });
+      }
+      if (authUser.id !== effectiveUserId) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden: Không thể tạo đơn hàng cho tài khoản khác',
+        });
+      }
     }
 
     let orderCode = '';
@@ -58,21 +70,20 @@ export default async function handler(req: any, res: any) {
     const createdAt = new Date().toISOString();
 
     if (supabaseUrl && hasServiceRoleKey) {
-      // 1. Thử gọi Stored Procedure RPC get_or_create_payment_order (SECURITY DEFINER)
       try {
         const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/get_or_create_payment_order`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'apikey': serviceRoleKey,
-            'Authorization': `Bearer ${serviceRoleKey}`
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
           },
           body: JSON.stringify({
             p_user_id: effectiveUserId,
             p_amount: numAmount,
             p_credits: numCredits,
-            p_email: effectiveUserEmail || null
-          })
+            p_email: effectiveUserEmail || null,
+          }),
         });
 
         if (rpcRes.ok) {
@@ -86,7 +97,6 @@ export default async function handler(req: any, res: any) {
         console.warn('[create-order] RPC get_or_create_payment_order error:', err);
       }
 
-      // 2. Fallback nếu RPC chưa tạo trên DB: Tìm đơn pending cũ còn hạn trực tiếp từ REST API (CHỈ thực hiện nếu có Service Role Key)
       if (!orderCode && hasServiceRoleKey) {
         try {
           const filter = effectiveUserEmail
@@ -96,9 +106,9 @@ export default async function handler(req: any, res: any) {
             `${supabaseUrl}/rest/v1/payment_orders?${filter}&status=eq.pending&amount=eq.${numAmount}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=created_at.desc&limit=1`,
             {
               headers: {
-                'apikey': serviceRoleKey,
-                'Authorization': `Bearer ${serviceRoleKey}`
-              }
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+              },
             }
           );
           if (existingRes.ok) {
@@ -112,7 +122,6 @@ export default async function handler(req: any, res: any) {
           console.warn('[create-order] Direct query payment_orders error:', fetchErr);
         }
 
-        // 3. Nếu vẫn chưa có orderCode, tạo mới và lưu trực tiếp vào bảng payment_orders bằng Service Role Key
         if (!orderCode) {
           const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
           let randomCode = 'PF';
@@ -126,9 +135,9 @@ export default async function handler(req: any, res: any) {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                'apikey': serviceRoleKey,
-                'Authorization': `Bearer ${serviceRoleKey}`,
-                'Prefer': 'return=minimal'
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+                Prefer: 'return=minimal',
               },
               body: JSON.stringify({
                 order_code: orderCode,
@@ -137,8 +146,8 @@ export default async function handler(req: any, res: any) {
                 amount: numAmount,
                 credits_to_add: numCredits,
                 status: 'pending',
-                expires_at: expiresAt
-              })
+                expires_at: expiresAt,
+              }),
             });
             if (!insertRes.ok) {
               const insErr = await insertRes.text();
@@ -153,15 +162,14 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    if (!orderCode && process.env.SUPABASE_URL) {
+    if (!orderCode && supabaseUrl) {
       console.error('[create-order] Failed to persist payment order to database.');
       return res.status(500).json({
         success: false,
-        error: 'Không thể tạo đơn hàng thanh toán trên cơ sở dữ liệu. Vui lòng thử lại sau.'
+        error: 'Không thể tạo đơn hàng thanh toán trên cơ sở dữ liệu. Vui lòng thử lại sau.',
       });
     }
 
-    // Fallback cục bộ cuối cùng nếu không có Supabase env
     if (!orderCode) {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
       let randomCode = 'PF';
@@ -175,7 +183,6 @@ export default async function handler(req: any, res: any) {
     const bankName = process.env.VITE_VIETQR_BANK_NAME || 'VPBank';
     const accountName = process.env.VITE_VIETQR_ACCOUNT_NAME || 'HO NGOC BAO NAM';
 
-    // Định dạng QR động chuẩn SePay VA VPBank
     const vietQrUrl = `https://vietqr.app/img?acc=${bankAccount}&bank=${bankName}&amount=${numAmount}&des=${encodeURIComponent(
       orderCode
     )}`;
@@ -193,8 +200,8 @@ export default async function handler(req: any, res: any) {
         bankName,
         accountNo: bankAccount,
         accountName,
-        content: orderCode
-      }
+        content: orderCode,
+      },
     });
   } catch (error: any) {
     console.error('[create-order] Error:', error);

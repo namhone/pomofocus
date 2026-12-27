@@ -76,6 +76,8 @@ export const ProfileView: React.FC = () => {
       setDisplayName(user.displayName || '');
       setUsername(user.username || '');
       setFocusGoal(user.focusGoal || user.bio || '');
+      setHideEmailInRoom(Boolean(user.hideEmailInRoom));
+      setIncognitoJoinRoom(Boolean(user.incognitoJoinRoom));
     }
   }, [user, isEditing]);
 
@@ -380,7 +382,7 @@ export const ProfileView: React.FC = () => {
                   className="rounded-full"
                 />
 
-                {/* Camera quick edit button — 44x44 touch target, compact 26x26 badge tucked outside initials */}
+                {/* Camera quick edit button — 44x44 touch target, compact 26x26 badge tucked cleanly inside mobile bounds */}
                 <button
                   type="button"
                   data-testid="profile-change-avatar-btn"
@@ -388,7 +390,7 @@ export const ProfileView: React.FC = () => {
                     setIsEditing(true);
                     fileInputRef.current?.click();
                   }}
-                  className="absolute -bottom-3 -right-3 w-11 h-11 rounded-full bg-transparent transition cursor-pointer flex items-center justify-center group/cam focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
+                  className="absolute bottom-0 right-0 w-11 h-11 rounded-full bg-transparent transition cursor-pointer flex items-end justify-end group/cam focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
                   aria-label="Thay đổi ảnh đại diện"
                   title="Thay đổi ảnh đại diện"
                 >

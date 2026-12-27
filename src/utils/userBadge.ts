@@ -9,10 +9,8 @@
  * 3. Free Plan -> 'Free' badge (zinc styling).
  */
 
-export const OWNER_EMAILS = [
-  'namho03052k9@gmail.com',
-  'huyentrantt09@gmail.com'
-] as const;
+import { OWNER_EMAILS, isOwnerEmail, hasVipAccess } from '../config/roles';
+export { OWNER_EMAILS, isOwnerEmail, hasVipAccess };
 
 export type SubscriptionTier = 'founder' | 'pro' | 'free';
 
@@ -22,46 +20,6 @@ export interface SubscriptionBadge {
   colorClass: string;
   badgeClass: string;
   icon: 'crown' | 'star' | 'user';
-}
-
-/**
- * Checks whether an email belongs to the supreme founder / owner whitelist.
- */
-export function isOwnerEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const clean = email.trim().toLowerCase();
-  return (OWNER_EMAILS as readonly string[]).includes(clean);
-}
-
-/**
- * Validates whether a user has VIP access (Founder, Lifetime, or Pro).
- */
-export function hasVipAccess(user?: {
-  email?: string | null;
-  plan?: string | null;
-  role?: string | null;
-  isLifetime?: boolean;
-  badge?: string | null;
-} | null): boolean {
-  if (!user) return false;
-  if (isOwnerEmail(user.email)) return true;
-  const plan = (user.plan || '').toLowerCase();
-  const role = (user.role || '').toLowerCase();
-  return (
-    user.isLifetime === true ||
-    plan === 'lifetime' ||
-    plan === 'pro_lifetime' ||
-    plan === 'pro' ||
-    plan === 'pro_beta' ||
-    plan === 'pro_sandbox' ||
-    plan === 'pro_monthly' ||
-    plan === 'pro_yearly' ||
-    plan === 'yearly' ||
-    plan === 'monthly' ||
-    role === 'founder' ||
-    role === 'admin' ||
-    Boolean(user.badge && (user.badge.includes('PRO') || user.badge.includes('VIP') || user.badge.includes('Founder')))
-  );
 }
 
 /**

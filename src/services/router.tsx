@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import { useLayoutStore } from '../stores/useLayoutStore';
 
 export interface RouteMatch {
   pathname: string;
@@ -80,9 +81,43 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.history.pushState({}, '', `${normalized}${formattedSearch}`);
     }
 
-    setCurrentPath(normalized);
-    setSearch(formattedSearch);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const isReducedMotionEnabled = () => {
+      if (typeof window.matchMedia !== 'function') return false;
+      const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (!reduceQuery?.matches) return false;
+      const noPrefQuery = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      if (noPrefQuery?.matches === true) return false;
+      return true;
+    };
+    const prefersReducedMotion = isReducedMotionEnabled();
+    const scrollBehavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+    const isEcoMode = useLayoutStore.getState().isEcoMode;
+
+    const commitNavigation = () => {
+      setCurrentPath(normalized);
+      setSearch(formattedSearch);
+    };
+
+    if (
+      typeof document !== 'undefined' &&
+      typeof (document as any).startViewTransition === 'function' &&
+      !prefersReducedMotion &&
+      !isEcoMode
+    ) {
+      (document as any).startViewTransition(commitNavigation);
+    } else {
+      commitNavigation();
+    }
+
+    if (typeof document !== 'undefined') {
+      const rootEl = document.getElementById('root');
+      if (rootEl && typeof rootEl.scrollTo === 'function') {
+        rootEl.scrollTo({ top: 0, behavior: scrollBehavior });
+      }
+    }
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: scrollBehavior });
+    }
   };
 
   const routeMatch = useMemo<RouteMatch>(() => {

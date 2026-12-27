@@ -19,11 +19,26 @@ import {
 } from 'lucide-react';
 import { couponService, Coupon, CouponType } from '../services/couponService';
 import { useAuthStore } from '../stores/useAuthStore';
-import { isOwnerEmail } from '../services/authService';
+import { isAdminUser, isOwnerEmail, isVipFriend } from '../config/roles';
+import { supabase } from '../lib/supabase';
+import { resolveApiUrl } from '../utils/apiConfig';
 
 export const AdminCouponManager: React.FC = () => {
   const { user } = useAuthStore();
-  const isOwner = Boolean(user?.email && isOwnerEmail(user.email));
+  const isOwner = Boolean(
+    user && !isVipFriend(user.email) && (isAdminUser(user) || isOwnerEmail(user.email))
+  );
+
+  const getBearerHeader = useCallback(async (): Promise<Record<string, string>> => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (typeof token === 'string' && token.split('.').length === 3) {
+        return { Authorization: `Bearer ${token}` };
+      }
+    } catch {}
+    return {};
+  }, []);
 
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,6 +60,19 @@ export const AdminCouponManager: React.FC = () => {
   const loadCoupons = useCallback(async () => {
     setIsLoading(true);
     try {
+      const authHeaders = await getBearerHeader();
+      if (authHeaders.Authorization && typeof window !== 'undefined') {
+        const res = await fetch(resolveApiUrl('/api/coupons'), {
+          headers: authHeaders
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json?.success && Array.isArray(json.coupons)) {
+            setCoupons(json.coupons);
+            return;
+          }
+        }
+      }
       const list = await couponService.fetchCloudCoupons();
       setCoupons(list);
     } catch {
@@ -52,7 +80,7 @@ export const AdminCouponManager: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [getBearerHeader]);
 
   useEffect(() => {
     if (isOwner) {

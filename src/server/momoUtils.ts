@@ -7,12 +7,35 @@ export interface MoMoConfig {
   endpoint: string;
 }
 
-// Cấu hình MoMo Sandbox Test mặc định (Nếu chưa điền env production trên Vercel)
+export function isMoMoSandboxMode(): boolean {
+  return process.env.MOMO_SANDBOX_MODE === 'true';
+}
+
+export function getMoMoConfig(): MoMoConfig {
+  const sandbox = isMoMoSandboxMode();
+  return {
+    partnerCode: process.env.MOMO_PARTNER_CODE || (sandbox ? 'MOMOBKUN20180529' : ''),
+    accessKey: process.env.MOMO_ACCESS_KEY || (sandbox ? 'klm05TvNBzhg7h7j' : ''),
+    secretKey: process.env.MOMO_SECRET_KEY || (sandbox ? 'at67qH6mk8w5Y1nAyMoYKMWACiEi2Aca' : ''),
+    endpoint:
+      process.env.MOMO_API_ENDPOINT ||
+      (sandbox ? 'https://test-payment.momo.vn/v2/gateway/api/create' : 'https://payment.momo.vn/v2/gateway/api/create'),
+  };
+}
+
 export const DEFAULT_MOMO_CONFIG: MoMoConfig = {
-  partnerCode: process.env.MOMO_PARTNER_CODE || 'MOMOBKUN20180529',
-  accessKey: process.env.MOMO_ACCESS_KEY || 'klm05TvNBzhg7h7j',
-  secretKey: process.env.MOMO_SECRET_KEY || 'at67qH6mk8w5Y1nAyMoYKMWACiEi2Aca',
-  endpoint: process.env.MOMO_API_ENDPOINT || 'https://test-payment.momo.vn/v2/gateway/api/create'
+  get partnerCode() {
+    return getMoMoConfig().partnerCode;
+  },
+  get accessKey() {
+    return getMoMoConfig().accessKey;
+  },
+  get secretKey() {
+    return getMoMoConfig().secretKey;
+  },
+  get endpoint() {
+    return getMoMoConfig().endpoint;
+  },
 };
 
 export function computeHmacSha256Node(secretKey: string, rawSignature: string): string {
@@ -64,10 +87,13 @@ export async function callSupabaseActivatePro(params: {
   durationDays: number | null;
 }): Promise<{ success: boolean; data?: unknown; error?: string }> {
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
-  if (!supabaseUrl || !supabaseKey) {
-    return { success: false, error: 'Thiếu cấu hình SUPABASE_URL hoặc API key' };
+  if (!supabaseUrl || !serviceRoleKey) {
+    return {
+      success: false,
+      error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
+    };
   }
 
   try {
@@ -75,17 +101,17 @@ export async function callSupabaseActivatePro(params: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Prefer': 'return=representation'
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        Prefer: 'return=representation',
       },
       body: JSON.stringify({
         p_user_id: params.userId,
         p_order_id: params.orderId,
         p_amount: params.amount,
         p_plan_type: params.planType,
-        p_duration_days: params.durationDays
-      })
+        p_duration_days: params.durationDays,
+      }),
     });
 
     if (!res.ok) {
@@ -106,20 +132,25 @@ export async function savePendingOrder(params: {
   orderId: string;
   amount: number;
   planType: string;
-}): Promise<void> {
+}): Promise<{ success: boolean; error?: string }> {
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
-  if (!supabaseUrl || !supabaseKey || !params.userId || params.userId === 'guest_user') return;
+  if (!supabaseUrl || !serviceRoleKey || !params.userId || params.userId === 'guest_user') {
+    return {
+      success: false,
+      error: !serviceRoleKey ? 'SUPABASE_SERVICE_ROLE_KEY is required' : 'Missing params',
+    };
+  }
 
   try {
-    await fetch(`${supabaseUrl}/rest/v1/payment_transactions`, {
+    const res = await fetch(`${supabaseUrl}/rest/v1/payment_transactions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Prefer': 'resolution=merge-duplicates'
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        Prefer: 'resolution=merge-duplicates',
       },
       body: JSON.stringify({
         order_id: params.orderId,
@@ -127,10 +158,12 @@ export async function savePendingOrder(params: {
         amount: params.amount,
         plan_type: params.planType,
         payment_method: 'vcb_vietqr',
-        status: 'pending'
-      })
+        status: 'pending',
+      }),
     });
+    return { success: res.ok };
   } catch (err) {
     console.warn('Không thể lưu pending order lên Supabase:', err);
+    return { success: false, error: String(err) };
   }
 }

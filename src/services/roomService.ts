@@ -6,15 +6,13 @@
  * qua Supabase Realtime & WebRTC DataChannel.
  */
 
-import { UserProfile, isOwnerEmail, isLadyBoss } from './authService';
+import { UserProfile } from './authService';
+import { OWNER_EMAILS, isOwnerEmail, isLadyBoss } from '../config/roles';
 import { supabase, RealtimeChannel } from '../lib/supabase';
 import { studyRoomService } from './studyRoomService';
 
 /** Danh sách Chủ sở hữu & Ban quản trị Tối cao của hệ thống PomoFocus */
-export const MASTER_ADMINS = [
-  'namho03052k9@gmail.com',
-  'huyentrantt09@gmail.com'
-] as const;
+export const MASTER_ADMINS = OWNER_EMAILS;
 
 export type RoomRole = 'master_admin' | 'host' | 'participant';
 

@@ -5,6 +5,7 @@ import { useNoteStore } from '../stores/useNoteStore';
 import { useAiStore } from '../stores/useAiStore';
 import { db } from '../db';
 import { ProfileService } from './profileService';
+import { PlannerCloudService } from './plannerCloudService';
 import type { LocalFocusSession, LocalFocusSessionPhase } from '../types/timer';
 
 /** Owns one user's subscriptions; never writes wallet balances from a socket frame. */
@@ -13,6 +14,17 @@ export function subscribeWorkspaceRealtime(userId: string): () => void {
   const isCurrentUser = () => active && useAuthStore.getState().user?.id === userId;
   const channel = supabase.channel(`workspace:${userId}`);
   let focusRefresh = Promise.resolve();
+  let plannerRefresh = Promise.resolve();
+  const refreshPlannerBlocks = () => {
+    plannerRefresh = plannerRefresh.catch(() => {}).then(async () => {
+      if (!isCurrentUser()) return;
+      await PlannerCloudService.fetchBlocks(userId);
+      if (isCurrentUser() && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pomofocus_planner_sync'));
+      }
+    });
+    return plannerRefresh;
+  };
   const refreshFocusSessions = () => {
     focusRefresh = focusRefresh.catch(() => {}).then(async () => {
       if (!isCurrentUser()) return;
@@ -39,7 +51,7 @@ export function subscribeWorkspaceRealtime(userId: string): () => void {
     });
     return focusRefresh;
   };
-  const handleChange = (table: 'tasks' | 'notes' | 'focus_sessions') => async (payload: RealtimePostgresChangesPayload) => {
+  const handleChange = (table: 'tasks' | 'notes' | 'focus_sessions' | 'planner_blocks') => async (payload: RealtimePostgresChangesPayload) => {
     if (!isCurrentUser()) return;
     if (payload.eventType === 'DELETE') {
       const id = payload.old?.id;
@@ -53,12 +65,15 @@ export function subscribeWorkspaceRealtime(userId: string): () => void {
         if (useTaskStore.getState().activeTaskId === id) useTaskStore.getState().linkTaskToTimer(null);
       } else if (table === 'notes') {
         useNoteStore.setState(state => ({ notes: state.notes.filter(note => note.id !== id), activeNoteId: state.activeNoteId === id ? null : state.activeNoteId }));
+      } else if (table === 'planner_blocks' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pomofocus_planner_sync'));
       }
       return;
     }
     if (payload.new?.user_id !== userId) return;
     if (table === 'tasks') await useTaskStore.getState().loadTasksAndProjects();
     else if (table === 'notes') await useNoteStore.getState().loadNotes();
+    else if (table === 'planner_blocks') await refreshPlannerBlocks();
     else await refreshFocusSessions();
   };
   const handleWallet = async () => {
@@ -69,7 +84,7 @@ export function subscribeWorkspaceRealtime(userId: string): () => void {
     await useAuthStore.getState().loadUserFromCloud(userId);
     if (isCurrentUser()) await useAiStore.getState().refreshCreditsFromCloud();
   };
-  for (const table of ['tasks', 'notes', 'focus_sessions'] as const) {
+  for (const table of ['tasks', 'notes', 'focus_sessions', 'planner_blocks'] as const) {
     const handle = handleChange(table);
     channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `user_id=eq.${userId}` }, payload => {
       void handle(payload).catch(error => console.warn('[Workspace Realtime]', error));
@@ -88,6 +103,7 @@ export function subscribeWorkspaceRealtime(userId: string): () => void {
       void useTaskStore.getState().loadTasksAndProjects();
       void useNoteStore.getState().loadNotes();
       void refreshFocusSessions().catch(error => console.warn('[Workspace Realtime]', error));
+      void refreshPlannerBlocks().catch(error => console.warn('[Workspace Realtime]', error));
       void handleWallet().catch(error => console.warn('[Workspace Realtime]', error));
     }
   });

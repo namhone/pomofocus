@@ -7,6 +7,10 @@ import { generateUUID } from '../utils/uuid';
 import { Task } from '../types/tasks';
 import { useRouter } from '../services/router';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import { PlannerCloudService } from '../services/plannerCloudService';
+import { useAuthStore } from '../stores/useAuthStore';
+import { useTaskStore } from '../stores/useTaskStore';
+import { useTimerStore } from '../stores/useTimerStore';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -16,6 +20,7 @@ import {
   Circle,
   Clock,
   Link as LinkIcon,
+  Play,
   X
 } from 'lucide-react';
 
@@ -23,6 +28,8 @@ type CalendarViewMode = 'day' | 'week';
 
 export const DedicatedCalendarView: React.FC = () => {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const currentUserId = user?.id && user.id !== 'guest' ? user.id : null;
   const [viewMode, setViewMode] = useState<CalendarViewMode>(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       return 'day';
@@ -49,11 +56,11 @@ export const DedicatedCalendarView: React.FC = () => {
     setFormError(''); setIsAddModalOpen(true);
   };
 
-  // Load blocks & tasks
+  // Load blocks & tasks via PlannerCloudService
   const reloadData = async () => {
     try {
       const [allBlocks, allTasks] = await Promise.all([
-        db.planner_blocks.toArray(),
+        PlannerCloudService.fetchBlocks(currentUserId),
         db.tasks.toArray()
       ]);
       setBlocks(allBlocks);
@@ -77,7 +84,7 @@ export const DedicatedCalendarView: React.FC = () => {
       window.removeEventListener('pomofocus_planner_sync', handleSync);
       window.removeEventListener('resize', handleResize);
     };
-  }, []);
+  }, [currentUserId]);
 
   const formatDateYMD = (d: Date) => {
     return getVietnamTodayDateKey(d);
@@ -109,8 +116,12 @@ export const DedicatedCalendarView: React.FC = () => {
 
   const handleToggleBlock = async (id: string, currentCompleted?: boolean) => {
     try {
-      await db.planner_blocks.update(id, { completed: !currentCompleted });
-      window.dispatchEvent(new CustomEvent('pomofocus_planner_sync'));
+      const existing = blocks.find((b) => b.id === id) || (await db.planner_blocks.get(id));
+      if (!existing) return;
+      await PlannerCloudService.upsertBlock(
+        { ...existing, completed: !currentCompleted },
+        currentUserId
+      );
       await reloadData();
     } catch (err) {
       console.warn('Lỗi cập nhật block:', err);
@@ -119,12 +130,20 @@ export const DedicatedCalendarView: React.FC = () => {
 
   const handleDeleteBlock = async (id: string) => {
     try {
-      await db.planner_blocks.delete(id);
-      window.dispatchEvent(new CustomEvent('pomofocus_planner_sync'));
+      await PlannerCloudService.deleteBlock(id, currentUserId);
       await reloadData();
     } catch (err) {
       console.warn('Lỗi xóa block:', err);
     }
+  };
+
+  const handleStartPomodoroForBlock = (block: PlannerBlockRecord) => {
+    if (block.taskId) {
+      useTaskStore.getState().linkTaskToTimer(block.taskId);
+    } else {
+      useTimerStore.getState().setLinkedTask(null, block.title);
+    }
+    router.navigate('/app');
   };
 
   const handleCreateBlock = async (e: React.FormEvent) => {
@@ -136,18 +155,20 @@ export const DedicatedCalendarView: React.FC = () => {
     }
 
     try {
+      const existing = editingId ? blocks.find((block) => block.id === editingId) : undefined;
       const newBlock: PlannerBlockRecord = {
         id: editingId || generateUUID(),
         dateString: selectedDateStr,
         startHour: selectedHour,
         title: newTitle.trim(),
         taskId: selectedTaskId || null,
-        completed: editingId ? Boolean(blocks.find(block => block.id === editingId)?.completed) : false
+        completed: existing ? Boolean(existing.completed) : false,
+        createdAt: existing?.createdAt
       };
-      await db.planner_blocks.put(newBlock);
-      window.dispatchEvent(new CustomEvent('pomofocus_planner_sync'));
+      await PlannerCloudService.upsertBlock(newBlock, currentUserId);
       setNewTitle('');
       setSelectedTaskId('');
+      setEditingId(null);
       setIsAddModalOpen(false);
       await reloadData();
     } catch {
@@ -362,14 +383,26 @@ export const DedicatedCalendarView: React.FC = () => {
                                     </div>
                                   )}
                                 </div>
-                                <button aria-label="Xóa block này"
-                                  type="button"
-                                  onClick={() => handleDeleteBlock(blk.id)}
-                                  className="text-zinc-400 hover:text-rose-400 p-0.5 transition opacity-100 focus-visible:opacity-100 cursor-pointer shrink-0"
-                                  title="Xóa block này"
-                                >
-                                  <X size={12} />
-                                </button>
+                                <div className="flex items-center justify-between gap-1 pt-1 border-t border-white/5">
+                                  <button
+                                    type="button"
+                                    data-testid={`btn-start-pomodoro-block-${blk.id}`}
+                                    onClick={() => handleStartPomodoroForBlock(blk)}
+                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#93C5FD] hover:text-white cursor-pointer"
+                                    title="Bắt đầu Pomodoro"
+                                  >
+                                    <Play size={10} fill="currentColor" />
+                                    <span>Bắt đầu Pomodoro</span>
+                                  </button>
+                                  <button aria-label="Xóa block này"
+                                    type="button"
+                                    onClick={() => handleDeleteBlock(blk.id)}
+                                    className="text-zinc-400 hover:text-rose-400 p-0.5 transition opacity-100 focus-visible:opacity-100 cursor-pointer shrink-0"
+                                    title="Xóa block này"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </div>
                               </div>
                             );
                           })}
@@ -444,15 +477,27 @@ export const DedicatedCalendarView: React.FC = () => {
                                     </span>
                                   </div>
                                 </div>
-                                <button aria-label="Xóa lịch học này"
-                                  type="button"
-                                  data-testid="btn-delete-schedule"
-                                  onClick={() => handleDeleteBlock(blk.id)}
-                                  className="hit-slop-48 min-w-[32px] min-h-[32px] flex items-center justify-center p-1 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-150 active:scale-[0.97] cursor-pointer shrink-0"
-                                  title="Xóa lịch học này"
-                                >
-                                  <X size={14} />
-                                </button>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    data-testid={`btn-start-pomodoro-block-${blk.id}`}
+                                    onClick={() => handleStartPomodoroForBlock(blk)}
+                                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#60A5FA]/15 hover:bg-[#60A5FA]/25 text-[#93C5FD] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    title="Bắt đầu Pomodoro"
+                                  >
+                                    <Play size={11} fill="currentColor" />
+                                    <span>Bắt đầu Pomodoro</span>
+                                  </button>
+                                  <button aria-label="Xóa lịch học này"
+                                    type="button"
+                                    data-testid="btn-delete-schedule"
+                                    onClick={() => handleDeleteBlock(blk.id)}
+                                    className="hit-slop-48 min-w-[32px] min-h-[32px] flex items-center justify-center p-1 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-150 active:scale-[0.97] cursor-pointer shrink-0"
+                                    title="Xóa lịch học này"
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </div>
                               </div>
                             );
                           })

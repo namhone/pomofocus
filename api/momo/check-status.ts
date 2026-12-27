@@ -1,19 +1,55 @@
-export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+import {
+  applyCorsHeaders,
+  getServiceRoleConfig,
+  verifySupabaseUser,
+} from '../_lib/auth.js';
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+export default async function handler(req: any, res: any) {
+  if (applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) {
+    return;
   }
 
   const orderId = req.query?.orderId || req.body?.orderId || req.query?.orderCode || req.body?.orderCode;
-  const userId = req.query?.userId || req.body?.userId;
+  const requestedUserId = req.query?.userId || req.body?.userId;
 
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+  if (supabaseUrl && !serviceRoleKey) {
+    return res.status(500).json({
+      isPaid: false,
+      isPro: false,
+      error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
+    });
+  }
 
-  if (!supabaseUrl || !supabaseKey) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization;
+  const authUser = await verifySupabaseUser(authHeader);
+  if (!authUser) {
+    return res.status(401).json({
+      success: false,
+      isPaid: false,
+      isPro: false,
+      error: 'Unauthorized: Yêu cầu đăng nhập để kiểm tra trạng thái đơn hàng.',
+    });
+  }
+
+  const cleanRequestedUserId =
+    typeof requestedUserId === 'string' && requestedUserId.trim() !== '' ? requestedUserId.trim() : '';
+  if (
+    cleanRequestedUserId &&
+    cleanRequestedUserId !== 'guest' &&
+    cleanRequestedUserId !== 'guest_user' &&
+    cleanRequestedUserId !== authUser.id &&
+    !authUser.isAdmin
+  ) {
+    return res.status(403).json({
+      success: false,
+      isPaid: false,
+      isPro: false,
+      error: 'Forbidden: Không có quyền truy vấn thông tin người dùng khác.',
+    });
+  }
+
+  if (!supabaseUrl || !serviceRoleKey) {
     return res.status(200).json({ isPaid: false, isPro: false, note: 'Supabase env not configured' });
   }
 
@@ -22,52 +58,82 @@ export default async function handler(req: any, res: any) {
     let isPro = false;
     let proExpiresAt: string | null = null;
 
-    // 1. Kiểm tra bảng payment_transactions nếu có orderId
     if (orderId) {
-      const txRes = await fetch(`${supabaseUrl}/rest/v1/payment_transactions?order_id=eq.${encodeURIComponent(orderId)}&select=status,amount,plan_type,created_at`, {
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`
+      const txRes = await fetch(
+        `${supabaseUrl}/rest/v1/payment_transactions?order_id=eq.${encodeURIComponent(String(orderId))}&select=user_id,status,amount,plan_type,created_at`,
+        {
+          headers: {
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
+          },
         }
-      });
+      );
       if (txRes.ok) {
         const txs = await txRes.json();
-        if (Array.isArray(txs) && txs.length > 0 && (txs[0].status === 'completed' || txs[0].status === 'verified_paid')) {
-          isPaid = true;
+        if (Array.isArray(txs) && txs.length > 0) {
+          const tx = txs[0];
+          if (tx.user_id && String(tx.user_id).trim() !== authUser.id && !authUser.isAdmin) {
+            return res.status(403).json({
+              success: false,
+              isPaid: false,
+              isPro: false,
+              error: 'Forbidden: Giao dịch không thuộc về tài khoản của bạn.',
+            });
+          }
+          if (tx.status === 'completed' || tx.status === 'verified_paid') {
+            isPaid = true;
+          }
         }
       }
 
-      // 1b. Hỗ trợ kiểm tra đơn credits trong bảng payment_orders
       if (!isPaid) {
-        const orderRes = await fetch(`${supabaseUrl}/rest/v1/payment_orders?order_code=eq.${encodeURIComponent(String(orderId).toUpperCase().trim())}&select=status`, {
-          headers: {
-            'apikey': supabaseKey,
-            'Authorization': `Bearer ${supabaseKey}`
+        const orderRes = await fetch(
+          `${supabaseUrl}/rest/v1/payment_orders?order_code=eq.${encodeURIComponent(String(orderId).toUpperCase().trim())}&select=user_id,user_email,status`,
+          {
+            headers: {
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
           }
-        });
+        );
         if (orderRes.ok) {
           const orders = await orderRes.json();
-          if (Array.isArray(orders) && orders.length > 0 && orders[0].status === 'completed') {
-            isPaid = true;
+          if (Array.isArray(orders) && orders.length > 0) {
+            const ord = orders[0];
+            const ownerMatch =
+              String(ord.user_id || '').trim() === authUser.id ||
+              (authUser.email && String(ord.user_email || '').trim().toLowerCase() === authUser.email);
+            if (!ownerMatch && !authUser.isAdmin) {
+              return res.status(403).json({
+                success: false,
+                isPaid: false,
+                isPro: false,
+                error: 'Forbidden: Đơn hàng không thuộc về tài khoản của bạn.',
+              });
+            }
+            if (ord.status === 'completed') {
+              isPaid = true;
+            }
           }
         }
       }
     }
 
-    // 2. Kiểm tra bảng user_entitlements nếu có userId
-    if (userId && userId !== 'guest_user' && userId !== 'guest') {
-      const entRes = await fetch(`${supabaseUrl}/rest/v1/user_entitlements?user_id=eq.${encodeURIComponent(userId)}&select=is_pro,pro_expires_at`, {
+    const targetEntitlementUserId = authUser.isAdmin && cleanRequestedUserId ? cleanRequestedUserId : authUser.id;
+    const entRes = await fetch(
+      `${supabaseUrl}/rest/v1/user_entitlements?user_id=eq.${encodeURIComponent(targetEntitlementUserId)}&select=is_pro,pro_expires_at`,
+      {
         headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`
-        }
-      });
-      if (entRes.ok) {
-        const ents = await entRes.json();
-        if (Array.isArray(ents) && ents.length > 0) {
-          isPro = Boolean(ents[0].is_pro);
-          proExpiresAt = ents[0].pro_expires_at;
-        }
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+      }
+    );
+    if (entRes.ok) {
+      const ents = await entRes.json();
+      if (Array.isArray(ents) && ents.length > 0) {
+        isPro = Boolean(ents[0].is_pro);
+        proExpiresAt = ents[0].pro_expires_at;
       }
     }
 
@@ -76,7 +142,7 @@ export default async function handler(req: any, res: any) {
       isPro,
       proExpiresAt,
       orderId,
-      userId
+      userId: targetEntitlementUserId,
     });
   } catch (err: any) {
     return res.status(200).json({ isPaid: false, isPro: false, error: err.message });

@@ -5,7 +5,8 @@
  * và kiểm soát truy cập dựa trên dữ liệu thuê bao thanh toán thực tế (Backend Verification).
  */
 
-import { UserProfile, isOwnerEmail, isLadyBoss, isVipFriend } from './authService';
+import { UserProfile } from './authService';
+import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess } from '../config/roles';
 import { momoService } from './momoService';
 import { getVietnamTodayDateKey } from '../utils/timezone';
 import { sanitizeSlug, RoomSettings, isMasterAdmin } from './roomService';
@@ -362,6 +363,31 @@ function getSafeApiUrl(path: string): string | null {
   return null;
 }
 
+async function getRoomAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { ...extra };
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (typeof token === 'string' && token.split('.').length === 3) {
+      headers.Authorization = `Bearer ${token}`;
+      return headers;
+    }
+  } catch {}
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const token = parsed?.access_token || parsed?.token;
+        if (typeof token === 'string' && token.split('.').length === 3) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+      }
+    } catch {}
+  }
+  return headers;
+}
+
 export const studyRoomService = {
   // BroadcastChannel dành cho đồng bộ thời gian thực giữa các tab/cửa sổ
   broadcastChannel: typeof window !== 'undefined' && 'BroadcastChannel' in window
@@ -433,15 +459,16 @@ export const studyRoomService = {
   },
 
   /**
-   * Đồng bộ dữ liệu phòng lên Cloud qua API /api/rooms
+   * Đồng bộ dữ liệu phòng lên Cloud qua API /api/rooms (kèm Bearer token)
    */
   async syncRoomToCloud(room: StudyRoom): Promise<void> {
     const url = getSafeApiUrl('/api/rooms');
     if (!url) return;
     try {
+      const headers = await getRoomAuthHeaders({ 'Content-Type': 'application/json' });
       await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(room)
       });
     } catch (err: any) {
@@ -460,11 +487,13 @@ export const studyRoomService = {
     if (url) {
       try {
         if (status === 'closed') {
-          await fetch(url, { method: 'DELETE' });
+          const headers = await getRoomAuthHeaders();
+          await fetch(url, { method: 'DELETE', headers });
         } else {
+          const headers = await getRoomAuthHeaders({ 'Content-Type': 'application/json' });
           await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({ roomId: cleanId, status })
           });
         }
@@ -1058,13 +1087,7 @@ export const studyRoomService = {
     const isLadyBossUser = Boolean(params.hostUser && isLadyBoss(params.hostUser.email));
     const isOwner = Boolean(params.hostUser && isOwnerEmail(params.hostUser.email));
     const isVipFriendUser = Boolean(params.hostUser && isVipFriend(params.hostUser.email));
-    const isProUser = isLadyBossUser || isOwner || isVipFriendUser || isMaster || Boolean(
-      params.hostUser && (
-        params.hostUser.plan === 'pro' ||
-        params.hostUser.plan === 'pro_beta' ||
-        params.hostUser.plan === 'pro_lifetime'
-      )
-    );
+    const isProUser = isLadyBossUser || isOwner || isVipFriendUser || isMaster || hasVipAccess(params.hostUser);
 
     if (!isProUser) {
       if (!params.isFreeRoom) {
@@ -1255,16 +1278,7 @@ export const studyRoomService = {
     }
 
     // 6. Kiểm tra xem người dùng có gói PRO không
-    const isProUser = Boolean(
-      currentUser && (
-        isLadyBoss(currentUser.email) ||
-        isVipFriend(currentUser.email) ||
-        isOwnerEmail(currentUser.email) ||
-        currentUser.plan === 'pro' ||
-        currentUser.plan === 'pro_beta' ||
-        currentUser.plan === 'pro_lifetime'
-      )
-    );
+    const isProUser = Boolean(currentUser && hasVipAccess(currentUser));
 
     // Thành viên PRO luôn được vào phòng ngay lập tức
     if (isProUser) {

@@ -366,7 +366,7 @@ describe('Milestone 2 Empirical Adversarial Stress Suite — Spaces, Background 
       expect(mobileSlider).toBeDefined();
       expect(mobileSlider.disabled).toBe(false);
       expect(mobileSlider.value).toBe('45');
-      expect(mobileSlider.className).toContain('h-[3px]');
+      expect(mobileSlider.className).toContain('h-full');
       expect(mobileSlider.className).toContain('opacity-100');
 
       // Click toggle switch to mute

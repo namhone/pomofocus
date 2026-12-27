@@ -1,15 +1,61 @@
 /**
  * PROFILE & CLOUD CREDITS SYNCHRONIZATION SERVICE
  * ==============================================================================
- * Quản lý đồng bộ 100% Hồ sơ cá nhân, Gói cước (Free, Monthly, Yearly, Lifetime)
+ * Quản lý đồng bộ Hồ sơ cá nhân, Gói cước (Free, Monthly, Yearly, Lifetime)
  * và Ví điểm AI Credits (ai_credits_balance) trực tiếp trên Supabase Database.
- * Hỗ trợ offline-first fallback: Luôn duy trì trải nghiệm mượt mà nếu mất mạng.
+ * Bảo mật: Tuyệt đối không gửi cột đặc quyền (role, plan, credits, ...) từ client
+ * qua REST upsert/update; mọi biến động ví & gói cước đi qua SECURITY DEFINER RPC.
  */
 
 import { supabase } from '../lib/supabase';
-import { isAdmin, isCustomAvatarUrl } from './authService';
+import { OWNER_EMAILS, isAdminUser } from '../config/roles';
+import { isCustomAvatarUrl } from './authService';
 
-export const OWNER_EMAILS: readonly string[] = [];
+export { OWNER_EMAILS };
+
+const PRIVILEGED_PROFILE_COLUMNS = new Set([
+  'role',
+  'is_owner',
+  'is_lifetime',
+  'plan',
+  'plan_expires_at',
+  'pro_expires_at',
+  'credits',
+  'ai_credits_balance',
+  'free_credits',
+  'purchased_credits',
+  'secondary_password_hash',
+  'totp_secret',
+  'backup_codes',
+]);
+
+const SECRET_PROFILE_COLUMNS = [
+  'secondary_password_hash',
+  'totp_secret',
+  'backup_codes',
+] as const;
+
+const SAFE_PROFILE_COLUMNS =
+  'id,email,full_name,handle,avatar_url,custom_avatar_url,has_custom_avatar,bio,role,is_owner,is_lifetime,plan,plan_expires_at,pro_expires_at,ai_credits_balance,free_credits,purchased_credits,is_2fa_enabled,two_factor_enabled,settings,custom_playlist_url,google_id,is_google_linked,last_weekly_reset,last_monthly_reset,total_ai_queries,created_at,updated_at';
+
+function stripPrivilegedColumns(payload: Record<string, any>): Record<string, any> {
+  const sanitized: Record<string, any> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (!PRIVILEGED_PROFILE_COLUMNS.has(key)) {
+      sanitized[key] = value;
+    }
+  }
+  return sanitized;
+}
+
+function sanitizeCloudProfile<T extends Record<string, any> | null | undefined>(row: T): T {
+  if (!row || typeof row !== 'object') return row;
+  const clean: Record<string, any> = { ...row };
+  for (const secretCol of SECRET_PROFILE_COLUMNS) {
+    delete clean[secretCol];
+  }
+  return clean as T;
+}
 
 export interface CloudProfile {
   id: string;
@@ -24,13 +70,13 @@ export interface CloudProfile {
   plan: string;
   plan_expires_at?: string | null;
   ai_credits_balance: number;
+  free_credits?: number;
+  purchased_credits?: number;
+  is_lifetime?: boolean;
   is_2fa_enabled?: boolean;
   two_factor_enabled?: boolean;
-  totp_secret?: string;
-  backup_codes?: string[];
   settings?: Record<string, any>;
   custom_playlist_url?: string;
-  secondary_password_hash?: string;
   google_id?: string;
   is_google_linked?: boolean;
   last_weekly_reset?: string | null;
@@ -46,7 +92,7 @@ export class ProfileService {
   static lastUpdateError: any = null;
 
   /**
-   * Tải hồ sơ người dùng từ bảng public.profiles trên Supabase Cloud
+   * Tải hồ sơ người dùng từ bảng public.profiles trên Supabase Cloud (không chọn cột bí mật)
    */
   static async fetchProfile(userId: string, forceFresh = false): Promise<CloudProfile | null> {
     if (!userId) return null;
@@ -58,7 +104,7 @@ export class ProfileService {
     try {
       let query = supabase
         .from('profiles')
-        .select('*, user_wallets(credits_balance)')
+        .select(`${SAFE_PROFILE_COLUMNS}, user_wallets(credits_balance)`)
         .eq('id', userId);
 
       let { data, error } = typeof (query as any).maybeSingle === 'function'
@@ -69,7 +115,7 @@ export class ProfileService {
       if (!data) {
         const gQuery = supabase
           .from('profiles')
-          .select('*, user_wallets(credits_balance)')
+          .select(`${SAFE_PROFILE_COLUMNS}, user_wallets(credits_balance)`)
           .eq('google_id', userId);
         const { data: gData } = typeof (gQuery as any).maybeSingle === 'function'
           ? await (gQuery as any).maybeSingle()
@@ -84,9 +130,18 @@ export class ProfileService {
         return localProfileCache.get(userId) || null;
       }
 
-      const prof = data as any;
+      const prof = sanitizeCloudProfile(data as any);
+      const cachedRow = localProfileCache.get(prof.id) || (prof.email ? localProfileCache.get(prof.email.toLowerCase().trim()) : undefined);
       if (data.user_wallets && typeof data.user_wallets.credits_balance === 'number') {
         prof.ai_credits_balance = data.user_wallets.credits_balance;
+      } else if (prof.ai_credits_balance === undefined && typeof cachedRow?.ai_credits_balance === 'number') {
+        prof.ai_credits_balance = cachedRow.ai_credits_balance;
+      }
+      if (prof.plan === undefined && cachedRow?.plan !== undefined) {
+        prof.plan = cachedRow.plan;
+      }
+      if (prof.role === undefined && cachedRow?.role !== undefined) {
+        prof.role = cachedRow.role;
       }
       localProfileCache.set(prof.id, prof);
       if (prof.email) localProfileCache.set(prof.email.toLowerCase().trim(), prof);
@@ -100,7 +155,7 @@ export class ProfileService {
   }
 
   /**
-   * Truy vấn hồ sơ người dùng từ Supabase Cloud bằng địa chỉ Email
+   * Truy vấn hồ sơ người dùng từ Supabase Cloud bằng địa chỉ Email (không chọn cột bí mật)
    */
   static async fetchProfileByEmail(email: string): Promise<CloudProfile | null> {
     if (!email) return null;
@@ -108,7 +163,7 @@ export class ProfileService {
     try {
       const query = supabase
         .from('profiles')
-        .select('*')
+        .select(SAFE_PROFILE_COLUMNS)
         .eq('email', normalized);
 
       const { data, error } = typeof (query as any).maybeSingle === 'function'
@@ -120,7 +175,17 @@ export class ProfileService {
       if (error || !data) {
         return localProfileCache.get(normalized) || null;
       }
-      const prof = data as CloudProfile;
+      const prof = sanitizeCloudProfile(data as CloudProfile);
+      const cachedRow = localProfileCache.get(prof.id) || localProfileCache.get(normalized);
+      if (prof.ai_credits_balance === undefined && typeof cachedRow?.ai_credits_balance === 'number') {
+        prof.ai_credits_balance = cachedRow.ai_credits_balance;
+      }
+      if (prof.plan === undefined && cachedRow?.plan !== undefined) {
+        prof.plan = cachedRow.plan;
+      }
+      if (prof.role === undefined && cachedRow?.role !== undefined) {
+        prof.role = cachedRow.role;
+      }
       localProfileCache.set(prof.id, prof);
       localProfileCache.set(normalized, prof);
       return prof;
@@ -131,7 +196,7 @@ export class ProfileService {
   }
 
   /**
-   * Khởi tạo hoặc lấy hồ sơ người dùng, tự động phân quyền Founder / VIP nếu đúng email
+   * Khởi tạo hoặc lấy hồ sơ người dùng (chỉ ghi các cột thông tin an toàn, không ghi cột đặc quyền)
    */
   static async ensureProfileForUser(user: {
     id: string;
@@ -148,26 +213,24 @@ export class ProfileService {
     app_metadata?: { role?: string; [key: string]: any };
   }): Promise<CloudProfile> {
     const normalizedEmail = (user.email || '').trim().toLowerCase();
-    const isOwner = Boolean(user && (isAdmin(user as any) || user.role === 'founder' || user.role === 'admin' || user.app_metadata?.role === 'admin'));
+    const isOwner = Boolean(user && isAdminUser(user as any));
     const isPrivileged = isOwner || Boolean(user.isLifetime || user.plan === 'lifetime' || user.plan === 'pro_lifetime');
 
-    const defaultRole = isOwner ? 'founder' : (user.role || 'user');
-    const defaultPlan = isPrivileged ? 'lifetime' : (user.plan || 'free');
-    const defaultCredits = isPrivileged ? 1000 : 50;
+    const fallbackRole = isOwner ? 'founder' : (user.role || 'user');
+    const fallbackPlan = isPrivileged ? 'lifetime' : (user.plan || 'free');
+    const fallbackCredits = isPrivileged ? 1000 : 50;
 
     let existing = await this.fetchProfile(user.id);
     if (existing && normalizedEmail && existing.email && existing.email.toLowerCase().trim() !== normalizedEmail) {
-      existing = null; // Chống va chạm cache giữa các tài khoản khác nhau
+      existing = null;
     }
     if (!existing && user.email) {
       existing = await this.fetchProfileByEmail(user.email);
     }
     if (existing) {
-      // CANONICAL ID: ID của profile đã có trên cloud là Single Source of Truth
       const canonicalId = existing.id;
       const isExternalProviderSwitch = user.id && user.id !== canonicalId;
 
-      // BẤT BIẾN: Nếu người dùng đã có avatar custom trong database thì giữ nguyên 100%
       const existingHasCustom = Boolean(
         existing.has_custom_avatar ||
         existing.custom_avatar_url ||
@@ -200,7 +263,6 @@ export class ProfileService {
         });
       }
 
-      // Lưu liên kết Google ID nếu có hoặc nếu chuyển từ Google sang Email/ngược lại
       const shouldLinkGoogle = user.googleId || user.isGoogleLinked || isExternalProviderSwitch;
       if (shouldLinkGoogle) {
         existing.google_id = user.googleId || (isExternalProviderSwitch ? user.id : existing.google_id);
@@ -216,69 +278,52 @@ export class ProfileService {
         });
       }
 
-      // Nếu là Owner/Founder nhưng trên cloud chưa cập nhật role hoặc plan
-      if (isOwner && (existing.plan !== 'lifetime' || existing.role !== 'founder')) {
-        const updated = await this.upsertProfile({
-          id: canonicalId,
-          email: user.email,
-          role: 'founder',
-          plan: 'lifetime',
-          plan_expires_at: null,
-          ai_credits_balance: Math.max(existing.ai_credits_balance || 0, 1000)
-        });
-        const res = updated || existing;
-        if (user.id) localProfileCache.set(user.id, res);
-        return res;
-      }
-      // Safeguard Founder credits
-      if (isPrivileged && (existing.plan !== 'lifetime' || existing.role !== defaultRole || (existing.ai_credits_balance || 0) < 1000)) {
-        const updated = await this.upsertProfile({
-          id: canonicalId,
-          email: user.email,
-          role: defaultRole,
-          plan: 'lifetime',
-          plan_expires_at: null,
-          ai_credits_balance: Math.max(existing.ai_credits_balance || 0, 1000)
-        });
-        const res = updated || existing;
-        if (user.id) localProfileCache.set(user.id, res);
-        return res;
-      }
-
       if (user.id) localProfileCache.set(user.id, existing);
       return existing;
     }
 
-    // Nếu chưa tồn tại trên cloud, tạo mới ngay
-    const initialProfile: CloudProfile = {
+    const safeInitialPayload: Partial<CloudProfile> & { id: string } = {
       id: user.id,
-      email: (user.email || '').trim().toLowerCase(),
+      email: normalizedEmail,
       full_name: user.displayName || (user.email ? user.email.split('@')[0] : 'Người dùng'),
       handle: user.email ? `@${user.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').toLowerCase()}` : '@user',
       avatar_url: user.avatarUrl || '',
       custom_avatar_url: user.customAvatarUrl,
       has_custom_avatar: Boolean(user.hasCustomAvatar || user.customAvatarUrl),
-      role: defaultRole,
-      plan: defaultPlan,
-      plan_expires_at: null,
-      ai_credits_balance: defaultCredits,
       google_id: user.googleId,
       is_google_linked: user.isGoogleLinked || Boolean(user.googleId),
       last_weekly_reset: new Date().toISOString(),
       last_monthly_reset: new Date().toISOString()
     };
 
-    const saved = await this.upsertProfile(initialProfile);
-    return saved || initialProfile;
+    const saved = await this.upsertProfile(safeInitialPayload);
+    const hydrated: CloudProfile = {
+      role: fallbackRole,
+      plan: fallbackPlan,
+      plan_expires_at: null,
+      ai_credits_balance: fallbackCredits,
+      ...(saved || safeInitialPayload),
+      id: saved?.id || safeInitialPayload.id,
+      email: saved?.email || normalizedEmail,
+      full_name: saved?.full_name || safeInitialPayload.full_name || 'Người dùng',
+    };
+    localProfileCache.set(hydrated.id, hydrated);
+    if (hydrated.email) localProfileCache.set(hydrated.email.toLowerCase().trim(), hydrated);
+    return hydrated;
   }
 
   /**
-   * Lưu hoặc cập nhật thông tin hồ sơ lên public.profiles
+   * Lưu hoặc cập nhật thông tin hồ sơ an toàn lên public.profiles (lọc bỏ cột đặc quyền)
    */
   static async upsertProfile(profile: Partial<CloudProfile> & { id: string }): Promise<CloudProfile | null> {
-    const existing: Partial<CloudProfile> = localProfileCache.get(profile.id) || (profile.email ? localProfileCache.get(profile.email.toLowerCase().trim()) : null) || {};
+    const existing: Partial<CloudProfile> =
+      localProfileCache.get(profile.id) ||
+      (profile.email ? localProfileCache.get(profile.email.toLowerCase().trim()) : null) ||
+      {};
 
-    // BẢO VỆ AVATAR BẤT BIẾN: Nếu profile trong DB hoặc cache đã có custom avatar, không cho phép Google photo đè lên
+    const safeInput = stripPrivilegedColumns(profile);
+
+    // BẢO VỆ AVATAR BẤT BIẾN
     const existingHasCustom = Boolean(
       existing.has_custom_avatar ||
       existing.custom_avatar_url ||
@@ -287,78 +332,98 @@ export class ProfileService {
     if (existingHasCustom) {
       const canonicalCustom = existing.custom_avatar_url || existing.avatar_url;
       const incomingIsCustom = Boolean(
-        profile.has_custom_avatar ||
-        profile.custom_avatar_url ||
-        (profile.avatar_url && isCustomAvatarUrl(profile.avatar_url))
+        safeInput.has_custom_avatar ||
+        safeInput.custom_avatar_url ||
+        (safeInput.avatar_url && isCustomAvatarUrl(safeInput.avatar_url))
       );
       if (!incomingIsCustom) {
-        profile.avatar_url = canonicalCustom;
-        profile.custom_avatar_url = canonicalCustom;
-        profile.has_custom_avatar = true;
+        safeInput.avatar_url = canonicalCustom;
+        safeInput.custom_avatar_url = canonicalCustom;
+        safeInput.has_custom_avatar = true;
       }
     }
 
-    const merged: CloudProfile = {
+    const nowIso = new Date().toISOString();
+    const restPayload: Record<string, any> = {
+      ...safeInput,
+      id: profile.id,
+      updated_at: nowIso
+    };
+
+    const mergedCache: CloudProfile = sanitizeCloudProfile({
       ...existing,
       ...profile,
-      updated_at: new Date().toISOString()
-    } as CloudProfile;
-    localProfileCache.set(profile.id, merged);
-    if (merged.email) localProfileCache.set(merged.email.toLowerCase().trim(), merged);
+      ...safeInput,
+      id: profile.id,
+      updated_at: nowIso
+    }) as CloudProfile;
+    localProfileCache.set(profile.id, mergedCache);
+    if (mergedCache.email) localProfileCache.set(mergedCache.email.toLowerCase().trim(), mergedCache);
 
     try {
-      const payload: Record<string, any> = {
-        ...profile,
-        updated_at: new Date().toISOString()
-      };
-
       const { data, error } = await supabase
         .from('profiles')
-        .upsert(payload, { onConflict: 'id' });
+        .upsert(restPayload, { onConflict: 'id' });
 
       if (error) {
         console.warn('[ProfileService] Lỗi upsertProfile:', error);
-        return merged;
+        return mergedCache;
       }
 
-      const result = (data || payload) as CloudProfile;
+      const result = sanitizeCloudProfile({
+        ...mergedCache,
+        ...(data || {})
+      } as CloudProfile);
       localProfileCache.set(result.id, result);
       if (result.email) localProfileCache.set(result.email.toLowerCase().trim(), result);
       return result;
     } catch (err) {
       console.warn('[ProfileService] Ngoại lệ upsertProfile:', err);
-      return merged;
+      return mergedCache;
     }
   }
 
   /**
-   * Cập nhật các trường thông tin cơ bản (full_name, handle, avatar_url, bio)
+   * Cập nhật các trường thông tin cơ bản (full_name, handle, avatar_url, bio, settings)
+   * Tuyệt đối lọc bỏ các cột đặc quyền (role, plan, credits, ...) khỏi REST PATCH.
    */
-  static async updateFields(userId: string, fields: Partial<CloudProfile>, email?: string): Promise<boolean> {
+  static async updateFields(userId: string, fields: Partial<CloudProfile> & Record<string, any>, email?: string): Promise<boolean> {
     this.lastUpdateError = null;
     if (!userId && !email) return false;
 
-    const existing: Partial<CloudProfile> = localProfileCache.get(userId) || (email ? localProfileCache.get(email.toLowerCase().trim()) : null) || (fields.email ? localProfileCache.get(fields.email.toLowerCase().trim()) : null) || {};
-    const merged: CloudProfile = {
+    const safeFields = stripPrivilegedColumns(fields);
+    if (Object.keys(safeFields).length === 0) {
+      return true;
+    }
+
+    const existing: Partial<CloudProfile> =
+      localProfileCache.get(userId) ||
+      (email ? localProfileCache.get(email.toLowerCase().trim()) : null) ||
+      (safeFields.email ? localProfileCache.get(safeFields.email.toLowerCase().trim()) : null) ||
+      {};
+    const merged: CloudProfile = sanitizeCloudProfile({
       ...existing,
-      ...fields,
+      ...safeFields,
       id: userId || existing.id,
       updated_at: new Date().toISOString()
-    } as CloudProfile;
-    const targetEmail = (email || fields.email || existing.email || '').trim().toLowerCase();
+    }) as CloudProfile;
+    const targetEmail = (email || safeFields.email || existing.email || '').trim().toLowerCase();
+
     try {
       const payload: Record<string, any> = {
-        ...fields,
+        ...safeFields,
         updated_at: new Date().toISOString()
       };
 
-      if (fields.avatar_url !== undefined) {
-        payload.avatar_url = fields.avatar_url;
-        payload.custom_avatar_url = fields.custom_avatar_url ?? fields.avatar_url;
-        payload.has_custom_avatar = fields.has_custom_avatar !== undefined ? fields.has_custom_avatar : Boolean(fields.avatar_url);
+      if (safeFields.avatar_url !== undefined) {
+        payload.avatar_url = safeFields.avatar_url;
+        payload.custom_avatar_url = safeFields.custom_avatar_url ?? safeFields.avatar_url;
+        payload.has_custom_avatar =
+          safeFields.has_custom_avatar !== undefined
+            ? safeFields.has_custom_avatar
+            : Boolean(safeFields.avatar_url);
       }
 
-      // Update by canonical id once; verify rows updated and recover if id differs from auth.uid().
       const baseQuery: any = supabase
         .from('profiles')
         .update(payload)
@@ -414,7 +479,7 @@ export class ProfileService {
           }
         }
       }
-      const saved = { ...merged, ...payload } as CloudProfile;
+      const saved = sanitizeCloudProfile({ ...merged, ...payload } as CloudProfile);
       if (userId) localProfileCache.set(userId, saved);
       if (targetEmail) localProfileCache.set(targetEmail, saved);
       return true;
@@ -436,32 +501,16 @@ export class ProfileService {
   }
 
   /**
-   * Đồng bộ trực tiếp số dư điểm AI Credits và số lượng truy vấn
+   * Đồng bộ số dư thông qua SECURITY DEFINER RPC (không ghi trực tiếp cột đặc quyền)
    */
-  static async syncCredits(userId: string, balance: number, deltaQueries: number = 0): Promise<boolean> {
+  static async syncCredits(userId: string, _balance: number, deltaQueries: number = 0): Promise<boolean> {
     if (!userId) return false;
+    if (deltaQueries <= 0) return true;
     try {
-      const updateData: Record<string, any> = {
-        ai_credits_balance: balance,
-        updated_at: new Date().toISOString()
-      };
-
-      if (deltaQueries > 0) {
-        // Cố gắng gọi RPC nếu có, nếu không cập nhật trực tiếp
-        const { data: rpcData, error: rpcErr } = await supabase.rpc('deduct_ai_credits', {
-          p_user_id: userId,
-          p_cost: 0
-        });
-        if (!rpcErr && rpcData?.success) {
-          // RPC executed
-        }
-      }
-
-      const { error } = await supabase
-        .from('profiles')
-        .update(updateData)
-        .eq('id', userId);
-
+      const { error } = await supabase.rpc('deduct_ai_credits', {
+        p_user_id: userId,
+        p_cost: 0
+      });
       return !error;
     } catch (err) {
       console.warn('[ProfileService] Lỗi syncCredits:', err);
@@ -470,18 +519,16 @@ export class ProfileService {
   }
 
   /**
-   * Trừ điểm AI Credits nguyên tử trên Supabase Cloud
+   * Trừ điểm AI Credits nguyên tử trên Supabase Cloud thông qua SECURITY DEFINER RPC
    */
   static async deductCreditsCloud(userId: string, cost: number, _userEmail?: string): Promise<{ success: boolean; remainingCredits?: number }> {
     if (!userId || cost <= 0) return { success: true };
 
-    // ĐẶC QUYỀN VÔ HẠN AI: Không trừ điểm đối với tài khoản Founder/Owner
     if (userId === 'usr_founder_owner') {
       return { success: true, remainingCredits: 999999 };
     }
 
     try {
-      // 1. Thử gọi Stored Procedure v5.0 commit_ai_charge (Zero-Lock Atomic Wallets)
       const { data: v5Data, error: v5Err } = await supabase.rpc('commit_ai_charge', {
         p_user_id: userId,
         p_actual_cost: cost
@@ -494,7 +541,6 @@ export class ProfileService {
         };
       }
 
-      // 2. Fallback gọi Stored Procedure legacy deduct_ai_credits
       const { data, error } = await supabase.rpc('deduct_ai_credits', {
         p_user_id: userId,
         p_cost: cost
@@ -507,25 +553,7 @@ export class ProfileService {
         };
       }
 
-      // 2. Fallback cập nhật thủ công nếu RPC chưa được nạp
-      const profile = await this.fetchProfile(userId);
-      if (profile) {
-        if (profile.role === 'founder' || profile.role === 'admin') {
-          return { success: true, remainingCredits: 999999 };
-        }
-        const remaining = Math.max(0, (profile.ai_credits_balance || 0) - cost);
-        await supabase
-          .from('profiles')
-          .update({
-            ai_credits_balance: remaining,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', userId);
-
-        return { success: true, remainingCredits: remaining };
-      }
-
-      return { success: true };
+      return { success: false };
     } catch (err) {
       console.warn('[ProfileService] Lỗi deductCreditsCloud:', err);
       return { success: false };
@@ -533,13 +561,12 @@ export class ProfileService {
   }
 
   /**
-   * Nạp điểm AI Credits trên Supabase Cloud (cho coupon, thanh toán nạp lẻ)
+   * Nạp điểm AI Credits trên Supabase Cloud thông qua SECURITY DEFINER RPC
    */
   static async addCreditsCloud(userId: string, amount: number): Promise<{ success: boolean; newBalance?: number }> {
     if (!userId || amount <= 0) return { success: true };
 
     try {
-      // 1. Thử gọi Stored Procedure add_ai_credits
       const { data, error } = await supabase.rpc('add_ai_credits', {
         p_user_id: userId,
         p_amount: amount
@@ -552,22 +579,7 @@ export class ProfileService {
         };
       }
 
-      // 2. Fallback thủ công
-      const profile = await this.fetchProfile(userId);
-      if (profile) {
-        const newBal = (profile.ai_credits_balance || 0) + amount;
-        await supabase
-          .from('profiles')
-          .update({
-            ai_credits_balance: newBal,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', userId);
-
-        return { success: true, newBalance: newBal };
-      }
-
-      return { success: true };
+      return { success: false };
     } catch (err) {
       console.warn('[ProfileService] Lỗi addCreditsCloud:', err);
       return { success: false };
@@ -576,51 +588,25 @@ export class ProfileService {
 
   /**
    * Đồng bộ nạp lại định kỳ (Thứ Hai hàng tuần cho Lifetime, Đầu tháng cho Free)
-   * Chỉ reset phần free_credits, bảo toàn tuyệt đối purchased_credits đã nạp.
+   * Chỉ thực hiện qua SECURITY DEFINER RPC `sync_periodic_credit_reset` để bảo toàn cột đặc quyền.
    */
   static async syncPeriodicReset(
     userId: string,
     resetType: 'weekly' | 'monthly',
-    targetBalance: number,
-    freeCredits?: number,
-    purchasedCredits?: number
+    _targetBalance?: number,
+    _freeCredits?: number,
+    _purchasedCredits?: number
   ): Promise<boolean> {
     if (!userId) return false;
     try {
-      const nowIso = new Date().toISOString();
-      const payload: Record<string, any> = {
-        ai_credits_balance: targetBalance,
-        updated_at: nowIso
-      };
-      if (typeof freeCredits === 'number') {
-        payload.free_credits = freeCredits;
+      const { data, error } = await supabase.rpc('sync_periodic_credit_reset', {
+        p_reset_type: resetType
+      });
+      if (error) {
+        console.warn('[ProfileService] Lỗi syncPeriodicReset RPC:', error);
+        return false;
       }
-      if (typeof purchasedCredits === 'number') {
-        payload.purchased_credits = purchasedCredits;
-      }
-
-      if (resetType === 'weekly') {
-        payload.last_weekly_reset = nowIso;
-      } else {
-        payload.last_monthly_reset = nowIso;
-      }
-
-      const { error } = await supabase
-        .from('profiles')
-        .update(payload)
-        .eq('id', userId);
-
-      if (error && String(error.message || '').toLowerCase().includes('schema cache')) {
-        // Fallback nếu DB chưa chạy migration thêm free_credits/purchased_credits
-        const { free_credits: _f, purchased_credits: _p, ...legacyPayload } = payload;
-        const { error: legacyErr } = await supabase
-          .from('profiles')
-          .update(legacyPayload)
-          .eq('id', userId);
-        return !legacyErr;
-      }
-
-      return !error;
+      return Boolean(data === null || data === undefined || data?.success !== false);
     } catch (err) {
       console.warn('[ProfileService] Lỗi syncPeriodicReset:', err);
       return false;

@@ -60,7 +60,7 @@ export const AccountSecurityView: React.FC = () => {
   const [googleConfirmPassword, setGoogleConfirmPassword] = useState('');
   const [isSettingGooglePassword, setIsSettingGooglePassword] = useState(false);
   const [hasGooglePasswordSet, setHasGooglePasswordSet] = useState(
-    Boolean(user?.authProvider === 'google' && ((user as any)?.hasSecondaryPassword || (user as any)?.passwordHash))
+    Boolean(user?.authProvider === 'google' && user?.hasPassword)
   );
 
   // Đổi mật khẩu qua OTP Email
@@ -131,7 +131,7 @@ export const AccountSecurityView: React.FC = () => {
     (user as any).isGoogleLinked ||
     isOwnerEmail(user.email)
   );
-  const is2FaActive = Boolean(user.twoFactorEnabled) || (typeof window !== 'undefined' && Boolean(localStorage.getItem('pomofocus_totp_secret_' + user.id)));
+  const is2FaActive = Boolean(user.twoFactorEnabled) || totpService.isTotpEnabled(user.id);
 
   // Bắt đầu quy trình thiết lập TOTP 2FA thật
   const handleOpenTotpSetup = () => {
@@ -264,7 +264,7 @@ export const AccountSecurityView: React.FC = () => {
       type: res.success ? 'success' : 'error',
       text: res.message
     });
-    if (res.success && res.otp) {
+    if (import.meta.env.DEV && res.success && res.otp) {
       setEmailOtpCode(res.otp);
     }
   };
@@ -590,8 +590,8 @@ export const AccountSecurityView: React.FC = () => {
                   <div className="font-semibold text-white truncate">Mật khẩu cá nhân</div>
                   <div className="text-[11px] text-zinc-400 truncate">
                     {isGoogleAccount
-                      ? 'Đăng nhập trực tiếp bằng Google (không dùng mật khẩu cục bộ)'
-                      : 'Đang bảo vệ tài khoản bằng mật khẩu cục bộ đã băm SHA-256'}
+                      ? 'Đăng nhập trực tiếp bằng Google (có thể thêm mật khẩu phụ qua Supabase Auth)'
+                      : 'Đang bảo vệ tài khoản bằng mật khẩu xác thực Supabase Auth'}
                   </div>
                 </div>
               </div>

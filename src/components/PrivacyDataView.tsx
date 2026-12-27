@@ -6,6 +6,8 @@ import { useRouter } from '../services/router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import { supabase } from '../lib/supabase';
+import release from '../config/apkRelease.json';
 import {
   ArrowLeft,
   Database,
@@ -29,7 +31,7 @@ export const PrivacyDataView: React.FC = () => {
   const router = useRouter();
   const { isMobile, isNativeCapacitor } = useDeviceDetection();
   const isMobileOrNative = isMobile || isNativeCapacitor;
-  const { exportUserData, clearUserData } = useAuthStore();
+  const { user, isAuthenticated, exportUserData, clearUserData } = useAuthStore();
 
   const [stats, setStats] = useState({
     tasks: 0,
@@ -83,6 +85,10 @@ export const PrivacyDataView: React.FC = () => {
       let tasks: any[] = rawData?.data?.tasks;
       let notes: any[] = rawData?.data?.notes;
       let sessions: any[] = rawData?.data?.focus_sessions;
+      let projects: any[] = rawData?.data?.projects;
+      let plannerBlocks: any[] = rawData?.data?.planner_blocks;
+      let cloudAiConversations: any[] = [];
+      let cloudFocusSessions: any[] = [];
       let settings: any = {};
 
       if (!Array.isArray(tasks)) {
@@ -93,6 +99,23 @@ export const PrivacyDataView: React.FC = () => {
       }
       if (!Array.isArray(sessions)) {
         try { sessions = await db.focus_sessions.toArray(); } catch { sessions = []; }
+      }
+      if (!Array.isArray(projects)) {
+        try { projects = await db.projects.toArray(); } catch { projects = []; }
+      }
+      if (!Array.isArray(plannerBlocks)) {
+        try { plannerBlocks = await db.planner_blocks.toArray(); } catch { plannerBlocks = []; }
+      }
+
+      if (isAuthenticated && user?.id && user.id !== 'guest') {
+        try {
+          const [aiRes, sessRes] = await Promise.all([
+            supabase.from('ai_conversations').select('*').eq('user_id', user.id),
+            supabase.from('focus_sessions').select('*').eq('user_id', user.id),
+          ]);
+          if (!aiRes.error && Array.isArray(aiRes.data)) cloudAiConversations = aiRes.data;
+          if (!sessRes.error && Array.isArray(sessRes.data)) cloudFocusSessions = sessRes.data;
+        } catch {}
       }
 
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -107,17 +130,27 @@ export const PrivacyDataView: React.FC = () => {
       const safeTasks = Array.isArray(tasks) ? tasks : [];
       const safeNotes = Array.isArray(notes) ? notes : [];
       const safeSessions = Array.isArray(sessions) ? sessions : [];
+      const safeProjects = Array.isArray(projects) ? projects : [];
+      const safePlannerBlocks = Array.isArray(plannerBlocks) ? plannerBlocks : [];
       const safeSettings = settings && typeof settings === 'object' ? settings : {};
 
       const exportPayload = {
         appName: "PomoFocus Workspace",
-        version: "6.2",
+        version: release.version,
         exportDate: new Date().toISOString(),
         data: {
           tasks: safeTasks,
           notes: safeNotes,
           sessions: safeSessions,
-          settings: safeSettings
+          projects: safeProjects,
+          planner_blocks: safePlannerBlocks,
+          settings: safeSettings,
+          ...(isAuthenticated ? {
+            cloud: {
+              ai_conversations: cloudAiConversations,
+              focus_sessions: cloudFocusSessions,
+            }
+          } : {})
         }
       };
 
@@ -371,7 +404,15 @@ export const PrivacyDataView: React.FC = () => {
               <span>Xóa toàn bộ dữ liệu trên thiết bị</span>
             </h2>
             <p className="text-xs text-rose-300/80 leading-relaxed">
-              Hành động này sẽ xóa vĩnh viễn toàn bộ công việc, ghi chú, lịch sử phiên học và cài đặt cá nhân lưu trên trình duyệt này. Thao tác không thể hoàn tác.
+              Hành động này chỉ xóa toàn bộ công việc, ghi chú, lịch học và cài đặt lưu cục bộ trên trình duyệt này. Để xóa vĩnh viễn tài khoản và dữ liệu đồng bộ trên Supabase Cloud, vui lòng vào{' '}
+              <button
+                type="button"
+                onClick={() => router.navigate('/account/security')}
+                className="underline font-semibold text-rose-200 hover:text-white cursor-pointer"
+              >
+                Trung tâm bảo mật (/account/security)
+              </button>
+              .
             </p>
           </div>
 

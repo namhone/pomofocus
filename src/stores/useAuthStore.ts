@@ -1,4 +1,5 @@
 import { TaskCloudService } from '../services/taskCloudService';
+import { PlannerCloudService } from '../services/plannerCloudService';
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
 import {
@@ -63,7 +64,7 @@ export interface AuthState {
   loginAsFounder: () => Promise<boolean>;
   signup: (email: string, pass: string, name: string) => Promise<boolean>;
   loginWithGoogle: (payload: GoogleUserPayload, totpCode?: string) => Promise<boolean>;
-  syncUserFromSupabase: (supabaseUser: any) => Promise<void>;
+  syncUserFromSupabase: (supabaseUser: any, sbSession?: any) => Promise<void>;
   logout: () => void;
   updateProfile: (updatesOrName: ProfileUpdates | string, avatarUrl?: string) => Promise<boolean>;
   changePassword: (oldPass: string, newPass: string) => Promise<boolean>;
@@ -98,6 +99,23 @@ let authEventRequestId = 0;
 let profileRequestId = 0;
 let entitlementRequestId = 0;
 let syncProfileRequestId = 0;
+
+const captureActiveSbSession = (explicitSession?: any, expectedEmail?: string): any => {
+  if (explicitSession?.access_token) return explicitSession;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const rawSb = localStorage.getItem('sb_auth_session');
+      if (rawSb) {
+        const parsedSb = JSON.parse(rawSb);
+        const sbEmail = parsedSb?.user?.email?.toLowerCase?.().trim?.();
+        if (parsedSb?.access_token && (!expectedEmail || !sbEmail || sbEmail === expectedEmail)) {
+          return parsedSb;
+        }
+      }
+    } catch {}
+  }
+  return explicitSession || null;
+};
 
 export const computeDerivedPlanState = (user: UserProfile | null) => {
   const appRole = user?.app_metadata?.role;
@@ -179,6 +197,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         get().loadUserFromCloud(user.id);
         get().syncEntitlementsFromCloud();
         TaskCloudService.mergeGuestDataOnLogin(user.id).catch(() => {});
+        PlannerCloudService.mergeGuestBlocksOnLogin(user.id).catch(() => {});
         return true;
       } catch (err: unknown) {
         if (requestEpoch !== authEpoch) return false;
@@ -216,6 +235,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         get().loadUserFromCloud(user.id);
         get().syncEntitlementsFromCloud();
         TaskCloudService.mergeGuestDataOnLogin(user.id).catch(() => {});
+        PlannerCloudService.mergeGuestBlocksOnLogin(user.id).catch(() => {});
         return true;
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Đăng ký không thành công';
@@ -268,6 +288,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         get().loadUserFromCloud(user.id);
         get().syncEntitlementsFromCloud();
         TaskCloudService.mergeGuestDataOnLogin(user.id).catch(() => {});
+        PlannerCloudService.mergeGuestBlocksOnLogin(user.id).catch(() => {});
         return true;
       } catch (err: unknown) {
         if (err && typeof err === 'object' && (err as any).requires2Fa) {
@@ -294,7 +315,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
 
       const { totpService } = await import('../services/totpService');
-      const res = await totpService.verifyLogin(pending2FaUser.id, code);
+      const challengeToken = authService.getPending2FaAccessToken(pending2FaUser.id);
+      const res = await totpService.verifyLogin(pending2FaUser.id, code, challengeToken);
       if (requestEpoch !== authEpoch || get().pending2FaUser?.id !== pending2FaUser.id) return { success: false, message: 'Phiên đăng nhập đã thay đổi.' };
 
       if (!res.valid) {
@@ -304,10 +326,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         };
       }
 
-      // 2FA Verified! Cấp phiên đăng nhập hoàn chỉnh
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem('pomodoro_study_auth_session', JSON.stringify(pending2FaUser));
-      }
+      // 2FA Verified! Khôi phục phiên đăng nhập hoàn chỉnh (chỉ lưu localStorage sau khi 2FA đạt)
+      authService.commitPending2FaSession(pending2FaUser);
       if (typeof window !== 'undefined' && window.sessionStorage) {
         sessionStorage.setItem('pomodoro_2fa_verified_' + pending2FaUser.id, 'true');
       }
@@ -328,6 +348,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
       // Hợp nhất dữ liệu khách và nạp lại dữ liệu
       await TaskCloudService.mergeGuestDataOnLogin(pending2FaUser.id);
+      await PlannerCloudService.mergeGuestBlocksOnLogin(pending2FaUser.id).catch(() => {});
       if (requestEpoch !== authEpoch || get().user?.id !== pending2FaUser.id) return { success: false, message: 'Phiên đăng nhập đã thay đổi.' };
       get().loadUserFromCloud(pending2FaUser.id);
       get().syncEntitlementsFromCloud();
@@ -339,8 +360,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     cancel2FaLogin: () => {
       ++authEpoch;
+      authService.clearPending2FaChallenge();
+      authService.clearLocalAuthSessions();
       supabase.auth.signOut().catch(() => {});
       set({
+        user: null,
+        isAuthenticated: false,
+        isLoggedIn: false,
         requires2Fa: false,
         is2faPending: false,
         pending2FaUser: null,
@@ -348,12 +374,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
       });
     },
 
-    syncUserFromSupabase: (supabaseUser: any) => {
+    syncUserFromSupabase: (supabaseUser: any, sbSession?: any) => {
       if (!supabaseUser) return Promise.resolve();
       const requestEpoch = authEpoch;
       const requestId = ++syncProfileRequestId;
 
       const email = (supabaseUser.email || '').trim().toLowerCase();
+      const activeSbSession = captureActiveSbSession(sbSession, email);
       const candidateSession = get().user || authService.getCurrentSession();
       const currentSession = candidateSession && (candidateSession.id === supabaseUser.id || candidateSession.email?.trim().toLowerCase() === email) ? candidateSession : null;
       const appRole = supabaseUser.app_metadata?.role;
@@ -453,6 +480,21 @@ export const useAuthStore = create<AuthState>((set, get) => {
         (sessionStorage.getItem('pomodoro_2fa_verified_' + userId) === 'true' ||
          sessionStorage.getItem('pomodoro_2fa_verified_' + supabaseUser.id) === 'true');
 
+      const currentPending = get().pending2FaUser;
+      if (
+        get().requires2Fa &&
+        currentPending &&
+        (currentPending.id === userId ||
+          currentPending.id === supabaseUser.id ||
+          (email && currentPending.email?.toLowerCase?.().trim?.() === email)) &&
+        !isAlready2FaVerified
+      ) {
+        if (activeSbSession?.access_token) {
+          authService.holdPending2FaChallenge(currentPending.id, activeSbSession);
+        }
+        return Promise.resolve();
+      }
+
       const is2FaEnabledOnUser = Boolean(
         supabaseUser.user_metadata?.two_factor_enabled ||
         supabaseUser.two_factor_enabled ||
@@ -463,9 +505,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
       );
 
       if (is2FaEnabledOnUser && !isAlready2FaVerified) {
+        authService.holdPending2FaChallenge(userId, activeSbSession);
+        authService.clearLocalAuthSessions();
         set({
-          user: profile,
-          pending2FaUser: profile,
+          user: null,
+          pending2FaUser: { ...profile, twoFactorEnabled: true },
           requires2Fa: true,
           is2faPending: true,
           isAuthenticated: false,
@@ -473,9 +517,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
           isLoading: false,
           isGoogleLoading: false,
           error: null,
-          role: profile.role,
-          badge: profile.badge,
-          credits: profile.credits
+          role: undefined,
+          badge: undefined,
+          credits: undefined,
+          ...computeDerivedPlanState(null)
         });
         return Promise.resolve();
       }
@@ -517,7 +562,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         hasCustomAvatar: hasCustom,
         googleId: supabaseUser.id,
         isGoogleLinked: true
-      }).then((cloudProf) => {
+      }).then(async (cloudProf) => {
         if (requestEpoch !== authEpoch) {
           try {
             localProfileCache.clear();
@@ -527,17 +572,36 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (requestId !== syncProfileRequestId || get().user?.id !== profile.id) return;
         if (cloudProf) {
           const canonicalId = cloudProf.id || profile.id;
+          const isVerifiedCanonical2Fa = Boolean(
+            isAlready2FaVerified ||
+            (typeof window !== 'undefined' &&
+              window.sessionStorage &&
+              sessionStorage.getItem('pomodoro_2fa_verified_' + canonicalId) === 'true')
+          );
 
-          const isCloud2FaEnabled = Boolean(
+          let isCloud2FaEnabled = Boolean(
             cloudProf.two_factor_enabled ||
             cloudProf.is_2fa_enabled ||
-            cloudProf.totp_secret ||
             totpService.isTotpEnabled(canonicalId)
           );
 
-          if (isCloud2FaEnabled && !isAlready2FaVerified) {
+          if (!isCloud2FaEnabled && !isVerifiedCanonical2Fa) {
+            try {
+              isCloud2FaEnabled = await totpService.isTotpEnabledAsync(
+                canonicalId,
+                email,
+                activeSbSession?.access_token
+              );
+            } catch {}
+            if (requestEpoch !== authEpoch || requestId !== syncProfileRequestId || get().user?.id !== profile.id) return;
+          }
+
+          if (isCloud2FaEnabled && !isVerifiedCanonical2Fa) {
+            authService.holdPending2FaChallenge(canonicalId, activeSbSession);
+            authService.clearLocalAuthSessions();
             set((state) => ({
               ...state,
+              user: null,
               pending2FaUser: {
                 ...profile,
                 id: canonicalId,
@@ -549,7 +613,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
               isLoggedIn: false,
               isLoading: false,
               isGoogleLoading: false,
-              error: null
+              error: null,
+              role: undefined,
+              badge: undefined,
+              credits: undefined,
+              ...computeDerivedPlanState(null)
             }));
             return;
           }
@@ -622,6 +690,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     logout: async () => {
       if (!get().isAuthenticated && !get().user) {
+        authService.logout();
+        try {
+          localProfileCache.clear();
+        } catch {}
         return;
       }
       ++authEpoch;
@@ -1162,20 +1234,22 @@ if (typeof window !== 'undefined') {
     supabase.auth.onAuthStateChange(async (_event, session) => {
       const eventId = ++authEventRequestId;
       const requestEpoch = authEpoch;
+      const startRevision = authService.getSessionRevision();
       if (session?.user) {
-        // 1. Kéo trực tiếp hồ sơ từ Supabase Cloud
+        // 1. Kéo trực tiếp hồ sơ từ Supabase Cloud (không chọn cột bí mật)
         let profile: any = null;
         try {
+          const safeCols = 'id,email,full_name,handle,avatar_url,custom_avatar_url,has_custom_avatar,bio,role,is_owner,is_lifetime,plan,plan_expires_at,pro_expires_at,ai_credits_balance,free_credits,purchased_credits,is_2fa_enabled,two_factor_enabled,settings,custom_playlist_url,google_id,is_google_linked,last_weekly_reset,last_monthly_reset,created_at,updated_at';
           const { data } = await supabase
             .from('profiles')
-            .select('*')
+            .select(safeCols)
             .eq('id', session.user.id)
             .single();
           profile = data;
           if (!profile && session.user.email) {
             const { data: pEmail } = await supabase
               .from('profiles')
-              .select('*')
+              .select(safeCols)
               .eq('email', session.user.email.toLowerCase().trim())
               .single();
             profile = pEmail;
@@ -1184,7 +1258,7 @@ if (typeof window !== 'undefined') {
           console.warn('[useAuthStore] Supabase profile fetch error:', e);
         }
 
-        if (requestEpoch !== authEpoch || eventId !== authEventRequestId) return;
+        if (requestEpoch !== authEpoch || eventId !== authEventRequestId || authService.getSessionRevision() !== startRevision) return;
         // 2. KHÓA BẢN QUYỀN OWNER / ADMIN (chỉ JWT claims app_metadata):
         const appMetadataRole = session.user.app_metadata?.role;
         const isOwner = appMetadataRole === 'admin' || appMetadataRole === 'founder';
@@ -1201,6 +1275,8 @@ if (typeof window !== 'undefined') {
 
         // AVATAR BẤT BIẾN: Luôn lấy avatar_url từ database, cấm lấy ảnh Google đè lên!
         const previous = useAuthStore.getState().user;
+        const localCurrent = authService.getCurrentSession();
+        const sameLocal = localCurrent && (localCurrent.id === canonicalId || localCurrent.email?.trim().toLowerCase() === session.user.email?.trim().toLowerCase()) ? localCurrent : null;
         const sameAccount = previous?.id === canonicalId || previous?.email === session.user.email;
         const identity = sameAccount ? { ...session.user, ...previous, user_metadata: session.user.user_metadata } : session.user;
         const { avatarUrl, customAvatarUrl, hasCustomAvatar: hasCustom } = getAvatarState(identity, profile);
@@ -1220,6 +1296,12 @@ if (typeof window !== 'undefined') {
           aiCredits,
           googleId: isExternalProvider ? session.user.id : (profile?.google_id || undefined),
           isGoogleLinked: isExternalProvider || Boolean(profile?.is_google_linked),
+          hasPassword: Boolean(
+            (sameAccount && previous?.hasPassword) ||
+            sameLocal?.hasPassword ||
+            session.user.app_metadata?.provider === 'email' ||
+            (Array.isArray(session.user.app_metadata?.providers) && session.user.app_metadata.providers.includes('email'))
+          ),
           twoFactorEnabled: Boolean(profile?.two_factor_enabled || profile?.is_2fa_enabled),
           createdAt: profile?.created_at ? new Date(profile.created_at).getTime() : Date.now(),
           proExpiresAt: profile?.pro_expires_at ? new Date(profile.pro_expires_at).getTime() : null,
@@ -1230,6 +1312,59 @@ if (typeof window !== 'undefined') {
           user_metadata: session.user.user_metadata,
           isAdmin: isOwner,
         };
+
+        // 2FA Gate Check: Tuyệt đối không mở khóa phiên hoặc ghi localStorage nếu 2FA đang bật và chưa xác thực
+        const is2FaVerifiedInSession = Boolean(
+          typeof window !== 'undefined' &&
+          window.sessionStorage &&
+          (sessionStorage.getItem('pomodoro_2fa_verified_' + canonicalId) === 'true' ||
+           sessionStorage.getItem('pomodoro_2fa_verified_' + session.user.id) === 'true')
+        );
+
+        let is2FaEnabled = Boolean(
+          profile?.two_factor_enabled ||
+          profile?.is_2fa_enabled ||
+          session.user.user_metadata?.two_factor_enabled ||
+          (session.user as any).two_factor_enabled ||
+          totpService.isTotpEnabled(canonicalId) ||
+          totpService.isTotpEnabled(session.user.id)
+        );
+
+        if (!is2FaEnabled && !is2FaVerifiedInSession) {
+          try {
+            is2FaEnabled = await totpService.isTotpEnabledAsync(
+              canonicalId,
+              session.user.email,
+              session.access_token
+            );
+          } catch {}
+          if (requestEpoch !== authEpoch || eventId !== authEventRequestId || authService.getSessionRevision() !== startRevision) return;
+        }
+
+        if (is2FaEnabled && !is2FaVerifiedInSession) {
+          const activeSbSession = captureActiveSbSession(
+            session,
+            session.user.email?.toLowerCase?.().trim?.()
+          );
+          authService.holdPending2FaChallenge(canonicalId, activeSbSession);
+          authService.clearLocalAuthSessions();
+          useAuthStore.setState({
+            user: null,
+            pending2FaUser: { ...finalUser, twoFactorEnabled: true },
+            requires2Fa: true,
+            is2faPending: true,
+            isAuthenticated: false,
+            isLoggedIn: false,
+            isLoading: false,
+            isGoogleLoading: false,
+            error: null,
+            role: undefined,
+            badge: undefined,
+            credits: undefined,
+            ...computeDerivedPlanState(null)
+          });
+          return;
+        }
 
         try {
           useAiStore.setState({

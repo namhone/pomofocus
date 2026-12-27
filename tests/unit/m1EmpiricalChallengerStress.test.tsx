@@ -85,8 +85,8 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       expect(className).toContain('left-3');
       expect(className).toContain('right-3');
 
-      // Invariant 5: On desktop (sm:), positioned bottom-4 sm:right-6 sm:max-w-md
-      expect(className).toContain('sm:bottom-4');
+      // Invariant 5: On desktop (sm:), positioned clear of bottom DockBar and anchored right
+      expect(className).toContain('sm:bottom-24');
       expect(className).toContain('sm:right-6');
       expect(className).toContain('sm:max-w-md');
 
@@ -116,8 +116,8 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       });
 
       const acceptBtn = screen.getByTestId('consent-accept-btn');
-      expect(acceptBtn.className).toContain('bg-[#60A5FA]');
-      expect(acceptBtn.className).toContain('text-[#0B1120]');
+      expect(acceptBtn.className).toContain('bg-[#F5F5F7]');
+      expect(acceptBtn.className).toContain('text-[#09090b]');
 
       vi.useRealTimers();
     });
@@ -256,7 +256,7 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       const combinedHoverBlocks = hoverBlocks!.join('\n');
       expect(combinedHoverBlocks).toContain('.dock__item:hover');
       expect(combinedHoverBlocks).toContain('--k: var(--max)');
-      expect(combinedHoverBlocks).toContain('.dock__item:hover .dock__tooltip');
+      expect(combinedHoverBlocks).toContain('.dock__item:hover:not([aria-expanded="true"]) .dock__tooltip');
     });
   });
 

@@ -8,6 +8,7 @@ import { PRICING_PLANS, PlanCycle } from '../config/pricing';
 import { couponService } from '../services/couponService';
 import { triggerConfetti } from '../utils/confetti';
 import { supabase } from '../lib/supabase';
+import { resolveApiUrl } from '../utils/apiConfig';
 import { getEffectiveAvatarUrl, generateInitialsAvatarSvg } from '../services/authService';
 import { useRouter } from '../services/router';
 import {
@@ -28,6 +29,29 @@ import {
   Lock,
   Loader2
 } from 'lucide-react';
+
+async function getPaymentBearerHeader(): Promise<Record<string, string>> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (typeof token === 'string' && token.split('.').length === 3) {
+      return { Authorization: `Bearer ${token}` };
+    }
+  } catch {}
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const token = parsed?.access_token || parsed?.token;
+        if (typeof token === 'string' && token.split('.').length === 3) {
+          return { Authorization: `Bearer ${token}` };
+        }
+      }
+    } catch {}
+  }
+  return {};
+}
 
 interface MoMoVietQrDisplayProps {
   qrUrl: string;
@@ -185,29 +209,65 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
       setOrder(initialOrder);
       setIsSuccessState(false);
 
-      // Gọi backend tạo mã đơn
-      momoService.createOnlinePayment({
-        userId: user?.id,
-        userEmail: initialEmail,
-        orderId: initialOrder.orderId,
-        cycle,
-        returnUrl: typeof window !== 'undefined' ? window.location.href : undefined
-      }).then((res) => {
-        if (res && res.orderId) {
-          setOrder((prev) => prev ? {
-            ...prev,
-            orderId: res.orderId,
-            amount: res.amount || prev.amount,
-            memo: res.memo || prev.memo
-          } : null);
+      // Gọi backend tạo mã đơn kèm Bearer JWT
+      const planKey = cycle === 'yearly' ? '1_year' : cycle === 'lifetime' ? 'lifetime' : '1_month';
+      const trimmedCoupon = initialCoupon?.trim() || undefined;
+      getPaymentBearerHeader()
+        .then(async (authHeaders) => {
+          const res = await fetch(resolveApiUrl('/api/momo/create-payment'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify({
+              userId: user?.id,
+              userEmail: initialEmail,
+              orderId: initialOrder.orderId,
+              planId: planKey,
+              ...(trimmedCoupon ? { couponCode: trimmedCoupon } : {}),
+              returnUrl: typeof window !== 'undefined' ? window.location.href : undefined
+            })
+          });
+          if (res.ok) return res.json();
+          return momoService.createOnlinePayment({
+            userId: user?.id,
+            userEmail: initialEmail,
+            orderId: initialOrder.orderId,
+            cycle,
+            ...(trimmedCoupon ? { couponCode: trimmedCoupon } : {}),
+            returnUrl: typeof window !== 'undefined' ? window.location.href : undefined
+          });
+        })
+        .then((res) => {
+          if (res && (res.orderId || res.freeGranted)) {
+            setOrder((prev) => {
+              if (!prev) return null;
+              const nextOrderId = res.orderId || prev.orderId;
+              const nextAmount = typeof res.amount === 'number' ? res.amount : prev.amount;
+              const nextMemo = res.memo || res.orderId || prev.memo;
+              const nextQrUrl =
+                res.qrCodeUrl ||
+                (nextAmount > 0 ? momoService.getQrImageUrl(nextAmount, nextMemo) : '');
+              return {
+                ...prev,
+                orderId: nextOrderId,
+                amount: nextAmount,
+                memo: nextMemo,
+                qrUrl: nextQrUrl
+              };
+            });
 
-          if (res.freeGranted) {
-            handlePaymentSuccess(res.orderId, null);
+            if (res.freeGranted) {
+              const durationDays = typeof res.durationDays === 'number' ? res.durationDays : null;
+              const proExpiresAt =
+                durationDays && durationDays > 0
+                  ? new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+                  : null;
+              handlePaymentSuccess(res.orderId || initialOrder.orderId, proExpiresAt);
+            }
           }
-        }
-      }).catch((err) => {
-        console.warn('Lỗi gọi API create-payment:', err);
-      });
+        })
+        .catch((err) => {
+          console.warn('Lỗi gọi API create-payment:', err);
+        });
 
       return () => {
         document.body.style.overflow = originalOverflow || 'unset';
@@ -237,10 +297,23 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
   useEffect(() => {
     if (!isOpen || isSuccessState || !order) return;
 
-    // Polling API check-status mỗi 2.0s
+    // Polling API check-status mỗi 2.0s kèm Bearer JWT
     pollTimerRef.current = setInterval(async () => {
       try {
-        const res = await momoService.checkPaymentStatus(order.orderId, user?.id);
+        const authHeaders = await getPaymentBearerHeader();
+        let res: { isPaid?: boolean; proExpiresAt?: string | null } | null = null;
+        if (authHeaders.Authorization) {
+          const apiRes = await fetch(
+            resolveApiUrl(`/api/momo/check-status?orderId=${encodeURIComponent(order.orderId)}&userId=${encodeURIComponent(user?.id || '')}`),
+            { headers: authHeaders }
+          );
+          if (apiRes.ok) {
+            res = await apiRes.json();
+          }
+        }
+        if (!res) {
+          res = await momoService.checkPaymentStatus(order.orderId, user?.id);
+        }
         if (res.isPaid) {
           handlePaymentSuccess(order.orderId, res.proExpiresAt);
         }
@@ -419,12 +492,12 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
     }
   };
 
-  // Cấu hình link VietQR chuẩn xác 100% Vietcombank 1066633885 - HO NGOC BAO NAM
+  // Cấu hình link VietQR chuẩn xác VietQR SePay (VPBank)
   const bankCode = 'VPBank';
   const accountNo = 'AGBSPTJE34IA3A8SAAX';
 
   const cleanMemo = order.memo.startsWith('POMO_') ? order.memo : `POMO_${order.memo}`;
-  const realVietQrUrl = !order.memo || !order.amount ? '' : `https://vietqr.app/img?acc=${accountNo}&bank=${bankCode}&amount=${order.amount}&des=${encodeURIComponent(cleanMemo)}`;
+  const realVietQrUrl = order.qrUrl || (!order.memo || !order.amount ? '' : `https://vietqr.app/img?acc=${accountNo}&bank=${bankCode}&amount=${order.amount}&des=${encodeURIComponent(cleanMemo)}`);
 
   return (
     <div
@@ -448,31 +521,31 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
 
         {!isSuccessState ? (
           <div className="space-y-4">
-            {/* Header: Chuyển Khoản Ngân Hàng (VietQR 24/7) - Có pr-12 chống đè nút [X] */}
+            {/* Header: Chuyển Khoản Ngân Hàng VietQR SePay (VPBank) - Có pr-12 chống đè nút [X] */}
             <div className="flex items-center gap-3 pb-3 border-b border-zinc-800 pr-12">
               <div className="w-10 h-10 rounded-xl bg-white text-black font-extrabold text-xs flex flex-col items-center justify-center shadow-md leading-none shrink-0">
-                <span className="text-[10px] tracking-tight font-black">VCB</span>
+                <span className="text-[10px] tracking-tight font-black">VPB</span>
                 <span className="text-[8px] font-mono font-bold text-zinc-700">QR</span>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm sm:text-base font-bold text-white truncate">
-                    Chuyển khoản ngân hàng
+                    VietQR SePay (VPBank)
                   </h3>
                   <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-zinc-700/20 text-zinc-300 border border-zinc-500/30 shrink-0">
                     {planConfig.label}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Mở app ngân hàng quét mã VietQR • kích hoạt PRO tự động
+                  Mở app ngân hàng quét mã VietQR • kích hoạt PRO tự động qua SePay
                 </p>
               </div>
             </div>
 
-            {/* Cảnh báo Demo Beta */}
-            <div data-testid="momo-beta-warning" className="px-3 py-1.5 rounded-lg border border-zinc-500/30 bg-zinc-700/10 text-zinc-200 text-xs flex items-center gap-2">
+            {/* Trạng thái cổng thanh toán tự động */}
+            <div data-testid="sepay-gateway-notice" className="px-3 py-1.5 rounded-lg border border-zinc-500/30 bg-zinc-700/10 text-zinc-200 text-xs flex items-center gap-2">
               <Sparkles size={14} className="text-zinc-300 shrink-0" />
-              <div className="font-semibold text-zinc-300 text-[11px]">Demo beta — không thu tiền thật</div>
+              <div className="font-semibold text-zinc-300 text-[11px]">Cổng thanh toán tự động VietQR SePay (VPBank 24/7)</div>
             </div>
 
             {/* Thông tin tài khoản nhận PRO */}
@@ -542,7 +615,7 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
                 <span>Mở app ngân hàng để quét QR</span>
               </a>
 
-              {/* Chi tiết tài khoản Vietcombank nhận tiền */}
+              {/* Chi tiết tài khoản VietQR SePay (VPBank) nhận tiền */}
               <div className="w-full max-w-sm pt-2 border-t border-zinc-800/80 text-xs space-y-2 text-left">
                 <div className="flex items-center justify-between">
                   <span className="text-zinc-400">Số tiền thanh toán:</span>
@@ -658,7 +731,7 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
               )}
             </div>
 
-            {/* Radar lắng nghe tự động từ Vietcombank & Nút Sandbox Test */}
+            {/* Radar lắng nghe tự động từ VietQR SePay (VPBank) & Nút Sandbox Test (DEV) */}
             <div className="space-y-2.5 pt-1">
               <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-500/20 text-xs space-y-1">
                 <div className="flex items-center gap-2 text-zinc-300 font-medium">
@@ -667,34 +740,36 @@ export const MoMoPaymentModal: React.FC<MoMoPaymentModalProps> = ({
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-zinc-700" />
                   </div>
                   <span className="text-[11px] font-semibold text-zinc-300">
-                    Hệ thống đang tự động chờ giao dịch xác nhận 3–10 giây qua SePay...
+                    Hệ thống đang tự động chờ giao dịch xác nhận 3–10 giây qua SePay (VPBank)...
                   </span>
                 </div>
                 <p className="text-[10px] text-zinc-400 pl-5">
-                  (Mở khóa PRO tự động sau 3 - 10 giây khi nhận được tiền qua SePay, không cần bấm xác nhận)
+                  (Mở khóa PRO tự động sau 3 - 10 giây khi nhận được tiền qua VietQR SePay, không cần bấm xác nhận)
                 </p>
               </div>
 
-              {/* Nút Sandbox cho Developer & QA */}
-              <button
-                type="button"
-                data-testid="btn-momo-simulate-sandbox"
-                disabled={isProcessing}
-                onClick={handleSimulatePaymentSuccess}
-                className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-mono transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isProcessing ? (
-                  <>
-                    <RefreshCw size={13} className="animate-spin text-zinc-300" />
-                    <span>Đang kích hoạt mô phỏng...</span>
-                  </>
-                ) : (
-                  <>
-                    <FlaskConical size={14} className="text-zinc-300" />
-                    <span>Xác nhận đã chuyển khoản</span>
-                  </>
-                )}
-              </button>
+              {/* Nút Sandbox cho Developer & QA (DEV only) */}
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  data-testid="btn-momo-simulate-sandbox"
+                  disabled={isProcessing}
+                  onClick={handleSimulatePaymentSuccess}
+                  className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-mono transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {isProcessing ? (
+                    <>
+                      <RefreshCw size={13} className="animate-spin text-zinc-300" />
+                      <span>Đang kích hoạt mô phỏng...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FlaskConical size={14} className="text-zinc-300" />
+                      <span>Xác nhận đã chuyển khoản (Dev Sandbox)</span>
+                    </>
+                  )}
+                </button>
+              )}
 
               {/* Cam kết tuân thủ Luật 122/2025/QH15 & Luật 19/2023/QH15 */}
               <p className="text-[10px] text-zinc-400 text-center leading-relaxed pt-1">

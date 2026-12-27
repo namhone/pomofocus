@@ -3,6 +3,8 @@ import { Shield, ChevronRight, X } from 'lucide-react';
 import { useRouter } from '../services/router';
 import { Capacitor } from '@capacitor/core';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
+import { useLayoutStore } from '../stores/useLayoutStore';
+import { useAiStore } from '../stores/useAiStore';
 
 export const CONSENT_STORAGE_KEY = 'pomofocus_consent_v1';
 
@@ -17,7 +19,21 @@ export const CookieConsentBanner: React.FC = () => {
     Capacitor.isNativePlatform() ||
     (typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.()));
   const isRoomRoute = router.currentRoute.pathname.startsWith('/rooms/');
+  const isWorkspace = router.currentRoute.pathname === '/app';
+  const dockPosition = useLayoutStore((s) => s.dockPosition);
+  const isAiOpen = useAiStore((s) => s.isOpen);
   const shouldRender = !isNative && isVisible && !isRoomRoute;
+
+  const desktopPositionClass =
+    isWorkspace && isAiOpen
+      ? 'sm:bottom-6 sm:left-6 sm:right-auto'
+      : isWorkspace && dockPosition === 'right'
+      ? 'sm:bottom-6 sm:left-auto sm:right-24'
+      : isWorkspace && dockPosition === 'bottom-right'
+      ? 'sm:bottom-24 sm:left-6 sm:right-auto'
+      : isWorkspace
+      ? 'sm:bottom-24 sm:left-auto sm:right-6'
+      : 'sm:bottom-4 sm:left-auto sm:right-6';
 
   useEffect(() => {
     try {
@@ -108,7 +124,7 @@ export const CookieConsentBanner: React.FC = () => {
       data-testid="cookie-consent-banner"
       role="region"
       aria-label="Thông báo bảo vệ dữ liệu và cookie"
-      className="lg-surface-regular lg-rim-ring lg-materialize fixed bottom-3 left-3 right-3 sm:bottom-24 sm:left-auto sm:right-6 sm:max-w-md z-40 p-4 rounded-[24px] text-[#ECEFF4] select-none"
+      className={`lg-surface-regular lg-rim-ring lg-materialize fixed bottom-3 left-3 right-3 ${desktopPositionClass} sm:max-w-md z-40 p-4 rounded-[24px] text-[#ECEFF4] select-none`}
     >
       <div className="space-y-2.5 min-w-0">
         <div className="flex items-center justify-between gap-2">

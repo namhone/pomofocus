@@ -67,8 +67,40 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
       expect(res.body.error).toContain('đăng nhập');
     });
 
+    it('rejects unauthenticated requests with 401 when SUPABASE_URL is configured and Bearer token is missing', async () => {
+      process.env.SUPABASE_URL = 'https://fake-supabase-project.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake_service_role_key';
+
+      const req: any = {
+        method: 'POST',
+        headers: {},
+        body: { userId: '550e8400-e29b-41d4-a716-446655440000', amount: 10000, creditsToAdd: 50 }
+      };
+      const res = createMockResponse();
+
+      await createOrderHandler(req, res);
+      expect(res.statusCode).toBe(401);
+      expect(res.body.error).toContain('đăng nhập');
+    });
+
     it('creates a 7-character Base36 order code starting with PF for 10.000 VND order', async () => {
-      const globalFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      process.env.SUPABASE_URL = 'https://fake-supabase-project.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake_service_role_key';
+
+      const globalFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+        const urlStr = String(url);
+        if (urlStr.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: '550e8400-e29b-41d4-a716-446655440000', email: 'u@test.com', app_metadata: {} })
+          } as any;
+        }
+        if (urlStr.includes('/rpc/get_or_create_payment_order')) {
+          return {
+            ok: false,
+            text: async () => 'fallback to rest'
+          } as any;
+        }
         return {
           ok: true,
           json: async () => []
@@ -77,6 +109,7 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
 
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         body: { userId: '550e8400-e29b-41d4-a716-446655440000', amount: 10000, creditsToAdd: 50 }
       };
       const res = createMockResponse();
@@ -275,18 +308,40 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
   });
 
   describe('4. Status Check Endpoint (/api/payment/check-status)', () => {
+    it('rejects unauthenticated requests with 401 when SUPABASE_URL is configured', async () => {
+      process.env.SUPABASE_URL = 'https://fake-supabase-project.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake_service_role_key';
+
+      const req: any = {
+        method: 'GET',
+        headers: {},
+        query: { orderCode: 'PF8M2K9' }
+      };
+      const res = createMockResponse();
+
+      await checkPaymentStatusHandler(req, res);
+      expect(res.statusCode).toBe(401);
+    });
+
     it('returns completed status when order is completed in payment_orders', async () => {
       process.env.SUPABASE_URL = 'https://fake-supabase-project.supabase.co';
       process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake_service_role_key';
 
       const globalFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
         const urlStr = String(url);
+        if (urlStr.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: '550e8400-e29b-41d4-a716-446655440000', email: 'u@test.com', app_metadata: {} })
+          } as any;
+        }
         if (urlStr.includes('/payment_orders')) {
           return {
             ok: true,
             json: async () => [
               {
                 order_code: 'PF8M2K9',
+                user_id: '550e8400-e29b-41d4-a716-446655440000',
                 amount: 10000,
                 credits_to_add: 50,
                 status: 'completed',
@@ -302,6 +357,7 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
 
       const req: any = {
         method: 'GET',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         query: { orderCode: 'PF8M2K9' }
       };
       const res = createMockResponse();
@@ -323,12 +379,19 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
 
       const globalFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
         const urlStr = String(url);
+        if (urlStr.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: '550e8400-e29b-41d4-a716-446655440000', email: 'u@test.com', app_metadata: {} })
+          } as any;
+        }
         if (urlStr.includes('/payment_orders')) {
           return {
             ok: true,
             json: async () => [
               {
                 order_code: 'PF8M2K9',
+                user_id: '550e8400-e29b-41d4-a716-446655440000',
                 amount: 10000,
                 credits_to_add: 50,
                 status: 'pending',
@@ -343,6 +406,7 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
 
       const req: any = {
         method: 'GET',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         query: { orderCode: 'PF8M2K9' }
       };
       const res = createMockResponse();
@@ -362,6 +426,12 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
 
       const globalFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
         const urlStr = String(url);
+        if (urlStr.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: '550e8400-e29b-41d4-a716-446655440000', email: 'u@test.com', app_metadata: {} })
+          } as any;
+        }
         if (urlStr.includes('user_id=eq.')) {
           return {
             ok: true,
@@ -390,6 +460,7 @@ describe('Remediation: 10.000 VNĐ (50 Credits) Top-up & F5 Persistence Verifica
 
       const req: any = {
         method: 'GET',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         query: { userId: '550e8400-e29b-41d4-a716-446655440000', history: 'true' }
       };
       const res = createMockResponse();

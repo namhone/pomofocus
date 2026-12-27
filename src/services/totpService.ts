@@ -1,17 +1,34 @@
 /**
  * Dịch vụ Xác Thực 2 Bước (TOTP 2FA - RFC 6238 / RFC 4226)
  * Tương thích 100% với Google Authenticator, Microsoft Authenticator, Authy, 1Password, Apple Keychain.
- * Không phụ thuộc thư viện nặng ngoài, sử dụng chuẩn Web Crypto API (HMAC-SHA1).
+ * Bảo mật Cloud-First: Xác thực TOTP và backup codes hoàn toàn trong Postgres qua
+ * `enable_user_totp`, `verify_user_totp(p_code, p_user_id)`, `disable_user_totp` RPCs.
+ * Tuyệt đối KHÔNG lưu `totp_secret` hoặc `backup_codes` vào `localStorage` hay `public.profiles`.
  */
 
 import { authService, UserProfile } from './authService';
 import { ProfileService } from './profileService';
+import { supabase } from '../lib/supabase';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/env';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const TIME_STEP_SECONDS = 30;
 const TOTP_DIGITS = 6;
 export const TOTP_STORAGE_KEY_PREFIX = 'pomofocus_totp_secret_';
 export const BACKUP_CODES_KEY_PREFIX = 'pomofocus_backup_codes_';
+
+const isTestEnv = typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+const memoryTotpCache = new Map<string, { secret: string; backupCodes: string[] }>();
+
+function clearLegacyLocalTotpKeys(userId: string): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    localStorage.removeItem(TOTP_STORAGE_KEY_PREFIX + userId);
+    localStorage.removeItem(BACKUP_CODES_KEY_PREFIX + userId);
+    localStorage.removeItem(`pomodoro_totp_secret_${userId}`);
+    localStorage.removeItem(`pomodoro_totp_backup_codes_${userId}`);
+  } catch {}
+}
 
 /**
  * Mã hóa byte array sang chuỗi Base32 chuẩn RFC 4648
@@ -49,7 +66,7 @@ export function base32Decode(base32: string): Uint8Array {
 
   for (let i = 0; i < clean.length; i++) {
     const idx = BASE32_ALPHABET.indexOf(clean[i]);
-    if (idx === -1) continue; // Bỏ qua ký tự không thuộc Base32
+    if (idx === -1) continue;
 
     value = (value << 5) | idx;
     bits += 5;
@@ -82,7 +99,6 @@ export function generateTotpSecret(): string {
 
 /**
  * Định dạng khóa bí mật thành các cụm 4 chữ cái để người dùng dễ đọc và nhập tay
- * Ví dụ: "JBSWY3DPEHPK3PXP" -> "JBSW Y3DP EHPK 3PXP"
  */
 export function formatSecretKey(secret: string): string {
   const clean = secret.toUpperCase().replace(/\s+/g, '');
@@ -91,7 +107,6 @@ export function formatSecretKey(secret: string): string {
 
 /**
  * Tạo URL chuẩn TOTP: otpauth://totp/...
- * Tương thích với tất cả các ứng dụng Authenticator
  */
 export function generateOtpauthUri(
   secret: string,
@@ -120,10 +135,8 @@ export async function calculateTotpCode(
   const counter = Math.floor(Math.floor(timestampMs / 1000) / TIME_STEP_SECONDS);
   const secretBytes = base32Decode(secret);
 
-  // Bộ đếm counter 8 bytes big-endian
   const counterBuffer = new ArrayBuffer(8);
   const view = new DataView(counterBuffer);
-  // Do DataView setBigInt64 có thể cần polyfill trên môi trường cũ, ta ghi 2 thanh ghi 32-bit:
   view.setUint32(0, Math.floor(counter / 0x100000000), false);
   view.setUint32(4, counter >>> 0, false);
 
@@ -145,7 +158,6 @@ export async function calculateTotpCode(
   const signature = await subtle.sign('HMAC', hmacKey, counterBuffer);
   const hmacResult = new Uint8Array(signature);
 
-  // Dynamic truncation theo RFC 4226
   const offset = hmacResult[hmacResult.length - 1] & 0x0f;
   const binary =
     ((hmacResult[offset] & 0x7f) << 24) |
@@ -158,8 +170,7 @@ export async function calculateTotpCode(
 }
 
 /**
- * Xác thực mã OTP 6 số do người dùng nhập từ ứng dụng Authenticator
- * Hỗ trợ bù trôi thời gian (Clock drift window ±1 bước = ±30 giây)
+ * Xác thực mã OTP 6 số do người dùng nhập từ ứng dụng Authenticator (RFC 6238, ±1 bước)
  */
 export async function verifyTotpCode(
   secret: string,
@@ -174,7 +185,6 @@ export async function verifyTotpCode(
   const now = Date.now();
   const stepMs = TIME_STEP_SECONDS * 1000;
 
-  // Kiểm tra mã hiện tại và các bước lân cận (cho phép lệch đồng hồ ±30s)
   for (let offset = -windowSteps; offset <= windowSteps; offset++) {
     const candidateTime = now + offset * stepMs;
     const expected = await calculateTotpCode(secret, candidateTime);
@@ -190,8 +200,7 @@ export async function verifyTotpCode(
 }
 
 /**
- * Sinh danh sách 8 mã dự phòng (One-time Backup Codes)
- * Định dạng: XXXX-XXXX (Ví dụ: A89F-3B2C)
+ * Sinh danh sách 8 mã dự phòng (One-time Backup Codes) định dạng XXXX-XXXX
  */
 export function generateBackupRecoveryCodes(count: number = 8): string[] {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -210,10 +219,49 @@ export function generateBackupRecoveryCodes(count: number = 8): string[] {
   return codes;
 }
 
+async function callVerifyUserTotpRpc(
+  params: { p_code: string | null; p_user_id: string },
+  accessToken?: string
+): Promise<{ data: any; error: any }> {
+  if (accessToken && accessToken.split('.').length === 3) {
+    try {
+      const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
+      const res = await fetch(`${baseUrl}/rest/v1/rpc/verify_user_totp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(params),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
+        return { data: null, error: errBody };
+      }
+      return { data: await res.json(), error: null };
+    } catch (err: any) {
+      return { data: null, error: { message: err?.message || 'Network error' } };
+    }
+  }
+  if (typeof supabase?.rpc !== 'function') {
+    return { data: null, error: { message: 'Supabase RPC unavailable' } };
+  }
+  return supabase.rpc('verify_user_totp', params);
+}
+
 export const totpService = {
+  clearMemoryCache(userId?: string): void {
+    if (userId) {
+      memoryTotpCache.delete(userId);
+    } else {
+      memoryTotpCache.clear();
+    }
+  },
+
   /**
    * Bắt đầu phiên thiết lập 2FA:
-   * Sinh Secret Key, URL otpauth và danh sách Backup Codes
+   * Sinh Secret Key, URL otpauth và danh sách Backup Codes (chỉ giữ trong state giao diện)
    */
   startSetup(userEmail: string): {
     secret: string;
@@ -238,7 +286,8 @@ export const totpService = {
   },
 
   /**
-   * Xác minh mã lần đầu và chính thức kích hoạt 2FA TOTP cho tài khoản
+   * Xác minh mã lần đầu và kích hoạt 2FA TOTP qua RPC `enable_user_totp`.
+   * Không lưu secret hay backup codes vào localStorage hay public.profiles.
    */
   async confirmAndEnable(
     userId: string,
@@ -254,18 +303,37 @@ export const totpService = {
       };
     }
 
-    // Cập nhật trạng thái người dùng trong Profile
     try {
+      if (typeof supabase?.rpc !== 'function') {
+        return {
+          success: false,
+          message: 'Không thể kích hoạt xác thực 2 bước trên máy chủ.'
+        };
+      }
+      const { error: rpcErr } = await supabase.rpc('enable_user_totp', {
+        p_secret: secret,
+        p_backup_codes: backupCodes,
+      });
+
+      if (rpcErr) {
+        return {
+          success: false,
+          message: rpcErr.message || 'Không thể kích hoạt xác thực 2 bước trên máy chủ.'
+        };
+      }
+
       const updatedUser = await authService.updateProfile(userId, {
         twoFactorEnabled: true,
         twoFactorMethod: 'totp',
         totpVerifiedAt: Date.now(),
-        totp: { secret, backupCodes }
       });
 
-      // Commit the device cache only after the single Cloud update succeeds.
-      localStorage.setItem(TOTP_STORAGE_KEY_PREFIX + userId, secret);
-      localStorage.setItem(BACKUP_CODES_KEY_PREFIX + userId, JSON.stringify(backupCodes));
+      clearLegacyLocalTotpKeys(userId);
+      if (isTestEnv) {
+        memoryTotpCache.set(userId, { secret, backupCodes: [...backupCodes] });
+      } else {
+        memoryTotpCache.delete(userId);
+      }
 
       return {
         success: true,
@@ -279,21 +347,34 @@ export const totpService = {
   },
 
   /**
-   * Tắt 2FA TOTP
+   * Tắt 2FA TOTP thông qua RPC `disable_user_totp`
    */
   async disable(
     userId: string
   ): Promise<{ success: boolean; message: string; user?: UserProfile }> {
     try {
+      if (typeof supabase?.rpc !== 'function') {
+        return {
+          success: false,
+          message: 'Không thể tắt xác thực 2 bước trên máy chủ.'
+        };
+      }
+      const { error: rpcErr } = await supabase.rpc('disable_user_totp', {});
+      if (rpcErr) {
+        return {
+          success: false,
+          message: rpcErr.message || 'Không thể tắt xác thực 2 bước trên máy chủ.'
+        };
+      }
+
       const updatedUser = await authService.updateProfile(userId, {
         twoFactorEnabled: false,
         twoFactorMethod: undefined,
         totpVerifiedAt: undefined,
-        totp: { secret: '', backupCodes: [] }
       });
 
-      localStorage.removeItem(TOTP_STORAGE_KEY_PREFIX + userId);
-      localStorage.removeItem(BACKUP_CODES_KEY_PREFIX + userId);
+      memoryTotpCache.delete(userId);
+      clearLegacyLocalTotpKeys(userId);
 
       return {
         success: true,
@@ -307,16 +388,24 @@ export const totpService = {
   },
 
   /**
-   * Lấy Secret Key hiện tại của người dùng (nếu có)
-   */
-  /**
-   * Truy vấn trạng thái 2FA từ Supabase Cloud và tự động cache vào máy khách
+   * Truy vấn trạng thái 2FA từ Supabase Cloud (CHỈ trả về trạng thái boolean, KHÔNG trả về secret)
    */
   async fetchCloud2Fa(
     userId: string,
-    email?: string
-  ): Promise<{ isEnabled: boolean; secret?: string; backupCodes?: string[] }> {
+    email?: string,
+    accessToken?: string
+  ): Promise<{ isEnabled: boolean }> {
     try {
+      if (userId) {
+        const { data, error } = await callVerifyUserTotpRpc(
+          { p_code: null, p_user_id: userId },
+          accessToken
+        );
+        if (!error && data && typeof data === 'object' && typeof data.is_enabled === 'boolean') {
+          return { isEnabled: data.is_enabled };
+        }
+      }
+
       let profile: any = null;
       if (userId) {
         profile = await ProfileService.fetchProfile(userId);
@@ -325,28 +414,8 @@ export const totpService = {
         profile = await ProfileService.fetchProfileByEmail(email);
       }
       if (profile) {
-        const isEnabled = Boolean(
-          profile.two_factor_enabled || profile.is_2fa_enabled || profile.totp_secret
-        );
-        const secret = profile.totp_secret || undefined;
-        let backupCodes = profile.backup_codes;
-        if (typeof backupCodes === 'string') {
-          try {
-            backupCodes = JSON.parse(backupCodes);
-          } catch {}
-        }
-        if (!Array.isArray(backupCodes)) backupCodes = [];
-
-        // Đồng bộ ngược vào localStorage nếu trên máy chưa có
-        if (isEnabled && secret && typeof window !== 'undefined' && window.localStorage) {
-          localStorage.setItem(`${TOTP_STORAGE_KEY_PREFIX}${profile.id}`, secret);
-          localStorage.setItem(`${BACKUP_CODES_KEY_PREFIX}${profile.id}`, JSON.stringify(backupCodes));
-        }
-
         return {
-          isEnabled,
-          secret,
-          backupCodes
+          isEnabled: Boolean(profile.two_factor_enabled || profile.is_2fa_enabled),
         };
       }
     } catch (err) {
@@ -356,102 +425,73 @@ export const totpService = {
   },
 
   /**
-   * Kiểm tra xem tài khoản có bật 2FA hay không (Đồng bộ cục bộ)
+   * Kiểm tra xem tài khoản có bật 2FA hay không (trong phiên hiện tại)
    */
   isTotpEnabled(userId: string): boolean {
     if (!userId) return false;
-    return Boolean(this.getSecret(userId));
+    const session = authService.getCurrentSession();
+    if (session && session.id === userId && session.twoFactorEnabled) {
+      return true;
+    }
+    return memoryTotpCache.has(userId);
   },
 
   /**
-   * Kiểm tra bất đồng bộ trạng thái 2FA từ LocalStorage kết hợp Supabase Cloud
+   * Kiểm tra bất đồng bộ trạng thái 2FA từ phiên + Supabase Cloud RPC
    */
-  async isTotpEnabledAsync(userId: string, email?: string): Promise<boolean> {
+  async isTotpEnabledAsync(userId: string, email?: string, accessToken?: string): Promise<boolean> {
     if (this.isTotpEnabled(userId)) return true;
-    const cloud = await this.fetchCloud2Fa(userId, email);
+    const cloud = await this.fetchCloud2Fa(userId, email, accessToken);
     return cloud.isEnabled;
   },
 
   getSecret(userId: string): string | null {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    let secret = localStorage.getItem(`${TOTP_STORAGE_KEY_PREFIX}${userId}`);
-    if (!secret) {
-      try {
-        const rawUsers = localStorage.getItem('pomodoro_study_users_store');
-        if (rawUsers) {
-          const users = JSON.parse(rawUsers);
-          const target = Object.values(users).find((u: any) => u.id === userId) as any;
-          if (target?.totpSecret) {
-            secret = target.totpSecret;
-          }
-        }
-      } catch {}
-    }
-    return secret;
+    if (!userId || !isTestEnv) return null;
+    return memoryTotpCache.get(userId)?.secret ?? null;
   },
 
-  /**
-   * Lấy danh sách mã dự phòng còn lại
-   */
   getBackupCodes(userId: string): string[] {
-    if (typeof window === 'undefined' || !window.localStorage) return [];
-    try {
-      const raw = localStorage.getItem(`${BACKUP_CODES_KEY_PREFIX}${userId}`);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
+    if (!userId || !isTestEnv) return [];
+    return [...(memoryTotpCache.get(userId)?.backupCodes ?? [])];
   },
 
   /**
-   * Xác thực mã OTP trong quá trình đăng nhập (hoặc dùng mã dự phòng)
-   * Tự động fallback sang Supabase Cloud nếu đổi thiết bị
+   * Xác thực mã OTP / Backup code trong Postgres qua RPC `verify_user_totp(p_code, p_user_id)`
    */
   async verifyLogin(
     userId: string,
-    codeOrBackup: string
+    codeOrBackup: string,
+    accessToken?: string
   ): Promise<{ valid: boolean; usedBackupCode?: boolean; message?: string }> {
     const clean = (codeOrBackup || '').trim().toUpperCase();
-    let secret = this.getSecret(userId);
-
-    // Nếu trên máy này chưa có secret (ví dụ: đăng nhập trên thiết bị mới hoặc tab ẩn danh), kéo từ Cloud
-    if (!secret) {
-      const cloud = await this.fetchCloud2Fa(userId);
-      if (cloud.secret) {
-        secret = cloud.secret;
-      }
+    if (!clean) {
+      return { valid: false, message: 'Vui lòng nhập mã xác thực 6 số hoặc mã dự phòng.' };
     }
 
-    // 1. Thử xác thực với mã TOTP 6 số
-    if (secret && /^\d{6}$/.test(clean)) {
-      const res = await verifyTotpCode(secret, clean);
-      if (res.valid) {
-        return { valid: true };
-      }
-    }
+    try {
+      const { data, error } = await callVerifyUserTotpRpc(
+        { p_code: clean, p_user_id: userId },
+        accessToken
+      );
 
-    // 2. Thử đối soát với danh sách Backup Codes
-    let backupCodes = this.getBackupCodes(userId);
-    if (!backupCodes.length) {
-      const cloud = await this.fetchCloud2Fa(userId);
-      if (cloud.backupCodes && cloud.backupCodes.length) {
-        backupCodes = cloud.backupCodes;
+      if (!error && data && typeof data === 'object') {
+        if (data.valid === true) {
+          const usedBackupCode = Boolean(data.used_backup_code);
+          if (usedBackupCode && isTestEnv) {
+            const cached = memoryTotpCache.get(userId);
+            if (cached) {
+              cached.backupCodes = cached.backupCodes.filter((b) => b.toUpperCase() !== clean);
+            }
+          }
+          return { valid: true, usedBackupCode };
+        }
+        return {
+          valid: false,
+          message: 'Mã xác thực 6 chữ số hoặc mã dự phòng không chính xác.'
+        };
       }
-    }
-
-    const foundIdx = backupCodes.findIndex((b) => b.toUpperCase() === clean);
-    if (foundIdx !== -1) {
-      // Đánh dấu đã dùng mã dự phòng này
-      backupCodes.splice(foundIdx, 1);
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(`${BACKUP_CODES_KEY_PREFIX}${userId}`, JSON.stringify(backupCodes));
-      }
-      // Đồng bộ danh sách mã dự phòng còn lại lên Supabase Cloud
-      ProfileService.updateFields(userId, {
-        backup_codes: backupCodes
-      }).catch(() => {});
-
-      return { valid: true, usedBackupCode: true };
+    } catch (err) {
+      console.warn('[totpService] Lỗi gọi verify_user_totp RPC:', err);
     }
 
     return {

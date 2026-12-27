@@ -603,7 +603,7 @@ describe('M2 Dedicated Empirical Adversarial Stress Suite — Focus & Tasks', ()
   // 5. Pocket Lock Z-Index & Touch Interception
   // =========================================================================
   describe('5. Pocket Lock Z-Index & Touch Interception', () => {
-    it('5.1 Pocket Lock overlay renders via Portal with z-[70], z-[100], and required notices', () => {
+    it('5.1 Pocket Lock overlay renders via Portal with canonical z-[70] and required notices', () => {
       render(<MobileFocusView />);
 
       // Pocket Lock button exists in header
@@ -623,9 +623,9 @@ describe('M2 Dedicated Empirical Adversarial Stress Suite — Focus & Tasks', ()
       // Verify portal parent is document.body
       expect(overlay.parentElement).toBe(document.body);
 
-      // Verify z-index classes conform to Playbook z-[100] and contract z-[70]
+      // Verify single canonical z-[70] without conflicting z-[100]
       expect(overlay.className).toContain('z-[70]');
-      expect(overlay.className).toContain('z-[100]');
+      expect(overlay.className).not.toContain('z-[100]');
       expect(overlay.className).toContain('fixed inset-0');
       expect(overlay.className).toContain('touch-none');
       expect(overlay.className).toContain('pointer-events-auto');

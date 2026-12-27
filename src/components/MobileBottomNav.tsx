@@ -376,7 +376,7 @@ export const MobileBottomNav: React.FC = () => {
           type="button"
           data-testid="dock-btn-timer"
           aria-label="Đồng hồ Pomodoro tập trung"
-          aria-current={activeMobileTab === 'timer' ? 'page' : undefined}
+          aria-current={activeMobileTab === 'timer' || (activeMobileTab as string) === 'focus' ? 'page' : undefined}
           aria-pressed={widgets.timer?.isOpen ?? false}
           onClick={() => handleNavClick('timer')}
           style={{ WebkitTapHighlightColor: 'transparent' }}
@@ -387,17 +387,17 @@ export const MobileBottomNav: React.FC = () => {
               size={20}
               strokeWidth={1.5}
               className={`transition-colors duration-150 ${
-                activeMobileTab === 'timer' ? 'text-white' : 'text-zinc-400'
+                activeMobileTab === 'timer' || (activeMobileTab as string) === 'focus' ? 'text-white' : 'text-zinc-400'
               }`}
             />
             <span
               className={`w-[3px] h-[3px] rounded-full mt-0.5 transition-all duration-200 ${
-                activeMobileTab === 'timer' ? 'bg-white opacity-100 scale-100' : 'bg-transparent opacity-0 scale-50'
+                activeMobileTab === 'timer' || (activeMobileTab as string) === 'focus' ? 'bg-white opacity-100 scale-100' : 'bg-transparent opacity-0 scale-50'
               }`}
             />
           </div>
           <span className={`mt-0.5 text-[10px] leading-tight tracking-tight whitespace-nowrap ${
-            activeMobileTab === 'timer' ? 'text-white font-medium' : 'text-zinc-400 font-normal'
+            activeMobileTab === 'timer' || (activeMobileTab as string) === 'focus' ? 'text-white font-medium' : 'text-zinc-400 font-normal'
           }`}>
             Tập trung
           </span>

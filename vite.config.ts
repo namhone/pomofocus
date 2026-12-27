@@ -16,10 +16,22 @@ function apiDevServerPlugin(): Plugin {
           const pathname = urlObj.pathname;
 
           let targetFile: string | null = null;
-          if (pathname === '/api/rooms') {
+          if (pathname === '/api/admin') {
+            targetFile = '/api/admin.ts';
+          } else if (pathname === '/api/account/delete') {
+            targetFile = '/api/account/delete.ts';
+          } else if (pathname === '/api/contact') {
+            targetFile = '/api/contact.ts';
+          } else if (pathname === '/api/rooms') {
             targetFile = '/api/rooms.ts';
           } else if (pathname === '/api/coupons') {
             targetFile = '/api/coupons.ts';
+          } else if (pathname === '/api/momo/create-payment') {
+            targetFile = '/api/momo/create-payment.ts';
+          } else if (pathname === '/api/momo/check-status') {
+            targetFile = '/api/momo/check-status.ts';
+          } else if (pathname === '/api/momo/ipn') {
+            targetFile = '/api/momo/ipn.ts';
           } else if (pathname === '/api/payment/create-order') {
             targetFile = '/api/payment/create-order.ts';
           } else if (pathname === '/api/payment/check-status') {
@@ -47,7 +59,7 @@ function apiDevServerPlugin(): Plugin {
                 res.end(JSON.stringify(data));
               };
 
-              if (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') {
+              if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE') {
                 let rawBody = '';
                 req.on('data', (chunk: any) => {
                   rawBody += chunk;

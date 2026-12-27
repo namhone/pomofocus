@@ -48,7 +48,7 @@ import {
   filterSpacesCatalog,
   SpaceCatalogItem,
 } from '../../services/spacesCatalogService';
-import { hasVipAccess } from '../../services/authService';
+import { hasVipAccess, isOwnerEmail, isAdminUser } from '../../config/roles';
 import { useRouter } from '../../services/router';
 import { ALL_AMBIENT_TRACKS, AMBIENT_TABS } from '../../data/ambientTracks';
 import { PomoFocusLogo } from '../PomoFocusLogo';
@@ -102,6 +102,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
   const storeTab = useLayoutStore((s) => s.activeMobileTab);
   const isEcoMode = useLayoutStore((s) => s.isEcoMode);
   const user = useAuthStore((s) => s.user);
+  const isAdminStore = useAuthStore((s) => s.isAdmin);
+  const isOwnerStore = useAuthStore((s) => s.isOwner);
+  const isAdmin = Boolean(user && (isAdminStore || isAdminUser(user)));
+  const isOwnerOrAdmin = Boolean(user && (isOwnerEmail(user.email) || isAdmin || isOwnerStore));
   const isTopupModalOpen = useAiStore((s) => s.isTopupModalOpen);
   const openTopupModal = useAiStore((s) => s.openTopupModal);
   const aiCreditsBalance = useAiStore((s) => s.aiCreditsBalance);
@@ -110,6 +114,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
 
   const [isAuthSheetOpen, setIsAuthSheetOpen] = useState(false);
   const [isInAppPipOpen, setIsInAppPipOpen] = useState(false);
+  const [isAiKeyboardOpen, setIsAiKeyboardOpen] = useState(false);
   const [backStackCount, setBackStackCount] = useState(backStack.count);
   const [isExitToastVisible, setIsExitToastVisible] = useState(false);
   const lastBackPressRef = useRef<number | null>(null);
@@ -465,11 +470,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
             data-testid="mobile-header-credits-pill"
             onClick={() => openTopupModal()}
             className="pomo-glass flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-mono font-medium text-zinc-200 transition active:scale-95 cursor-pointer"
-            title="Số dư AI Credits"
-            aria-label={`Số dư AI: ${aiCreditsBalance} Credits`}
+            title={isOwnerOrAdmin ? 'Số dư AI: Không giới hạn (Founder)' : 'Số dư AI Credits'}
+            aria-label={isOwnerOrAdmin ? 'Số dư AI: ∞ Credits' : `Số dư AI: ${aiCreditsBalance} Credits`}
           >
             <Zap className="w-3.5 h-3.5 stroke-[1.5] text-zinc-300" />
-            <span className="font-bold text-white tabular-nums">{aiCreditsBalance}</span>
+            <span className="font-bold text-white tabular-nums">{isOwnerOrAdmin ? '∞' : aiCreditsBalance}</span>
           </button>
 
           {/* PiP button: Hidden on narrow mobile screens (<640px) and inside Android APK */}
@@ -567,7 +572,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
         {/* Tab 4: AI Companion View */}
         {activeTab === 'ai' && (
           <div data-testid="mobile-view-ai" className="w-full h-full">
-            <MobileAiSubView />
+            <MobileAiSubView onKeyboardVisibilityChange={setIsAiKeyboardOpen} />
           </div>
         )}
 
@@ -602,7 +607,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({ className = '' }
         aria-label="Điều hướng chính"
         className={`h-[calc(56px+env(safe-area-inset-bottom,0px))] min-h-[56px] shrink-0 w-full ${
           isEcoMode ? 'bg-[#09090b]/95' : 'bg-[#09090b]/90 backdrop-blur-2xl'
-        } border-t border-white/[0.08] flex items-center justify-around px-2 z-30 select-none pb-safe`}
+        } border-t border-white/[0.08] flex items-center justify-around px-2 z-30 select-none pb-safe ${
+          activeTab === 'ai' && isAiKeyboardOpen ? 'hidden' : ''
+        }`}
       >
         <NavTabButton
           id="focus"
@@ -1260,7 +1267,16 @@ const MobileSpacesSubView: React.FC = () => {
   const isProStore = useAuthStore((s) => s.isPro);
   const isLifetimeStore = useAuthStore((s) => s.isLifetime);
   const isOwnerStore = useAuthStore((s) => s.isOwner);
-  const isProAccess = Boolean(isProStore || isLifetimeStore || isOwnerStore || hasVipAccess(user));
+  const isAdminStore = useAuthStore((s) => s.isAdmin);
+  const isProAccess = Boolean(
+    isProStore ||
+    isLifetimeStore ||
+    isOwnerStore ||
+    isAdminStore ||
+    hasVipAccess(user) ||
+    isOwnerEmail(user?.email) ||
+    isAdminUser(user)
+  );
 
   const [spacesSubTab, setSpacesSubTab] = useState<'bg' | 'audio'>('bg');
   const [tierFilter, setTierFilter] = useState<'all' | 'free' | 'pro'>('all');
@@ -1946,7 +1962,9 @@ const MobileSpacesSubView: React.FC = () => {
 // -----------------------------------------------------------------------------
 // Sub-View: Native Mobile AI Companion (Monochrome 90-10 & Full History/Streaming Controls)
 // -----------------------------------------------------------------------------
-const MobileAiSubView: React.FC = () => {
+const MobileAiSubView: React.FC<{ onKeyboardVisibilityChange?: (open: boolean) => void }> = ({
+  onKeyboardVisibilityChange,
+}) => {
   const messages = useAiStore((s) => s.messages);
   const sendMessage = useAiStore((s) => s.sendMessage);
   const clearChat = useAiStore((s) => s.clearChat);
@@ -1961,8 +1979,34 @@ const MobileAiSubView: React.FC = () => {
 
   const [input, setInput] = useState('');
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
+  const [isComposerFocused, setIsComposerFocused] = useState(false);
+  const [keyboardInsetPx, setKeyboardInsetPx] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const vv = window.visualViewport;
+    const updateViewportClearance = () => {
+      if (!vv) {
+        setKeyboardInsetPx(0);
+        onKeyboardVisibilityChange?.(false);
+        return;
+      }
+      const delta = Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0)));
+      const keyboardOpen = delta > 120;
+      setKeyboardInsetPx(keyboardOpen ? delta : 0);
+      onKeyboardVisibilityChange?.(keyboardOpen && isComposerFocused);
+    };
+    updateViewportClearance();
+    vv?.addEventListener('resize', updateViewportClearance);
+    vv?.addEventListener('scroll', updateViewportClearance);
+    return () => {
+      vv?.removeEventListener('resize', updateViewportClearance);
+      vv?.removeEventListener('scroll', updateViewportClearance);
+      onKeyboardVisibilityChange?.(false);
+    };
+  }, [isComposerFocused, onKeyboardVisibilityChange]);
 
   useEffect(() => {
     if (typeof messagesEndRef.current?.scrollIntoView === 'function') {
@@ -2260,7 +2304,16 @@ const MobileAiSubView: React.FC = () => {
       </div>
 
       {/* Input Bar: Textarea tự co giãn nhiều dòng + Nút gửi Monochrome 90-10 */}
-      <div className="p-3 border-t border-white/[0.08] bg-[#171A21] pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] shrink-0">
+      <div
+        data-testid="mobile-ai-composer-bar"
+        data-composer-focused={isComposerFocused ? 'true' : 'false'}
+        className="p-3 border-t border-white/[0.08] bg-[#171A21] pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] pb-safe shrink-0 transition-[padding] duration-150"
+        style={
+          keyboardInsetPx > 0
+            ? { paddingBottom: `calc(${keyboardInsetPx}px + max(env(safe-area-inset-bottom, 0px), var(--sab-native, 0px)))` }
+            : undefined
+        }
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -2274,6 +2327,13 @@ const MobileAiSubView: React.FC = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
+            onFocus={(e) => {
+              setIsComposerFocused(true);
+              if (typeof e.currentTarget.scrollIntoView === 'function') {
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+            }}
+            onBlur={() => setIsComposerFocused(false)}
             enterKeyHint="send"
             placeholder="Nhắn cho trợ lý..."
             aria-label="Câu hỏi cho trợ lý AI"

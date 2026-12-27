@@ -45,22 +45,23 @@ describe('Milestone 2: Top Clearance (y=8px), Compact Home Nav, and AI Collision
       expect(notes.y).toBeGreaterThanOrEqual(8);
     });
 
-    it('WidgetContainer cho phép kéo thả và resize lên sát đỉnh y = 8px', () => {
+    it('WidgetContainer cho phép kéo thả và resize lên sát đỉnh y = 8px (hoặc 64px khi header mở)', () => {
       const widgetContainerCode = fs.readFileSync(
         path.resolve(__dirname, '../../src/components/WidgetContainer.tsx'),
         'utf-8'
       );
-      expect(widgetContainerCode).toContain('Math.max(8, Math.min(nextY, maxY))');
-      expect(widgetContainerCode).toContain('Math.max(8, Math.min(snappedY, maxY))');
-      expect(widgetContainerCode).toContain('north ? 72 : start.startY');
+      expect(widgetContainerCode).toContain('const minDesktopY = isHeaderExpanded ? 64 : 8;');
+      expect(widgetContainerCode).toContain('Math.max(minDesktopY, Math.min(nextY, maxY))');
+      expect(widgetContainerCode).toContain('Math.max(minDesktopY, Math.min(snappedY, maxY))');
+      expect(widgetContainerCode).toContain('north ? Math.max(72, minDesktopY) : start.startY');
     });
 
-    it('App.tsx desktop main container có padding top pt-2 (8px)', () => {
+    it('App.tsx desktop main container có dynamic padding top theo isHeaderExpanded (pt-3 / pt-14 sm:pt-16 pb-28)', () => {
       const appCode = fs.readFileSync(
         path.resolve(__dirname, '../../src/App.tsx'),
         'utf-8'
       );
-      expect(appCode).toContain('pt-2 pb-28');
+      expect(appCode).toContain("!isHeaderExpanded ? 'pt-3 pb-28' : 'pt-14 sm:pt-16 pb-28'");
     });
   });
 
@@ -98,9 +99,9 @@ describe('Milestone 2: Top Clearance (y=8px), Compact Home Nav, and AI Collision
         path.resolve(__dirname, '../../src/components/AiCompanionWidget.tsx'),
         'utf-8'
       );
-      expect(aiCode).toContain('z-[80]');
-      expect(aiCode).toContain('top-0');
-      expect(aiCode).toContain('z-[75]');
+      expect(aiCode).toContain('z-40');
+      expect(aiCode).toContain("isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'");
+      expect(aiCode).toContain('z-[35]');
     });
 
     it('PlatformHeader nhường không gian cho AI drawer khi isOpen === true', () => {

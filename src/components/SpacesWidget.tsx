@@ -22,6 +22,7 @@ import {
 import { useBackgroundStore } from '../stores/useBackgroundStore';
 import { useRouter } from '../services/router';
 import { useAuthStore } from '../stores/useAuthStore';
+import { useLayoutStore } from '../stores/useLayoutStore';
 import { AmbientEffectType } from '../types/background';
 import {
   WallpaperCategory,
@@ -35,7 +36,7 @@ import {
   computeSpaceTagCounts,
   filterSpacesCatalog,
 } from '../services/spacesCatalogService';
-import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess } from '../services/authService';
+import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess, isAdminUser } from '../config/roles';
 import { AudioWidget } from './AudioWidget';
 import { db, CustomBackgroundRecord } from '../db';
 
@@ -112,11 +113,13 @@ export async function compressImageToWebP(
 
 export const SpacesWidget: React.FC = () => {
   const router = useRouter();
-  const { user, isPro: storeIsPro, isLifetime, isOwner } = useAuthStore();
+  const { user, isPro: storeIsPro, isLifetime, isOwner, isAdmin } = useAuthStore();
   const isPrivileged = Boolean(
     storeIsPro ||
     isLifetime ||
     isOwner ||
+    isAdmin ||
+    isAdminUser(user) ||
     user?.role === 'founder' ||
     user?.plan === 'lifetime' ||
     user?.plan === 'pro' ||
@@ -126,8 +129,20 @@ export const SpacesWidget: React.FC = () => {
     hasVipAccess(user)
   );
   const isPro = isPrivileged;
-  // Tab chuyển đổi giữa [ 🖼️ Hình Nền ] và [ 🎵 Âm Thanh & Chuông ]
-  const [spaceMainTab, setSpaceMainTab] = useState<'wallpapers' | 'audio'>('wallpapers');
+  // Tab chuyển đổi giữa [ 🖼️ Hình Nền ] và [ 🎵 Âm Thanh & Chuông ] đồng bộ Single Window Tabs
+  const spaceMainTab = useLayoutStore((s) => s.spacesActiveTab);
+  const setSpaceMainTab = useLayoutStore((s) => s.setSpacesActiveTab);
+
+  useEffect(() => {
+    const handleSpacesTabEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ tab?: 'wallpapers' | 'audio' }>).detail;
+      if (detail?.tab === 'wallpapers' || detail?.tab === 'audio') {
+        setSpaceMainTab(detail.tab);
+      }
+    };
+    window.addEventListener('pomofocus:spaces-tab', handleSpacesTabEvent);
+    return () => window.removeEventListener('pomofocus:spaces-tab', handleSpacesTabEvent);
+  }, [setSpaceMainTab]);
 
   const {
     activePresetId,
@@ -564,7 +579,7 @@ export const SpacesWidget: React.FC = () => {
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
-                          {item.isPro && (
+                          {isLocked && (
                             <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-zinc-900/90 text-amber-300 font-bold text-[8px] border border-amber-400/30">
                               PRO
                             </span>

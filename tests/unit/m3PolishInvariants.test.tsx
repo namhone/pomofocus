@@ -213,7 +213,7 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
       expect(historyDropdown.className).toContain('bg-[#171A21]');
     });
 
-    it('open WidgetContainer sets backdropFilter: none on both desktop and mobile while collapsed card keeps blur', () => {
+    it('open WidgetContainer uses Tahoe frosted glass on desktop and respects mobile/collapsed blur invariants', () => {
       // Desktop open
       const { unmount } = render(
         <WidgetContainer id="tasks">
@@ -221,7 +221,7 @@ describe('Mục 3 Polish Invariants — Copy, Liquid Glass Boundary, Focus Visib
         </WidgetContainer>
       );
       const desktopBox = screen.getByTestId('widget-container-tasks');
-      expect(desktopBox.style.backdropFilter).toBe('none');
+      expect(desktopBox.style.backdropFilter).toContain('blur(');
       unmount();
 
       // Mobile open

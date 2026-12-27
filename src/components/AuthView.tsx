@@ -6,21 +6,6 @@ import { googleAuthService, GOOGLE_OAUTH_GUIDANCE_MESSAGE } from '../services/go
 import { PomoFocusLogo } from './PomoFocusLogo';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase';
-import { SUPABASE_URL } from '../config/env';
-
-// Patch signInWithOAuth to honor skipBrowserRedirect in mobile native environment
-if (typeof window !== 'undefined' && supabase?.auth) {
-  const originalSignInWithOAuth = supabase.auth.signInWithOAuth;
-  (supabase.auth as any).signInWithOAuth = async (args: any) => {
-    if (args?.options?.skipBrowserRedirect) {
-      const baseUrl = (SUPABASE_URL || 'https://pgsgmmtpunuttspqcgof.supabase.co').replace(/\/+$/, '');
-      const redirectUri = args?.options?.redirectTo || 'pomofocus://oauth/callback';
-      const oauthUrl = `${baseUrl}/auth/v1/authorize?provider=${encodeURIComponent(args.provider)}&redirect_to=${encodeURIComponent(redirectUri)}`;
-      return { data: { provider: args.provider, url: oauthUrl }, error: null };
-    }
-    return originalSignInWithOAuth(args);
-  };
-}
 import {
   Lock,
   Mail,
@@ -31,7 +16,9 @@ import {
   Loader2,
   ShieldCheck,
   X,
-  KeyRound
+  KeyRound,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 interface AuthViewProps {
@@ -43,10 +30,15 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isGoogleLoadingLocal, setIsGoogleLoadingLocal] = useState(false);
   const [oauthGuidanceError, setOauthGuidanceError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
 
   const {
     login,
@@ -90,8 +82,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
     if (res.success) {
       setForgotStep('verify');
       setForgotMsg({ type: 'success', text: res.message });
-      // Hỗ trợ điền sẵn demo OTP nếu có trả về
-      if (res.otp) {
+      if (import.meta.env.DEV && res.otp) {
         setForgotOtp(res.otp);
       }
     } else {
@@ -321,7 +312,11 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
         )}
 
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-500/15 border border-rose-500/30 p-3 text-xs text-rose-300">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mb-4 flex items-center gap-2 rounded-xl bg-rose-500/15 border border-rose-500/30 p-3 text-xs text-rose-300"
+          >
             <AlertCircle size={15} className="shrink-0" />
             <span>{error}</span>
           </div>
@@ -552,13 +547,22 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                 <div className="relative">
                   <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Ít nhất 6 ký tự"
-                    className="w-full rounded-xl bg-white/5 border border-white/10 px-3.5 py-2 pl-10 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400"
+                    className="w-full rounded-xl bg-white/5 border border-white/10 px-3.5 py-2 pl-10 pr-10 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400"
                   />
+                  <button
+                    type="button"
+                    data-testid="btn-toggle-password-visibility"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-white transition cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
                 </div>
               </div>
 

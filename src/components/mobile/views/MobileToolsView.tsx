@@ -10,12 +10,13 @@ import {
   User,
   Crown,
   ChevronRight,
+  Shield,
 } from 'lucide-react';
 import { useRouter } from '../../../services/router';
 import { useAudioStore } from '../../../stores/useAudioStore';
 import { useAiStore } from '../../../stores/useAiStore';
 import { useAuthStore } from '../../../stores/useAuthStore';
-import { hasVipAccess } from '../../../services/authService';
+import { hasVipAccess, isOwnerEmail, isAdminUser } from '../../../config/roles';
 
 export interface MobileToolsViewProps {
   onOpenNotes: () => void;
@@ -35,7 +36,12 @@ export function MobileToolsView({
   const activeAudioCount = tracks.filter((t) => t.isPlaying).length;
   const aiCredits = useAiStore((s) => s.aiCreditsBalance);
   const user = useAuthStore((s) => s.user);
-  const isVip = hasVipAccess(user);
+  const isAdminStore = useAuthStore((s) => s.isAdmin);
+  const isOwnerStore = useAuthStore((s) => s.isOwner);
+  const isOwnerOrAdmin = Boolean(
+    user && (isAdminStore || isOwnerStore || isAdminUser(user) || isOwnerEmail(user.email))
+  );
+  const isVip = Boolean(user && (hasVipAccess(user) || isOwnerOrAdmin));
 
   const coreTools = [
     {
@@ -103,9 +109,12 @@ export function MobileToolsView({
           <p className="text-xs text-zinc-400">Truy cập nhanh công cụ tập trung</p>
         </div>
         {isVip && (
-          <span className="px-2.5 py-1 rounded-full bg-[#60A5FA]/15 border border-[#60A5FA]/35 text-[#60A5FA] text-[11px] font-semibold flex items-center gap-1">
+          <span
+            data-testid="mobile-tools-vip-badge"
+            className="px-2.5 py-1 rounded-full bg-[#60A5FA]/15 border border-[#60A5FA]/35 text-[#60A5FA] text-[11px] font-semibold flex items-center gap-1"
+          >
             <Crown size={12} />
-            <span>PRO</span>
+            <span>{isOwnerOrAdmin ? 'Founder VIP' : 'PRO'}</span>
           </span>
         )}
       </div>
@@ -144,8 +153,11 @@ export function MobileToolsView({
             <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white">
               <Sparkles size={18} />
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-mono">
-              {aiCredits} ⚡
+            <span
+              data-testid="bento-ai-credits-badge"
+              className="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-mono"
+            >
+              {isOwnerOrAdmin ? 'Credits ∞' : `${aiCredits} ⚡`}
             </span>
           </div>
           <div className="mt-3">
@@ -174,7 +186,32 @@ export function MobileToolsView({
         ))}
       </div>
 
-      {/* Bento Row 3: Hồ sơ & Gói PRO */}
+      {/* Bento Row 3: Admin Console (Strictly Owners/Admins only, excluding VIP_FRIEND_EMAILS) */}
+      {isOwnerOrAdmin && (
+        <button
+          type="button"
+          data-testid="bento-admin-btn"
+          onClick={() => router.navigate('/admin')}
+          className="w-full pomo-glass rounded-2xl px-4 py-3.5 min-h-[56px] border border-[#60A5FA]/25 bg-[#60A5FA]/[0.06] flex items-center justify-between text-left active:scale-[0.98] transition-transform touch-manipulation cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#60A5FA]/15 border border-[#60A5FA]/30 flex items-center justify-center text-[#60A5FA] shrink-0">
+              <Shield size={18} />
+            </span>
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold text-white truncate">
+                Quản trị hệ thống (/admin)
+              </span>
+              <span className="block text-[11px] text-zinc-400 truncate">
+                Người dùng, thanh toán, phòng học & nhật ký
+              </span>
+            </div>
+          </div>
+          <ChevronRight size={18} className="text-[#60A5FA] shrink-0" />
+        </button>
+      )}
+
+      {/* Bento Row 4: Hồ sơ & Gói PRO */}
       <button
         type="button"
         data-testid="bento-profile-btn"

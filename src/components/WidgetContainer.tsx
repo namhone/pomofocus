@@ -32,6 +32,8 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   const hasImage = useBackgroundStore(state => state.activePresetId === 'custom' || state.presets.find(preset => preset.id === state.activePresetId)?.category !== 'solid');
   const displayTitle = CANONICAL_WIDGET_TITLES[id] || widget?.title || '';
   const isMobile = useLayoutStore((state) => state.isMobile);
+  const isHeaderExpanded = useLayoutStore((state) => state.isHeaderExpanded);
+  const minDesktopY = isHeaderExpanded ? 64 : 8;
   const isEcoMode = useLayoutStore((state) => state.isEcoMode);
   const density = useLayoutStore((state) => state.density);
   const isLayoutEditMode = useLayoutStore((state) => state.isLayoutEditMode);
@@ -104,6 +106,9 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   }
   if (id === 'notes' && aiOpen && !isCompact && widget) {
     widget = notesBesideDrawer(widget, widgets, windowWidth, window.innerHeight);
+  }
+  if (!isCompact && widget && widget.y < minDesktopY) {
+    widget = { ...widget, y: minDesktopY };
   }
 
   const [isDragging, setIsDragging] = useState(false);
@@ -210,7 +215,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
     const maxY = Math.max(0, window.innerHeight - height);
 
     let targetX = Math.max(0, Math.min(nextX, maxX));
-    let targetY = Math.max(8, Math.min(nextY, maxY));
+    let targetY = Math.max(minDesktopY, Math.min(nextY, maxY));
 
     if (snapEnabled && !widget.isMiniPill) {
       // 16px Grid snapping
@@ -239,7 +244,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       }
 
       targetX = Math.max(0, Math.min(snappedX, maxX));
-      targetY = Math.max(8, Math.min(snappedY, maxY));
+      targetY = Math.max(minDesktopY, Math.min(snappedY, maxY));
     }
 
     updateWidgetPosition(id, targetX, targetY, false);
@@ -303,7 +308,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       const maxH = id === 'timer' ? 520 : (currentWidget.maxHeight ?? 900);
 
       const screenMaxW = Math.max(minW, window.innerWidth - (west ? 16 : start.startX) - 16);
-      const screenMaxH = Math.max(minH, window.innerHeight - (north ? 72 : start.startY) - 88);
+      const screenMaxH = Math.max(minH, window.innerHeight - (north ? Math.max(72, minDesktopY) : start.startY) - 88);
 
       const effectiveMaxW = Math.min(maxW, screenMaxW);
       const effectiveMaxH = Math.min(maxH, screenMaxH);
@@ -314,7 +319,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         height = Math.max(minH, Math.min(Math.round(width * (9 / 16)), effectiveMaxH));
       }
       const x = west ? start.startX + start.startW - width : start.startX;
-      const y = north ? start.startY + start.startH - height : start.startY;
+      const y = north ? Math.max(minDesktopY, start.startY + start.startH - height) : start.startY;
 
       updateWidgetSize(id, width, height, false);
       updateWidgetPosition(id, x, y, false);
@@ -719,7 +724,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               e.stopPropagation();
               toggleCollapseWidget(id);
             }}
-            className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 sm:w-6 sm:h-6 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             title={isCollapsed ? 'Mở rộng cửa sổ' : 'Thu nhỏ cửa sổ'}
             aria-label={isCollapsed ? 'Mở rộng cửa sổ' : 'Thu nhỏ cửa sổ'}
           >
@@ -729,7 +734,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
             type="button"
             data-testid={`close-widget-${id}`}
             onClick={() => closeWidget(id)}
-            className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 sm:w-6 sm:h-6 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             title={`Đóng ${displayTitle}`}
             aria-label={`Đóng ${displayTitle}`}
           >

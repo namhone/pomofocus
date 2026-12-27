@@ -7,6 +7,7 @@ const VALID_STATIC_ROUTES = new Set([
   '',
   '/',
   '/app',
+  '/admin',
   '/landing',
   '/download',
   '/downloads',

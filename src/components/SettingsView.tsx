@@ -5,12 +5,10 @@ import { useTimerStore } from '../stores/useTimerStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import { useAuthStore } from '../stores/useAuthStore';
-import { studyRoomService } from '../services/studyRoomService';
-import { AdminCouponManager } from './AdminCouponManager';
+import { userSettingsService } from '../services/userSettingsService';
 import { ChimeSoundType } from '../types/audio';
 import { ALARM_CHIMES } from '../data/alarmSounds';
-import { PlatformHeader } from './PlatformHeader';
-import { SharedFooter } from './SharedFooter';
+import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
 import { CONSENT_STORAGE_KEY } from './CookieConsentBanner';
 import {
   Settings,
@@ -21,7 +19,6 @@ import {
   Check,
   CheckCircle2,
   Shield,
-  RefreshCw,
   User,
   CreditCard,
   Database,
@@ -45,9 +42,14 @@ export const SettingsView: React.FC = () => {
   const selectedChime = useAudioStore((s) => s.settings.selectedChime);
   const setSelectedChime = useAudioStore((s) => s.setSelectedChime);
 
-  const isOwner = useAuthStore((s) => s.isOwner);
-  const isAdmin = useAuthStore((s) => s.isAdmin);
   const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  const syncSettingsCloud = () => {
+    if (isAuthenticated && user?.id && user.id !== 'guest') {
+      userSettingsService.saveSettings(user.id).catch(() => {});
+    }
+  };
 
   // Consent & Privacy state (BUG-75)
   const [consentStatus, setConsentStatus] = useState<string | null>(() => {
@@ -86,33 +88,33 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const handlePurgeZombieSessions = () => {
-    const res = studyRoomService.purgeZombieSessions();
-    showToast(`Đã dọn dẹp ${res.purgedParticipants} phiên người dùng ảo và làm sạch ${res.purgedRooms.length} phòng học! 🧹`);
-  };
-
   const handlePomodoroChange = (val: number) => {
     updateTimerSettings({ pomodoroMinutes: Math.max(1, Math.min(120, val)) });
+    syncSettingsCloud();
     showToast('Đã lưu thời gian Pomodoro');
   };
 
   const handleShortBreakChange = (val: number) => {
     updateTimerSettings({ shortBreakMinutes: Math.max(1, Math.min(60, val)) });
+    syncSettingsCloud();
     showToast('Đã lưu thời gian nghỉ ngắn');
   };
 
   const handleLongBreakChange = (val: number) => {
     updateTimerSettings({ longBreakMinutes: Math.max(1, Math.min(90, val)) });
+    syncSettingsCloud();
     showToast('Đã lưu thời gian nghỉ dài');
   };
 
   const handleRoundsChange = (val: number) => {
     updateTimerSettings({ roundsBeforeLongBreak: Math.max(1, Math.min(12, val)) });
+    syncSettingsCloud();
     showToast('Đã lưu chu kỳ nghỉ dài');
   };
 
   const handleToggleAutoTransition = () => {
     updateTimerSettings({ autoTransition: !timerSettings.autoTransition });
+    syncSettingsCloud();
     showToast(
       timerSettings.autoTransition
         ? 'Đã tắt tự động chuyển hiệp'
@@ -122,6 +124,7 @@ export const SettingsView: React.FC = () => {
 
   const handleResetLayout = () => {
     resetLayout();
+    syncSettingsCloud();
     showToast('Đã đặt lại bố cục cửa sổ mặc định');
   };
 
@@ -131,13 +134,17 @@ export const SettingsView: React.FC = () => {
   }));
 
   return (
-    <div
-      data-testid="settings-view"
-      className="satellite-content min-h-screen w-full bg-[#0B1120] text-[#ECEFF4] font-sans antialiased flex flex-col selection:bg-[#60A5FA]/30 selection:text-[#ECEFF4] select-none"
+    <MobileSubViewLayout
+      title="Cài đặt hệ thống & trải nghiệm"
+      subtitle="Chu kỳ Pomodoro, âm thanh & giao diện"
+      onBack={() => router.navigate('/app')}
+      className="selection:bg-[#60A5FA]/30 selection:text-[#ECEFF4] select-none"
+      contentClassName="pb-28"
     >
-      <PlatformHeader />
-
-      <main className="flex-1 w-full max-w-4xl mx-auto p-4 sm:p-8 md:p-12 space-y-8">
+      <div
+        data-testid="settings-view"
+        className="satellite-content w-full max-w-4xl mx-auto p-4 sm:p-8 md:p-12 space-y-8"
+      >
         {/* Sub-nav Tabs: Hồ Sơ | Bảo Mật | Gói Cước | Quyền Riêng Tư */}
         <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
           <div className="flex items-center gap-1.5 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-xs overflow-x-auto scrollbar-none">
@@ -287,7 +294,7 @@ export const SettingsView: React.FC = () => {
               aria-label="Tự động chuyển hiệp mới" aria-pressed={timerSettings.autoTransition} data-testid="toggle-auto-transition"
               onClick={handleToggleAutoTransition}
               className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-                timerSettings.autoTransition ? 'bg-zinc-700' : 'bg-zinc-700'
+                timerSettings.autoTransition ? 'bg-[#60A5FA]' : 'bg-zinc-700'
               }`}
             >
               <span
@@ -318,7 +325,10 @@ export const SettingsView: React.FC = () => {
                 max={1}
                 step={0.05}
                 value={masterVolume}
-                onChange={(e) => setMasterVolume(Number(e.target.value))}
+                onChange={(e) => {
+                  setMasterVolume(Number(e.target.value));
+                  syncSettingsCloud();
+                }}
                 className="w-full accent-white cursor-pointer"
               />
             </div>
@@ -400,11 +410,12 @@ export const SettingsView: React.FC = () => {
                 data-testid="setting-toggle-eco-mode"
                 onClick={() => {
                   setEcoMode(!isEcoMode);
+                  syncSettingsCloud();
                   showToast(isEcoMode ? 'Đã tắt Chế độ Eco' : 'Đã bật Chế độ Eco siêu nhẹ');
                 }}
                 className={`px-4 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap self-start sm:self-auto ${
                   isEcoMode
-                    ? 'border-zinc-500 bg-zinc-700/20 text-zinc-300'
+                    ? 'border-[#60A5FA] bg-[#60A5FA]/15 text-[#93C5FD]'
                     : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
                 }`}
               >
@@ -505,45 +516,7 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {/* Section 5: Owner Super-Powers & Coupon Management */}
-        {(isOwner || isAdmin || user?.role === 'admin' || user?.role === 'founder' || (user as any)?.app_metadata?.role === 'admin') && (
-          <div data-testid="section-owner-superpowers" className="p-5 sm:p-7 rounded-2xl border border-zinc-500/40 bg-zinc-950/20 space-y-6 shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-500/30">
-              <div className="flex items-center gap-2.5">
-                <Shield size={20} className="text-zinc-300 shrink-0" />
-                <div>
-                  <h2 className="text-base font-bold text-white flex items-center gap-2">
-                    <span>Quản trị hệ thống &amp; kho coupon</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-700/30 text-zinc-300 border border-zinc-500/40">
-                      Công cụ quản trị
-                    </span>
-                  </h2>
-                  <p className="text-[11px] text-zinc-400">
-                    Đặc quyền tối cao của chủ sở hữu: dọn dẹp phòng trống và tạo mã ưu đãi cho học viên.
-                  </p>
-                </div>
-              </div>
-
-              {/* Purge Zombie Sessions Button */}
-              <button
-                type="button"
-                data-testid="btn-purge-zombie"
-                onClick={handlePurgeZombieSessions}
-                className="px-3.5 py-2 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-lg shadow-zinc-500/20 self-start sm:self-auto shrink-0"
-              >
-                <RefreshCw size={13} />
-                <span>Dọn dẹp phiên zombie</span>
-              </button>
-            </div>
-
-            {/* Dynamic Cloud Coupon Engine dành cho Founder */}
-            <AdminCouponManager />
-          </div>
-        )}
-      </main>
-
-      <SharedFooter />
-    </div>
+      </div>
+    </MobileSubViewLayout>
   );
 };

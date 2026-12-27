@@ -14,12 +14,15 @@ import {
   Zap,
   Settings,
   X,
-  User
+  User,
+  Video,
+  Shield
 } from 'lucide-react';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useAiStore } from '../stores/useAiStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { getEffectiveAvatarUrl, generateInitialsAvatarSvg } from '../services/authService';
+import { hasVipAccess, isOwnerEmail, isAdminUser } from '../config/roles';
 import { useRouter } from '../services/router';
 
 interface MobileMoreDrawerProps {
@@ -34,12 +37,17 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
   onOpenQuickSettings
 }) => {
   const router = useRouter();
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, isAdmin: isAdminStore, isOwner: isOwnerStore } = useAuthStore();
   const navigateMobileWidget = useLayoutStore((s) => s.navigateMobileWidget);
   const toggleZenMode = useLayoutStore((s) => s.toggleZenMode);
   const isZenMode = useLayoutStore((s) => s.isZenMode);
   const isEcoMode = useLayoutStore((s) => s.isEcoMode);
   const openTopupModal = useAiStore((s) => s.openTopupModal);
+
+  const isOwnerOrAdmin = Boolean(
+    user && (isAdminStore || isOwnerStore || isAdminUser(user) || isOwnerEmail(user.email))
+  );
+  const isVip = Boolean(user && (hasVipAccess(user) || isOwnerOrAdmin));
 
   const touchStartY = useRef<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -107,7 +115,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
         onTouchEnd={handleTouchEnd}
         className={`fixed bottom-0 left-0 right-0 z-[60] max-h-[85vh] overflow-y-auto rounded-t-3xl border-t border-zinc-800 ${
           isEcoMode ? 'bg-[#101319]' : 'bg-zinc-950/95 backdrop-blur-xl'
-        } p-5 pb-8 shadow-2xl transition-all duration-300 ease-out transform ${
+        } p-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pb-safe shadow-2xl transition-all duration-300 ease-out transform ${
           isOpen
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-full opacity-0 pointer-events-none'
@@ -204,7 +212,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
             <div className="text-[11px] font-semibold text-zinc-400 normal-case tracking-wider mb-2 px-1">
               Kế hoạch & học tập
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <button
                 type="button"
                 data-testid="more-item-notes"
@@ -212,12 +220,12 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
                   navigateMobileWidget('notes');
                   onClose();
                 }}
-                className="flex flex-col items-center justify-center p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
+                className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-zinc-700/10 text-zinc-300 mb-2 group-hover:bg-zinc-700/20 transition">
-                  <FileText size={18} />
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-zinc-700/10 text-zinc-300 mb-1.5 group-hover:bg-zinc-700/20 transition">
+                  <FileText size={16} />
                 </div>
-                <span className="text-[11px] font-medium text-zinc-200 group-hover:text-white leading-tight">
+                <span className="text-[10px] font-medium text-zinc-200 group-hover:text-white leading-tight">
                   Ghi chú nhanh
                 </span>
               </button>
@@ -229,12 +237,12 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
                   navigateMobileWidget('calendar');
                   onClose();
                 }}
-                className="flex flex-col items-center justify-center p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
+                className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-zinc-700/10 text-zinc-300 mb-2 group-hover:bg-zinc-700/20 transition">
-                  <Calendar size={18} />
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-zinc-700/10 text-zinc-300 mb-1.5 group-hover:bg-zinc-700/20 transition">
+                  <Calendar size={16} />
                 </div>
-                <span className="text-[11px] font-medium text-zinc-200 group-hover:text-white leading-tight">
+                <span className="text-[10px] font-medium text-zinc-200 group-hover:text-white leading-tight">
                   Lịch
                 </span>
               </button>
@@ -246,13 +254,30 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
                   router.navigate('/dashboard');
                   onClose();
                 }}
-                className="flex flex-col items-center justify-center p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
+                className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-zinc-700/10 text-zinc-300 mb-2 group-hover:bg-zinc-700/20 transition">
-                  <BarChart3 size={18} />
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-zinc-700/10 text-zinc-300 mb-1.5 group-hover:bg-zinc-700/20 transition">
+                  <BarChart3 size={16} />
                 </div>
-                <span className="text-[11px] font-medium text-zinc-200 group-hover:text-white leading-tight">
+                <span className="text-[10px] font-medium text-zinc-200 group-hover:text-white leading-tight">
                   Thống kê
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="more-item-rooms"
+                onClick={() => {
+                  router.navigate('/rooms');
+                  onClose();
+                }}
+                className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-95 border border-white/[0.06] transition text-center cursor-pointer group"
+              >
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#60A5FA]/10 text-[#60A5FA] mb-1.5 group-hover:bg-[#60A5FA]/20 transition">
+                  <Video size={16} />
+                </div>
+                <span className="text-[10px] font-medium text-zinc-200 group-hover:text-white leading-tight">
+                  Phòng học
                 </span>
               </button>
             </div>
@@ -342,7 +367,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
             <div className="text-[11px] font-semibold text-zinc-400 normal-case tracking-wider mb-2 px-1">
               Hệ thống & tài khoản
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className={`grid gap-2 ${isOwnerOrAdmin ? 'grid-cols-4' : 'grid-cols-3'}`}>
               <button
                 type="button"
                 data-testid="more-item-vip"
@@ -356,7 +381,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
                   <Crown size={18} />
                 </div>
                 <span className="text-[11px] font-medium text-zinc-200 group-hover:text-white leading-tight">
-                  Quyền lợi VIP
+                  {isOwnerOrAdmin ? 'Gói Founder' : isVip ? 'Gói PRO' : 'Quyền lợi VIP'}
                 </span>
               </button>
 
@@ -373,7 +398,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
                   <Zap size={18} />
                 </div>
                 <span className="text-[11px] font-medium text-zinc-200 group-hover:text-white leading-tight">
-                  Nạp AI Credits
+                  {isOwnerOrAdmin ? 'Credits ∞' : 'Nạp AI Credits'}
                 </span>
               </button>
 
@@ -393,6 +418,25 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
                   Cài đặt chung
                 </span>
               </button>
+
+              {isOwnerOrAdmin && (
+                <button
+                  type="button"
+                  data-testid="more-item-admin"
+                  onClick={() => {
+                    router.navigate('/admin');
+                    onClose();
+                  }}
+                  className="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#60A5FA]/[0.08] hover:bg-[#60A5FA]/[0.15] active:scale-95 border border-[#60A5FA]/25 transition text-center cursor-pointer group"
+                >
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#60A5FA]/15 text-[#60A5FA] mb-2 transition">
+                    <Shield size={18} />
+                  </div>
+                  <span className="text-[11px] font-medium text-zinc-100 leading-tight">
+                    Quản trị
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>

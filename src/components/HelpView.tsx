@@ -9,7 +9,8 @@ import {
   Clock,
   ChevronDown,
   ChevronUp,
-  BookOpen
+  BookOpen,
+  ArrowRight
 } from 'lucide-react';
 
 const SHORTCUTS = [
@@ -21,26 +22,36 @@ const SHORTCUTS = [
   { key: 'Esc', desc: 'Đóng cửa sổ hoặc thoát zen mode' }
 ];
 
-const FAQS = [
+const FAQS: Array<{ q: string; a: string; linkLabel?: string; linkPath?: string }> = [
   {
     q: 'Dữ liệu công việc và thời gian Pomodoro của tôi được lưu ở đâu?',
-    a: 'Dữ liệu học tập của bạn được lưu an toàn trên máy và tự động đồng bộ khi có mạng.'
+    a: 'Dữ liệu học tập của bạn được lưu an toàn trên thiết bị để dùng ngoại tuyến và tự động đồng bộ đám mây Supabase khi bạn đăng nhập.',
+    linkLabel: 'Quản lý & xuất dữ liệu (/privacy-data)',
+    linkPath: '/privacy-data'
   },
   {
     q: 'Gói Free và PRO khác nhau như thế nào?',
-    a: 'Trong giai đoạn Demo Beta hiện tại, tài khoản mới đăng ký qua Email hoặc Google được tự động kích hoạt 3 năm PRO miễn phí. Giá và quyền lợi hiện hành được công bố tại trang /billing.'
+    a: 'Tài khoản mới đăng ký bắt đầu ở gói Free (không tự động cấp PRO), gồm đồng hồ Pomodoro, ghi chú, công việc, phòng học công khai và 50⚡ AI Credits. Gói PRO mở khóa kho hình nền tinh tuyển, phòng học riêng không giới hạn và hạn mức AI Credits cao hơn tại trang /billing.',
+    linkLabel: 'Xem bảng giá & nâng cấp (/billing)',
+    linkPath: '/billing'
   },
   {
     q: 'Tôi có thể tải lên video hoặc hình nền cá nhân không?',
-    a: 'Có. Khi kích hoạt gói PRO hoặc gói trọn đời, bạn có thể mở widget "Không gian", chọn thẻ "Cá nhân" và tải lên video MP4/WebM hoặc ảnh nền yêu thích của riêng bạn.'
+    a: 'Có. Khi kích hoạt gói PRO hoặc gói trọn đời, bạn có thể mở widget "Không gian", chọn thẻ "Cá nhân" và tải lên video MP4/WebM hoặc ảnh nền yêu thích của riêng bạn.',
+    linkLabel: 'Xem quyền lợi PRO (/billing)',
+    linkPath: '/billing'
   },
   {
     q: 'Làm sao để học nhóm cùng bạn bè?',
-    a: 'Bạn nhấn vào mục "Phòng học" trên thanh tiêu đề, sau đó sao chép đường link phòng (ví dụ: /rooms/a1b2-c3d4-e5f6) gửi cho bạn bè để cùng vào phòng và đồng bộ nhịp tập trung.'
+    a: 'Bạn nhấn vào mục "Phòng học" trên thanh tiêu đề, sau đó sao chép đường link phòng (ví dụ: /rooms/a1b2-c3d4-e5f6) gửi cho bạn bè để cùng vào phòng và đồng bộ nhịp tập trung.',
+    linkLabel: 'Mở sảnh phòng học (/rooms)',
+    linkPath: '/rooms'
   },
   {
-    q: 'Làm thế nào để xuất dữ liệu sao lưu?',
-    a: 'Vào trang "Hồ sơ" -> chọn "Dữ liệu" (hoặc truy cập /privacy-data) và nhấn "Xuất tệp JSON". Tệp tin JSON chuẩn sẽ được tải trực tiếp về máy tính của bạn.'
+    q: 'Làm thế nào để xuất dữ liệu sao lưu hoặc liên hệ hỗ trợ?',
+    a: 'Vào trang "Hồ sơ" -> chọn "Dữ liệu" (hoặc truy cập /privacy-data) và nhấn "Xuất tệp JSON". Nếu cần hỗ trợ kỹ thuật, hãy gửi tin nhắn qua cổng liên hệ.',
+    linkLabel: 'Xuất dữ liệu (/privacy-data)',
+    linkPath: '/privacy-data'
   }
 ];
 
@@ -173,12 +184,60 @@ export const HelpView: React.FC = () => {
                   )}
                 </button>
                 {openFaq === idx && (
-                  <div className="px-3.5 pb-3.5 text-zinc-400 text-[11px] leading-relaxed border-t border-zinc-800/80 pt-2.5">
-                    {faq.a}
+                  <div className="px-3.5 pb-3.5 text-zinc-400 text-[11px] leading-relaxed border-t border-zinc-800/80 pt-2.5 space-y-2">
+                    <p>{faq.a}</p>
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      {faq.linkPath && faq.linkLabel && (
+                        <button
+                          type="button"
+                          onClick={() => router.navigate(faq.linkPath!)}
+                          className="text-[#93C5FD] hover:text-white underline underline-offset-4 font-medium cursor-pointer"
+                        >
+                          {faq.linkLabel} →
+                        </button>
+                      )}
+                      {idx === FAQS.length - 1 && (
+                        <button
+                          type="button"
+                          onClick={() => router.navigate('/contact')}
+                          className="text-zinc-300 hover:text-white underline underline-offset-4 font-medium cursor-pointer"
+                        >
+                          Liên hệ hỗ trợ (/contact) →
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Bottom Workspace CTA */}
+        <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-900/40 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="space-y-1 text-center sm:text-left">
+            <h2 className="text-sm font-semibold text-white">Sẵn sàng bắt đầu phiên tập trung?</h2>
+            <p className="text-xs text-zinc-400">
+              Quay lại không gian làm việc hoặc liên hệ đội ngũ nếu bạn cần hỗ trợ thêm.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => router.navigate('/contact')}
+              className="min-h-[44px] px-4 py-2 rounded-full border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition cursor-pointer"
+            >
+              Liên hệ hỗ trợ
+            </button>
+            <button
+              type="button"
+              data-testid="help-open-workspace-btn"
+              onClick={() => router.navigate('/app')}
+              className="min-h-[44px] px-5 py-2 rounded-full bg-white hover:bg-zinc-200 text-[#09090b] font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>Mở Workspace</span>
+              <ArrowRight size={14} />
+            </button>
           </div>
         </div>
       </div>

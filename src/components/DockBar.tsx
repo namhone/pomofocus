@@ -44,6 +44,10 @@ export const DockBar: React.FC = () => {
   const density = useLayoutStore((state) => state.density);
   const toggleDensity = useLayoutStore((state) => state.toggleDensity);
   const toggleWidget = useLayoutStore((state) => state.toggleWidget);
+  const openWidget = useLayoutStore((state) => state.openWidget);
+  const closeWidget = useLayoutStore((state) => state.closeWidget);
+  const spacesActiveTab = useLayoutStore((state) => state.spacesActiveTab);
+  const setSpacesActiveTab = useLayoutStore((state) => state.setSpacesActiveTab);
   const toggleZenMode = useLayoutStore((state) => state.toggleZenMode);
   const resetLayout = useLayoutStore((state) => state.resetLayout);
   const dockPosition = useLayoutStore((state) => state.dockPosition);
@@ -221,6 +225,23 @@ export const DockBar: React.FC = () => {
     }
   ];
 
+  const handleSpacesTabLaunch = (targetTab: 'wallpapers' | 'audio') => {
+    if (spacesOpen && spacesActiveTab === targetTab) {
+      closeWidget('spaces');
+      return;
+    }
+    if (soundsOpen) {
+      closeWidget('sounds');
+    }
+    setSpacesActiveTab(targetTab);
+    if (!spacesOpen) {
+      openWidget('spaces');
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pomofocus:spaces-tab', { detail: { tab: targetTab } }));
+    }
+  };
+
   const renderDockButton = ({
     id,
     label,
@@ -232,13 +253,29 @@ export const DockBar: React.FC = () => {
     icon: React.ReactNode;
     testId: string;
   }) => {
-    const isOpen = openStates[id];
+    const isOpen =
+      id === 'spaces'
+        ? spacesOpen && spacesActiveTab === 'wallpapers'
+        : id === 'sounds'
+        ? spacesOpen && spacesActiveTab === 'audio'
+        : openStates[id];
+    const handleClick = () => {
+      if (id === 'spaces') {
+        handleSpacesTabLaunch('wallpapers');
+        return;
+      }
+      if (id === 'sounds') {
+        handleSpacesTabLaunch('audio');
+        return;
+      }
+      toggleWidget(id);
+    };
     return (
       <button
         key={id}
         type="button"
         data-testid={testId}
-        onClick={() => toggleWidget(id)}
+        onClick={handleClick}
         className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1.32,0.36,1)] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
           isOpen
             ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
@@ -290,7 +327,7 @@ export const DockBar: React.FC = () => {
           scheduleHide();
         }
       }}
-      className={`fixed z-30 flex max-h-[90vh] max-w-[95vw] items-center overflow-visible border dock lg-interactive-overflow ${
+      className={`fixed z-20 flex max-h-[90vh] max-w-[95vw] items-center overflow-visible border dock lg-interactive-overflow ${
         isEcoMode
           ? 'liquid-eco border-zinc-800 bg-[#0c0c0e] shadow-2xl'
           : 'border-white/[0.14]'

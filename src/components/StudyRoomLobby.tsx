@@ -11,7 +11,8 @@ import {
   ROOM_CATEGORIES,
   StudyRoom
 } from '../services/studyRoomService';
-import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess } from '../services/authService';
+import { authService, isOwnerEmail } from '../services/authService';
+import { hasVipAccess } from '../config/roles';
 import { supabase } from '../lib/supabase';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
 import { copyToClipboard } from '../utils/clipboard';
@@ -38,9 +39,7 @@ export const StudyRoomLobby: React.FC = () => {
   const isEcoMode = useLayoutStore(state => state.isEcoMode);
   const router = useRouter();
   const { user: storeUser } = useAuthStore();
-  const user = storeUser || (typeof window !== 'undefined' && window.localStorage
-    ? JSON.parse(localStorage.getItem('pomodoro_study_auth_session') || 'null')
-    : null);
+  const user = storeUser || authService.getCurrentSession();
   const [roomTitle, setRoomTitle] = useState('');
   const [roomSlug, setRoomSlug] = useState('');
   const [inputCode, setInputCode] = useState('');
@@ -134,18 +133,7 @@ export const StudyRoomLobby: React.FC = () => {
     (r) => r.status === 'active' && !r.roomId.startsWith('pod-free-')
   );
 
-  const isProUser = Boolean(
-    user && (
-      hasVipAccess(user) || isOwnerEmail(user.email) ||
-      isLadyBoss(user.email) ||
-      isVipFriend(user.email) ||
-      user.plan === 'pro' ||
-      user.plan === 'pro_beta' ||
-      user.plan === 'pro_lifetime' ||
-      (user as { isPro?: boolean }).isPro ||
-      (user as { isLifetime?: boolean }).isLifetime
-    )
-  );
+  const isProUser = Boolean(user && hasVipAccess(user));
 
   const submittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

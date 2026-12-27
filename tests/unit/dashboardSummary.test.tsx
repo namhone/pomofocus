@@ -5,7 +5,17 @@ import { DashboardView, computeTrendChartData } from '../../src/components/Dashb
 import type { FocusSessionRecord } from '../../src/types/timer';
 
 const mocks = vi.hoisted(() => ({ sessions: vi.fn(), tasks: vi.fn(), navigate: vi.fn() }));
-vi.mock('../../src/db', () => ({ db: { focus_sessions: { toArray: mocks.sessions }, tasks: { toArray: mocks.tasks } } }));
+vi.mock('../../src/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/db')>();
+  return {
+    ...actual,
+    db: {
+      ...actual.db,
+      focus_sessions: { ...actual.db.focus_sessions, toArray: mocks.sessions },
+      tasks: { ...actual.db.tasks, toArray: mocks.tasks }
+    }
+  };
+});
 vi.mock('../../src/services/router', () => ({ useRouter: () => ({ navigate: mocks.navigate }) }));
 vi.mock('../../src/components/mobile/MobileSubViewLayout', () => ({
   MobileSubViewLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>

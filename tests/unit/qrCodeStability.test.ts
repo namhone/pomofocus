@@ -45,9 +45,25 @@ describe('QR Code Stability & Zero-Flicker Architectural Guarantees', () => {
   });
 
   it('2. create-payment API honors client-provided orderId to prevent memo swapping and QR reloads', async () => {
+    const origUrl = process.env.SUPABASE_URL;
+    const origKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.SUPABASE_URL = 'https://mock-qr.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_service_role_key';
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      if (String(url).includes('/auth/v1/user')) {
+        return {
+          ok: true,
+          json: async () => ({ id: '550e8400-e29b-41d4-a716-446655440000', email: 'user@example.com', app_metadata: {} })
+        } as any;
+      }
+      return { ok: true, json: async () => ({}) } as any;
+    });
+
     const clientOrderId = 'POMO_894123';
     const req: any = {
       method: 'POST',
+      headers: { authorization: 'Bearer test-qr-jwt' },
       body: {
         userId: '550e8400-e29b-41d4-a716-446655440000',
         userEmail: 'user@example.com',
@@ -57,14 +73,22 @@ describe('QR Code Stability & Zero-Flicker Architectural Guarantees', () => {
     };
     const res = createMockResponse();
 
-    await createPaymentHandler(req, res);
+    try {
+      await createPaymentHandler(req, res);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.orderId).toBe(clientOrderId);
-    expect(res.body.memo).toBe(clientOrderId);
-    expect(res.body.payUrl).toContain(clientOrderId);
-    expect(res.body.qrCodeUrl).toContain(clientOrderId);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.orderId).toBe(clientOrderId);
+      expect(res.body.memo).toBe(clientOrderId);
+      expect(res.body.payUrl).toContain(clientOrderId);
+      expect(res.body.qrCodeUrl).toContain(clientOrderId);
+    } finally {
+      fetchSpy.mockRestore();
+      if (origUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = origUrl;
+      if (origKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = origKey;
+    }
   });
 
   it('3. momoService.createOnlinePayment passes orderId to backend maintaining 100% memo identity', async () => {

@@ -139,7 +139,7 @@ describe('Payment Security Audit — 10 Vulnerability & Attack Vectors', () => {
   it('Vector 7: Chiếm đoạt tài khoản qua email khách (Unverified Email Takeover Protection)', async () => {
     // Giả sử có một tài khoản đã đăng ký mật khẩu
     const realUser = await authService.signup('target.vip@corp.com', 'secure_pass_123', 'VIP User');
-    expect(realUser.plan).toBe('pro_beta');
+    expect(realUser.plan).toBe('free');
 
     // Logout để ở trạng thái khách chưa đăng nhập
     authService.logout();

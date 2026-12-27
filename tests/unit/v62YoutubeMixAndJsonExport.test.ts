@@ -82,7 +82,7 @@ describe('PomoFocus v6.2 Ultimate: YouTube Remote Mix, Zero-Error JSON Export, S
       expect(code).toContain('const safeTasks = Array.isArray(tasks) ? tasks : []');
       expect(code).toContain('const safeNotes = Array.isArray(notes) ? notes : []');
       expect(code).toContain('const safeSessions = Array.isArray(sessions) ? sessions : []');
-      expect(code).toContain('version: "6.2"');
+      expect(code).toContain('version: release.version');
       expect(code).toContain('pomofocus-backup-');
       expect(code).toContain('URL.revokeObjectURL');
     });

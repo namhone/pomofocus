@@ -26,6 +26,7 @@ import { useAiStore, AiActionType, AI_CREDIT_COSTS, isOwnerAiUser } from '../sto
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useNoteStore } from '../stores/useNoteStore';
 import { useAuthStore } from '../stores/useAuthStore';
+import { isOwnerEmail, isAdminUser, hasVipAccess } from '../config/roles';
 import { AiChatService, AiAttachmentInfo } from '../services/aiChatService';
 import { AiCodeBlock, FormattedAiMessage } from './AiMessageMarkdown';
 import { copyToClipboard } from '../utils/clipboard';
@@ -36,11 +37,14 @@ export const AiCompanionWidget: React.FC = () => {
   const isOwner = Boolean(
     authIsOwner ||
     isAdmin ||
+    isAdminUser(user) ||
+    isOwnerEmail(user?.email) ||
     user?.role === 'founder' ||
     user?.role === 'admin' ||
     (user as any)?.app_metadata?.role === 'admin' ||
     isOwnerAiUser()
   );
+  const hasVip = isOwner || hasVipAccess(user);
   const {
     isOpen,
     toggleOpen,
@@ -210,7 +214,7 @@ export const AiCompanionWidget: React.FC = () => {
       lower.includes('quiz') ||
       lower.includes('đề thi');
 
-    if (isHighCost && !customText && !attachmentInfo) {
+    if (isHighCost && !customText && !attachmentInfo && !isOwner) {
       const determinedAction: AiActionType =
         lower.includes('trắc nghiệm') || lower.includes('quiz') ? 'quiz' : 'summarize';
       const cost = AI_CREDIT_COSTS[determinedAction];
@@ -235,10 +239,10 @@ export const AiCompanionWidget: React.FC = () => {
 
   return (
     <>
-      {/* Lớp nền mờ tối khi mở AI trên màn hình nhỏ (Backdrop cho < 2xl) */}
+      {/* Lớp nền mờ tối khi mở AI trên màn hình nhỏ (Backdrop cho < lg) */}
       <div
         data-testid="ai-backdrop"
-        className={`fixed inset-0 z-[75] bg-black/50 backdrop-blur-xs transition-opacity duration-300 lg:hidden ${
+        className={`fixed inset-0 z-[35] bg-black/50 backdrop-blur-xs transition-opacity duration-300 lg:hidden ${
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none invisible'
         }`}
         onClick={() => toggleOpen(false)}
@@ -249,7 +253,7 @@ export const AiCompanionWidget: React.FC = () => {
       <div
         data-testid="ai-companion-drawer"
         aria-hidden={!isOpen}
-        className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-[80] w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full bg-[#101319]/[0.97] border-l border-zinc-800 shadow-[-20px_0_50px_rgba(0,0,0,0.6)] flex flex-col will-change-transform transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-40 w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full bg-[#101319]/[0.97] border-l border-zinc-800 shadow-[-20px_0_50px_rgba(0,0,0,0.6)] flex flex-col will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           isOpen
             ? 'translate-x-0 opacity-100 pointer-events-auto'
             : 'translate-x-full opacity-0 pointer-events-none invisible'
@@ -285,7 +289,7 @@ export const AiCompanionWidget: React.FC = () => {
               <span data-testid="ai-credits-badge">
                 {isOwner
                   ? '∞ Vô hạn'
-                  : aiPlan === 'lifetime'
+                  : hasVip || aiPlan === 'lifetime'
                   ? `VIP ${aiCreditsBalance.toLocaleString('vi-VN')}`
                   : `${aiCreditsBalance.toLocaleString('vi-VN')}`}
               </span>
@@ -606,7 +610,7 @@ export const AiCompanionWidget: React.FC = () => {
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p>{error}</p>
-              {aiCreditsBalance <= 0 && (
+              {!isOwner && aiCreditsBalance <= 0 && (
                 <button
                   type="button"
                   data-testid="ai-error-billing-link"
@@ -678,7 +682,7 @@ export const AiCompanionWidget: React.FC = () => {
                 ({(selectedFile.size / 1024).toFixed(0)} KB)
               </span>
               <span className="px-1.5 py-0.2 rounded bg-white/10 text-zinc-200 text-[10px] font-bold">
-                -5 Credits
+                {isOwner ? 'Miễn phí' : '-5 Credits'}
               </span>
             </div>
             <button
@@ -763,7 +767,7 @@ export const AiCompanionWidget: React.FC = () => {
             onChange={(e) => setInputPrompt(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              aiCreditsBalance < 1
+              !isOwner && aiCreditsBalance < 1
                 ? 'Hết AI Credits. Bấm để nạp thêm...'
                 : selectedFile
                 ? `Yêu cầu phân tích "${selectedFile.name}"... (Shift+Enter xuống dòng)`
@@ -792,7 +796,9 @@ export const AiCompanionWidget: React.FC = () => {
         {/* Chân Trang: Thông tin năng lượng & Khuyến cáo học tập chuẩn Zen */}
         <div className="space-y-1 mt-2 px-1">
           <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-            <span className="flex items-center gap-1">1 <Zap size={10} className="stroke-[1.5] text-zinc-400" /> / câu hỏi</span>
+            <span className="flex items-center gap-1">
+              {isOwner ? 'Đặc quyền Founder VIP · Credits ∞' : <>1 <Zap size={10} className="stroke-[1.5] text-zinc-400" /> / câu hỏi</>}
+            </span>
             <span className="flex items-center gap-1 text-zinc-300">
               <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse"></span>
               Phản hồi tức thì

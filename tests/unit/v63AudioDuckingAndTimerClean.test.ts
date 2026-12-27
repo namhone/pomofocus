@@ -78,7 +78,7 @@ describe('Pomofocus v6.3 — Audio Ducking, Crisp Chimes & Timer Clean UX', () =
     const timerContent = fs.readFileSync(timerPath, 'utf-8');
     expect(timerContent).toContain('data-testid="checkbox-auto-transition"');
     expect(timerContent).toContain('className="sr-only peer"');
-    expect(timerContent).toContain('bg-white border-white text-zinc-950 shadow-sm');
+    expect(timerContent).toContain('bg-[#F5F5F7] text-[#09090b] shadow-sm');
     expect(timerContent).not.toContain('peer-checked:from-emerald-600');
 
     const settingsPath = path.resolve(__dirname, '../../src/components/SettingsWidget.tsx');

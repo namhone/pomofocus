@@ -36,10 +36,10 @@ export const NotFoundPage: React.FC = () => {
       data-testid="not-found-page"
       className="relative min-h-screen w-full bg-[#0B1120] text-[#ECEFF4] font-sans antialiased flex flex-col justify-between selection:bg-[#60A5FA]/30 selection:text-[#ECEFF4] select-none overflow-hidden"
     >
-      {/* 1. Hình nền Không Gian Sâu / Anime Đêm Sao */}
+      {/* 1. Hình nền Không Gian Sâu / Anime Đêm Sao (có fallback màu #0B1120 khi offline) */}
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-transform duration-1000 scale-105 opacity-50"
-        style={{ backgroundImage: `url('/backgrounds/anime/anime-03.webp')` }}
+        className="absolute inset-0 bg-[#0B1120] bg-cover bg-center bg-no-repeat transition-transform duration-1000 scale-105 opacity-50"
+        style={{ backgroundColor: '#0B1120', backgroundImage: `url('/backgrounds/anime/anime-03.webp')` }}
         aria-hidden="true"
       />
 

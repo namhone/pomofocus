@@ -396,6 +396,44 @@ export class SyncQueueService {
         break;
       }
 
+      case 'planner_blocks': {
+        if (action === 'DELETE') {
+          const { error } = await supabase
+            .from('planner_blocks')
+            .delete()
+            .eq('id', recordId)
+            .eq('user_id', userId);
+          if (error) throw error;
+        } else {
+          const plannerPayload = {
+            id: recordId,
+            user_id: userId,
+            date_string: payload.dateString,
+            start_hour: Number(payload.startHour),
+            title: payload.title || 'Phiên học',
+            task_id: payload.taskId || null,
+            completed: Boolean(payload.completed),
+            created_at: payload.createdAt
+              ? new Date(payload.createdAt).toISOString()
+              : new Date().toISOString(),
+            updated_at: payload.updatedAt
+              ? new Date(payload.updatedAt).toISOString()
+              : new Date(mutation.createdAt).toISOString(),
+            deleted_at: payload.deletedAt ? new Date(payload.deletedAt).toISOString() : null
+          };
+
+          const written = await this.writeVersioned('planner_blocks', plannerPayload, userId);
+
+          try {
+            const current = await db.planner_blocks.get(recordId);
+            if (written && current?.userId === userId && current.updatedAt === payload.updatedAt) {
+              await db.planner_blocks.update(recordId, { synced: true });
+            }
+          } catch {}
+        }
+        break;
+      }
+
       default:
         throw new Error(`[SyncQueue] Loại bảng không được hỗ trợ: ${tableName}`);
     }

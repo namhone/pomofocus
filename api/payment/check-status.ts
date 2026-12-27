@@ -1,11 +1,12 @@
-export default async function handler(req: any, res: any) {
-  // CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+import {
+  applyCorsHeaders,
+  getServiceRoleConfig,
+  verifySupabaseUser,
+} from '../_lib/auth.js';
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+export default async function handler(req: any, res: any) {
+  if (applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) {
+    return;
   }
 
   try {
@@ -13,31 +14,59 @@ export default async function handler(req: any, res: any) {
     const rawUserId = req.query?.userId || req.body?.userId;
     const includeHistory = req.query?.history === 'true' || req.body?.history === true;
 
-    // Chuẩn hóa và làm sạch userId (nếu người dùng đăng nhập)
-    const cleanUserId = (
+    const cleanUserId =
       rawUserId &&
       typeof rawUserId === 'string' &&
       rawUserId.trim() !== '' &&
       rawUserId.trim().toLowerCase() !== 'guest' &&
       rawUserId.trim().toLowerCase() !== 'guest_user' &&
       rawUserId.trim() !== '00000000-0000-0000-0000-000000000000'
-    ) ? rawUserId.trim() : null;
+        ? rawUserId.trim()
+        : null;
 
-    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-    // Ưu tiên cao nhất SUPABASE_SERVICE_ROLE_KEY để tra cứu đơn hàng khi RLS đã siết chặt
-    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-    const supabaseKey = serviceRoleKey || anonKey;
+    const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+    if (supabaseUrl && !serviceRoleKey) {
+      return res.status(500).json({
+        success: false,
+        isPaid: false,
+        status: 'misconfigured',
+        error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
+      });
+    }
 
-    if (!supabaseUrl || !supabaseKey) {
+    if (!supabaseUrl || !serviceRoleKey) {
       return res.status(200).json({ isPaid: false, status: 'unknown', error: 'Supabase credentials not configured' });
+    }
+
+    const authHeader = req.headers?.authorization || req.headers?.Authorization;
+    const authUser = await verifySupabaseUser(authHeader);
+    if (!authUser) {
+      return res.status(401).json({
+        success: false,
+        isPaid: false,
+        status: 'unauthorized',
+        error: 'Unauthorized: Yêu cầu đăng nhập để kiểm tra trạng thái đơn hàng.',
+      });
+    }
+
+    if (
+      cleanUserId &&
+      cleanUserId !== authUser.id &&
+      (!authUser.email || cleanUserId.toLowerCase() !== authUser.email) &&
+      !authUser.isAdmin
+    ) {
+      return res.status(403).json({
+        success: false,
+        isPaid: false,
+        status: 'forbidden',
+        error: 'Đơn hàng không thuộc về tài khoản người dùng được yêu cầu',
+      });
     }
 
     let isPaid = false;
     let orderDetails: any = null;
     let recentOrders: any[] = [];
 
-    // 1. Kiểm tra theo orderCode trong bảng payment_orders
     if (rawOrderCode && typeof rawOrderCode === 'string') {
       const code = rawOrderCode.trim().toUpperCase();
 
@@ -46,9 +75,9 @@ export default async function handler(req: any, res: any) {
           `${supabaseUrl}/rest/v1/payment_orders?order_code=eq.${encodeURIComponent(code)}&select=*`,
           {
             headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${supabaseKey}`
-            }
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
           }
         );
 
@@ -57,23 +86,22 @@ export default async function handler(req: any, res: any) {
           if (Array.isArray(list) && list.length > 0) {
             const order = list[0];
 
-            // M0 Security Check: Nếu yêu cầu có kèm userId, bắt buộc đơn hàng phải thuộc về đúng userId này
-            if (cleanUserId) {
-              const orderUserId = String(order.user_id || '').trim();
-              const orderEmail = String(order.user_email || '').trim().toLowerCase();
-              const isOwner =
-                orderUserId === cleanUserId ||
-                (orderEmail !== '' && orderEmail === cleanUserId.toLowerCase());
+            const orderUserId = String(order.user_id || '').trim();
+            const orderEmail = String(order.user_email || '').trim().toLowerCase();
+            const isOwner =
+              authUser.isAdmin ||
+              orderUserId === authUser.id ||
+              (authUser.email && orderEmail !== '' && orderEmail === authUser.email) ||
+              (cleanUserId && orderEmail !== '' && orderEmail === cleanUserId.toLowerCase() && authUser.email === orderEmail);
 
-              if (!isOwner) {
-                console.warn(`[check-status] Ownership mismatch: order ${code} owned by ${orderUserId}, queried with userId ${cleanUserId}`);
-                return res.status(403).json({
-                  success: false,
-                  isPaid: false,
-                  status: 'forbidden',
-                  error: 'Đơn hàng không thuộc về tài khoản người dùng được yêu cầu'
-                });
-              }
+            if (!isOwner) {
+              console.warn(`[check-status] Ownership mismatch: order ${code} owned by ${orderUserId}, queried by ${authUser.id}`);
+              return res.status(403).json({
+                success: false,
+                isPaid: false,
+                status: 'forbidden',
+                error: 'Đơn hàng không thuộc về tài khoản người dùng được yêu cầu',
+              });
             }
 
             const isExpired = order.status === 'pending' && new Date(order.expires_at).getTime() < Date.now();
@@ -91,7 +119,7 @@ export default async function handler(req: any, res: any) {
               expiresAt: order.expires_at,
               createdAt: order.created_at,
               completedAt: order.completed_at,
-              remainingSeconds: Math.max(0, Math.floor((new Date(order.expires_at).getTime() - Date.now()) / 1000))
+              remainingSeconds: Math.max(0, Math.floor((new Date(order.expires_at).getTime() - Date.now()) / 1000)),
             };
           }
         }
@@ -99,16 +127,15 @@ export default async function handler(req: any, res: any) {
         console.warn('[check-status] Error querying payment_orders:', err);
       }
 
-      // 2. Nếu chưa tìm thấy trong payment_orders, tìm trong payment_transactions (tương thích PRO / MoMo)
       if (!orderDetails) {
         try {
           const txRes = await fetch(
             `${supabaseUrl}/rest/v1/payment_transactions?order_id=eq.${encodeURIComponent(rawOrderCode.trim())}&select=*`,
             {
               headers: {
-                'apikey': supabaseKey,
-                'Authorization': `Bearer ${supabaseKey}`
-              }
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+              },
             }
           );
           if (txRes.ok) {
@@ -116,16 +143,15 @@ export default async function handler(req: any, res: any) {
             if (Array.isArray(txList) && txList.length > 0) {
               const tx = txList[0];
 
-              // M0 Security Check: Xác thực quyền sở hữu giao dịch MoMo/PRO nếu có userId
-              if (cleanUserId && tx.user_id) {
+              if (tx.user_id) {
                 const txUserId = String(tx.user_id).trim();
-                if (txUserId !== cleanUserId) {
-                  console.warn(`[check-status] Ownership mismatch on tx ${tx.order_id}: owned by ${txUserId}, queried with userId ${cleanUserId}`);
+                if (txUserId !== authUser.id && !authUser.isAdmin) {
+                  console.warn(`[check-status] Ownership mismatch on tx ${tx.order_id}: owned by ${txUserId}, queried by ${authUser.id}`);
                   return res.status(403).json({
                     success: false,
                     isPaid: false,
                     status: 'forbidden',
-                    error: 'Giao dịch không thuộc về tài khoản người dùng được yêu cầu'
+                    error: 'Giao dịch không thuộc về tài khoản người dùng được yêu cầu',
                   });
                 }
               }
@@ -139,7 +165,7 @@ export default async function handler(req: any, res: any) {
                 status: tx.status,
                 planType: tx.plan_type,
                 createdAt: tx.created_at,
-                updatedAt: tx.updated_at
+                updatedAt: tx.updated_at,
               };
             }
           }
@@ -149,16 +175,16 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 3. Nếu có yêu cầu lịch sử giao dịch gần đây của người dùng
-    if (cleanUserId) {
+    if (includeHistory || !rawOrderCode) {
+      const historyTargetUserId = authUser.isAdmin && cleanUserId ? cleanUserId : authUser.id;
       try {
         const historyRes = await fetch(
-          `${supabaseUrl}/rest/v1/payment_orders?user_id=eq.${encodeURIComponent(cleanUserId)}&select=*&order=created_at.desc&limit=10`,
+          `${supabaseUrl}/rest/v1/payment_orders?user_id=eq.${encodeURIComponent(historyTargetUserId)}&select=*&order=created_at.desc&limit=10`,
           {
             headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${supabaseKey}`
-            }
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
           }
         );
         if (historyRes.ok) {
@@ -169,10 +195,10 @@ export default async function handler(req: any, res: any) {
               orderCode: r.order_code,
               amount: r.amount,
               creditsToAdd: r.credits_to_add,
-              status: (r.status === 'pending' && new Date(r.expires_at).getTime() < Date.now()) ? 'expired' : r.status,
+              status: r.status === 'pending' && new Date(r.expires_at).getTime() < Date.now() ? 'expired' : r.status,
               createdAt: r.created_at,
               completedAt: r.completed_at,
-              expiresAt: r.expires_at
+              expiresAt: r.expires_at,
             }));
           }
         }
@@ -185,7 +211,7 @@ export default async function handler(req: any, res: any) {
       success: true,
       isPaid,
       order: orderDetails,
-      recentOrders: includeHistory || !rawOrderCode ? recentOrders : undefined
+      recentOrders: includeHistory || !rawOrderCode ? recentOrders : undefined,
     });
   } catch (error: any) {
     console.error('[check-status] Error:', error);

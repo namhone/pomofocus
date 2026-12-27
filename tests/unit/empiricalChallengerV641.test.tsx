@@ -51,7 +51,7 @@ describe('Empirical Challenger v6.4.1: Responsive Anti-Wrap & Liquid Glass Icon-
           </div>
         );
 
-        // 1. Button Group Container must have flex-nowrap, gap-2.5, shrink-0, select-none
+        // 1. Button Group Container must have flex-nowrap, gap-3 (12px Tahoe rhythm), shrink-0, select-none
         const startBtn = screen.getByTestId('timer-start-btn');
         const controlRow = startBtn.parentElement;
         expect(controlRow).not.toBeNull();
@@ -61,7 +61,7 @@ describe('Empirical Challenger v6.4.1: Responsive Anti-Wrap & Liquid Glass Icon-
         expect(rowClass).toContain('flex-row');
         expect(rowClass).toContain('flex-nowrap');
         expect(rowClass).not.toContain('flex-wrap');
-        expect(rowClass).toContain('gap-2.5');
+        expect(rowClass).toContain('gap-3');
         expect(rowClass).toContain('shrink-0');
         expect(rowClass).toContain('w-full');
         expect(rowClass).toContain('select-none');
@@ -78,9 +78,9 @@ describe('Empirical Challenger v6.4.1: Responsive Anti-Wrap & Liquid Glass Icon-
           expect(cls).toContain('h-11');
           expect(cls).toContain('min-w-[44px]');
           expect(cls).toContain('min-h-[44px]');
-          expect(cls).toContain('rounded-2xl');
+          expect(cls).toContain('rounded-full');
           expect(cls).toContain('shrink-0');
-          expect(cls).toContain('backdrop-blur-md');
+          expect(cls).toContain('lg-surface-clear');
 
           // Icon-Only check: No visible text content outside svg icons
           expect(btn.textContent?.trim()).toBe('');
@@ -103,7 +103,7 @@ describe('Empirical Challenger v6.4.1: Responsive Anti-Wrap & Liquid Glass Icon-
         // 4. Central Start button retains liquid glass and whitespace-nowrap
         expect(startBtn.className).toContain('liquid-glow');
         expect(startBtn.className).toContain('h-11');
-        expect(startBtn.className).toContain('px-6');
+        expect(startBtn.className).toContain('px-7');
         expect(startBtn.className).toContain('shrink-0');
         expect(startBtn.textContent).toContain('Bắt đầu');
 

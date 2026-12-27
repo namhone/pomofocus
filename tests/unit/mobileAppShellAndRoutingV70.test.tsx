@@ -450,19 +450,19 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
       expect(screen.queryByTestId('mobile-web-portal')).toBeNull();
     });
 
-    it.each([768, 1440])('Desktop/tablet at %ipx opens the complete Meet lobby despite Android UA', width => {
+    it.each([768, 1440])('Desktop/tablet at %ipx opens the complete Meet lobby despite Android UA', async width => {
       window.history.replaceState({}, '', '/rooms');
       const previousUa = navigator.userAgent;
       Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (Linux; Android 15; Tablet)' });
       window.matchMedia = vi.fn((query: string) => ({ matches: width < 768 && (query.includes('639px') || query.includes('767px')),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
       const view = render(<RouterProvider><App /></RouterProvider>);
-      expect(screen.getByRole('heading', { name: /Học cùng bạn bè tại/ })).toBeDefined();
+      expect(await screen.findByRole('heading', { name: /Học cùng bạn bè tại/ }, { timeout: 5000 })).toBeDefined();
       expect(screen.queryByTestId('mobile-web-portal')).toBeNull();
       view.unmount(); Object.defineProperty(navigator, 'userAgent', { configurable: true, value: previousUa });
     });
 
-    it.each(['/profile', '/account-security', '/login', '/signup', '/billing'])('compact Web keeps %s reachable', path => {
+    it.each(['/profile', '/account-security', '/login', '/signup', '/billing'])('compact Web keeps %s reachable', async path => {
       window.history.replaceState({}, '', path);
       window.matchMedia = vi.fn((query: string) => ({ matches: query.includes('639px') || query.includes('767px'),
         addEventListener: vi.fn(), removeEventListener: vi.fn(), media: query })) as any;
@@ -470,7 +470,7 @@ describe('Milestone 3: Mobile App Shell & Root Routing Guard (v7.0 Native Androi
       expect(screen.queryByTestId('mobile-web-portal')).toBeNull();
       expect(screen.queryByTestId('mobile-app-shell')).toBeNull();
       expect(screen.queryByText('404')).toBeNull();
-      expect(screen.getAllByRole('heading').length).toBeGreaterThan(0);
+      expect((await screen.findAllByRole('heading', {}, { timeout: 5000 })).length).toBeGreaterThan(0);
     });
 
     it('guest top-up intent on Mobile Web opens Web login instead of a missing native avatar sheet', async () => {

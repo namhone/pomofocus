@@ -5,6 +5,8 @@ import { getVietnamTodayDateKey } from '../utils/timezone';
 import { useRouter } from '../services/router';
 import { FocusSessionRecord } from '../types/timer';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import { supabase } from '../lib/supabase';
+import { useAuthStore } from '../stores/useAuthStore';
 import {
   BarChart3,
   Flame,
@@ -130,6 +132,35 @@ export function computeTrendChartData(
   });
 }
 
+export function computeVietnamStreakDays(
+  uniqueDates: Set<string>,
+  referenceDate: Date = new Date()
+): number {
+  const todayKey = getVietnamTodayDateKey(referenceDate);
+  const cursor = new Date(`${todayKey}T00:00:00Z`);
+  let streak = 0;
+
+  for (let i = 0; i < 365; i++) {
+    const dateKey = cursor.toISOString().slice(0, 10);
+    if (uniqueDates.has(dateKey)) {
+      streak++;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    } else {
+      if (i === 0) {
+        cursor.setUTCDate(cursor.getUTCDate() - 1);
+        const yesterdayKey = cursor.toISOString().slice(0, 10);
+        if (uniqueDates.has(yesterdayKey)) {
+          streak++;
+          cursor.setUTCDate(cursor.getUTCDate() - 1);
+          continue;
+        }
+      }
+      break;
+    }
+  }
+  return streak;
+}
+
 interface DashboardStats {
   totalFocusMinutes: number;
   sessionsToday: number;
@@ -139,10 +170,13 @@ interface DashboardStats {
   pendingTasks: number;
   currentStreakDays: number;
   recentSessions: FocusSessionRecord[];
+  taskTitleById: Record<string, string>;
 }
 
 export const DashboardView: React.FC = () => {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [allSessions, setAllSessions] = useState<FocusSessionRecord[]>([]);
   const [activeFilter, setActiveFilter] = useState<'7days' | 'week' | 'month'>('7days');
@@ -153,6 +187,45 @@ export const DashboardView: React.FC = () => {
 
     async function loadStats() {
       try {
+        // Hydrate focus_sessions từ Supabase Cloud khi đã đăng nhập
+        if (isAuthenticated && user?.id && user.id !== 'guest') {
+          try {
+            const { data: cloudSessions, error } = await supabase
+              .from('focus_sessions')
+              .select('*')
+              .eq('user_id', user.id)
+              .order('completed_at', { ascending: false })
+              .limit(500);
+            if (!error && Array.isArray(cloudSessions) && cloudSessions.length > 0) {
+              for (const row of cloudSessions) {
+                if (!row?.id) continue;
+                const completedAtMs =
+                  typeof row.completed_at === 'number'
+                    ? row.completed_at
+                    : Date.parse(row.completed_at || row.created_at || '') || Date.now();
+                const dateString =
+                  row.date_string || getVietnamTodayDateKey(new Date(completedAtMs));
+                const existing = await db.focus_sessions.get(row.id);
+                if (!existing) {
+                  await db.focus_sessions.put({
+                    id: row.id,
+                    userId: user.id,
+                    taskId: row.task_id || null,
+                    taskTitle: row.task_title || null,
+                    phase: row.phase || 'pomodoro',
+                    durationMinutes: Number(row.duration_minutes || 25),
+                    completedAt: completedAtMs,
+                    dateString,
+                    synced: true,
+                  });
+                }
+              }
+            }
+          } catch (cloudErr) {
+            console.warn('[DashboardView] Cloud focus_sessions hydrate notice:', cloudErr);
+          }
+        }
+
         const [sessionsData, allTasks] = await Promise.all([
           db.focus_sessions.toArray(),
           db.tasks.toArray()
@@ -171,10 +244,12 @@ export const DashboardView: React.FC = () => {
         const uniqueDates = new Set<string>();
 
         for (const session of sessionsData) {
-          if (session.phase === 'pomodoro') {
+          if (session.phase === 'pomodoro' || session.phase === 'work') {
             totalMinutes += session.durationMinutes || 25;
-            uniqueDates.add(session.dateString);
-            if (session.dateString === todayStr) {
+            const sessionDateKey =
+              session.dateString || getVietnamTodayDateKey(new Date(session.completedAt));
+            uniqueDates.add(sessionDateKey);
+            if (sessionDateKey === todayStr) {
               todayCount++;
             }
             if (session.completedAt >= oneWeekAgo) {
@@ -183,33 +258,16 @@ export const DashboardView: React.FC = () => {
           }
         }
 
-        // Tính streak chuỗi ngày liên tiếp
-        let streak = 0;
-        let checkDate = new Date();
-
-        for (let i = 0; i < 365; i++) {
-          const dateKey = checkDate.toISOString().slice(0, 10);
-          if (uniqueDates.has(dateKey)) {
-            streak++;
-            checkDate.setDate(checkDate.getDate() - 1);
-          } else {
-            if (i === 0) {
-              checkDate.setDate(checkDate.getDate() - 1);
-              const yesterdayKey = checkDate.toISOString().slice(0, 10);
-              if (uniqueDates.has(yesterdayKey)) {
-                streak++;
-                checkDate.setDate(checkDate.getDate() - 1);
-                continue;
-              }
-            }
-            break;
-          }
-        }
+        const streak = computeVietnamStreakDays(uniqueDates);
 
         const completedTasks = allTasks.filter((t) => t.status === 'completed').length;
         const pendingTasks = allTasks.filter((t) => t.status !== 'completed').length;
+        const taskTitleById: Record<string, string> = {};
+        for (const t of allTasks) {
+          if (t.id && t.title) taskTitleById[t.id] = t.title;
+        }
 
-        const recentSessions = sessionsData
+        const recentSessions = [...sessionsData]
           .sort((a, b) => b.completedAt - a.completedAt)
           .slice(0, 8);
 
@@ -221,7 +279,8 @@ export const DashboardView: React.FC = () => {
           completedTasks,
           pendingTasks,
           currentStreakDays: streak,
-          recentSessions
+          recentSessions,
+          taskTitleById
         });
       } catch (err) {
         if (isMounted) setLoadError(true);
@@ -233,7 +292,7 @@ export const DashboardView: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated, user?.id]);
 
   const chartData = useMemo(() => {
     return computeTrendChartData(allSessions, activeFilter);
@@ -491,10 +550,12 @@ export const DashboardView: React.FC = () => {
                         {s.durationMinutes} phút
                       </td>
                       <td className="py-2.5 text-zinc-400">
-                        {s.taskId ? (
+                        {s.taskTitle || (s.taskId && stats.taskTitleById[s.taskId]) || s.taskId ? (
                           <span className="text-zinc-300 flex items-center gap-1 font-sans">
                             <ListTodo size={12} className="text-zinc-400 shrink-0" />
-                            <span className="truncate max-w-[200px]">Nhiệm vụ #{s.taskId.slice(-4)}</span>
+                            <span className="truncate max-w-[200px]">
+                              {s.taskTitle || (s.taskId ? stats.taskTitleById[s.taskId] : '') || `Nhiệm vụ #${s.taskId!.slice(-4)}`}
+                            </span>
                           </span>
                         ) : (
                           <span className="text-zinc-400 font-sans italic">Tự do</span>

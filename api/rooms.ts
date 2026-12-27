@@ -1,10 +1,10 @@
-/**
- * SERVERLESS ROOMS API ENDPOINT (/api/rooms)
- * ==============================================================================
- * Quản lý vòng đời và đồng bộ siêu nhẹ phòng học Meet đa thiết bị.
- * Hỗ trợ lưu trữ phòng trên Supabase Cloud (bảng public.study_rooms)
- * kết hợp bộ nhớ đệm toàn cục (Global Cloud Cache) cho môi trường Serverless.
- */
+import {
+  OWNER_EMAILS,
+  VerifiedSupabaseUser,
+  applyCorsHeaders,
+  getServiceRoleConfig,
+  verifySupabaseUser,
+} from './_lib/auth.js';
 
 export interface StudyRoomData {
   roomId: string;
@@ -37,10 +37,40 @@ export interface StudyRoomData {
   updated_at?: number;
 }
 
-// Global In-Memory Cache (Persists across hot serverless lambdas and local dev)
 const globalRoomCache = new Map<string, StudyRoomData>();
 const MAX_CACHE_ENTRIES = 500;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function clearRoomCacheForTests(): void {
+  globalRoomCache.clear();
+}
+
+function isRoomAdmin(user: VerifiedSupabaseUser | null): boolean {
+  if (!user) return false;
+  if (user.isAdmin) return true;
+  return Boolean(
+    user.email &&
+      user.emailConfirmed &&
+      (OWNER_EMAILS as readonly string[]).includes(user.email)
+  );
+}
+
+function isRoomOwnerOrAdmin(room: StudyRoomData, user: VerifiedSupabaseUser | null): boolean {
+  if (!user) return false;
+  if (isRoomAdmin(user)) return true;
+  return room.hostUserId === user.id || room.owner_id === user.id;
+}
+
+function sanitizeRoomForCaller(room: StudyRoomData, caller: VerifiedSupabaseUser | null): StudyRoomData {
+  if (isRoomOwnerOrAdmin(room, caller)) {
+    return room;
+  }
+  const { passcode: _p, activeInviteToken: _ait, inviteTokens: _its, hostEmail: _he, ...publicSafe } = room;
+  return {
+    ...publicSafe,
+    hostEmail: '',
+  };
+}
 
 function setCacheRoom(room: StudyRoomData): void {
   if (globalRoomCache.size >= MAX_CACHE_ENTRIES) {
@@ -64,106 +94,135 @@ function setCacheRoom(room: StudyRoomData): void {
   }
 }
 
-export default async function handler(req: any, res: any) {
-  // CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey');
+function findCachedRoom(rawId: string): StudyRoomData | null {
+  const direct = globalRoomCache.get(rawId);
+  if (direct) return direct;
+  for (const r of globalRoomCache.values()) {
+    if (r.roomId.toLowerCase() === rawId || (r.slug && r.slug.toLowerCase() === rawId)) {
+      return r;
+    }
+  }
+  return null;
+}
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+async function fetchCloudRoom(
+  rawId: string,
+  supabaseUrl: string,
+  readKey: string
+): Promise<StudyRoomData | null> {
+  if (!supabaseUrl || !readKey || !UUID_REGEX.test(rawId)) return null;
+  try {
+    const fetchUrl = `${supabaseUrl}/rest/v1/study_rooms?id=eq.${encodeURIComponent(rawId)}&select=id,host_user_id,title,status,capacity_limit,created_at,closed_at&limit=1`;
+    const sbRes = await fetch(fetchUrl, {
+      headers: {
+        apikey: readKey,
+        Authorization: `Bearer ${readKey}`,
+      },
+    });
+    if (!sbRes.ok) return null;
+    const rows = await sbRes.json();
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const row = rows[0];
+    return {
+      roomId: row.id,
+      slug: row.id,
+      owner_id: row.host_user_id,
+      title: row.title,
+      hostUserId: row.host_user_id,
+      hostEmail: '',
+      createdAt: new Date(row.created_at).getTime(),
+      status: row.status,
+      allowFreeGuests: true,
+      maxParticipants: row.capacity_limit || 10,
+      isFreeRoom: false,
+      settings: { allow_mic: true, allow_screen_share: true, is_locked: false },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export default async function handler(req: any, res: any) {
+  if (applyCorsHeaders(req, res, 'GET, POST, DELETE, OPTIONS')) {
+    return;
   }
 
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://pgsgmmtpunuttspqcgof.supabase.co').replace(/\/+$/, '');
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_vEKa2sV_9AW2CNIzxCzIKA_nzKo79b-';
+  const { supabaseUrl, serviceRoleKey, anonKey } = getServiceRoleConfig();
+  const authHeader = req.headers?.authorization || req.headers?.Authorization;
 
   // 1. GET: Tra cứu phòng theo ID hoặc Slug
   if (req.method === 'GET') {
-    const rawId = (req.query?.id || req.query?.roomId || req.query?.slug || '').trim().toLowerCase();
+    const caller = await verifySupabaseUser(authHeader);
+    const rawId = (req.query?.id || req.query?.roomId || req.query?.slug || '').toString().trim().toLowerCase();
+
     if (!rawId) {
-      // Trả về danh sách phòng active gần nhất
-      const activeRooms = Array.from(globalRoomCache.values()).filter(r => r.status === 'active');
+      const seen = new Set<string>();
+      const activeRooms: StudyRoomData[] = [];
+      for (const r of globalRoomCache.values()) {
+        if (r.status === 'active' && !seen.has(r.roomId.toLowerCase())) {
+          seen.add(r.roomId.toLowerCase());
+          activeRooms.push(sanitizeRoomForCaller(r, caller));
+        }
+      }
       return res.status(200).json({ success: true, rooms: activeRooms });
     }
 
-    // 1.1. Kiểm tra cache
-    let room = globalRoomCache.get(rawId) || null;
-    if (!room) {
-      for (const r of globalRoomCache.values()) {
-        if (r.roomId.toLowerCase() === rawId || (r.slug && r.slug.toLowerCase() === rawId)) {
-          room = r;
-          break;
-        }
-      }
+    const cached = findCachedRoom(rawId);
+    if (cached) {
+      return res.status(200).json({ success: true, room: sanitizeRoomForCaller(cached, caller) });
     }
 
-    if (room) {
-      return res.status(200).json({ success: true, room });
-    }
-
-    // 1.2. Tra cứu Supabase Cloud study_rooms (chỉ query id khi rawId là UUID hợp lệ vì Cloud DB không có cột slug)
-    const isUuid = UUID_REGEX.test(rawId);
-    if (supabaseUrl && supabaseKey && isUuid) {
-      try {
-        const fetchUrl = `${supabaseUrl}/rest/v1/study_rooms?id=eq.${encodeURIComponent(rawId)}&select=id,host_user_id,title,status,capacity_limit,created_at,closed_at&limit=1`;
-        const sbRes = await fetch(fetchUrl, {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`
-          }
-        });
-        if (sbRes.ok) {
-          const rows = await sbRes.json();
-          if (Array.isArray(rows) && rows.length > 0) {
-            const row = rows[0];
-            const cloudRoom: StudyRoomData = {
-              roomId: row.id,
-              slug: row.id,
-              owner_id: row.host_user_id,
-              title: row.title,
-              hostUserId: row.host_user_id,
-              hostEmail: '',
-              createdAt: new Date(row.created_at).getTime(),
-              status: row.status,
-              allowFreeGuests: true,
-              maxParticipants: row.capacity_limit || 10,
-              isFreeRoom: false,
-              settings: { allow_mic: true, allow_screen_share: true, is_locked: false }
-            };
-            setCacheRoom(cloudRoom);
-            return res.status(200).json({ success: true, room: cloudRoom });
-          }
-        } else {
-          const errText = await sbRes.text().catch(() => '');
-          console.warn('[api/rooms] Supabase GET error:', sbRes.status, errText);
-        }
-      } catch (err) {
-        console.warn('[api/rooms] Supabase lookup error:', err);
-      }
+    const readKey = serviceRoleKey || anonKey;
+    const cloudRoom = await fetchCloudRoom(rawId, supabaseUrl, readKey);
+    if (cloudRoom) {
+      setCacheRoom(cloudRoom);
+      return res.status(200).json({ success: true, room: sanitizeRoomForCaller(cloudRoom, caller) });
     }
 
     return res.status(404).json({ success: false, error: 'ROOM_NOT_FOUND', message: 'Phòng học không tồn tại hoặc đã đóng.' });
   }
 
-  // 2. POST: Khởi tạo hoặc cập nhật phòng
+  // 2. POST: Khởi tạo hoặc cập nhật phòng (Bắt buộc đăng nhập)
   if (req.method === 'POST') {
     try {
+      const caller = await verifySupabaseUser(authHeader);
+      if (!caller) {
+        return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Yêu cầu đăng nhập để tạo hoặc cập nhật phòng.' });
+      }
+
+      if (supabaseUrl && !serviceRoleKey) {
+        return res.status(500).json({
+          success: false,
+          error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
+        });
+      }
+
       const body: StudyRoomData = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
       const roomId = (body.roomId || body.slug || '').trim().toLowerCase();
       if (!roomId || roomId.length < 3) {
         return res.status(400).json({ success: false, error: 'INVALID_ROOM_ID', message: 'Mã phòng phải có ít nhất 3 ký tự.' });
       }
 
-      const hostUserId = body.hostUserId || body.owner_id || '00000000-0000-0000-0000-000000000000';
+      const existing = findCachedRoom(roomId) || (await fetchCloudRoom(roomId, supabaseUrl, serviceRoleKey));
+      if (existing && !isRoomOwnerOrAdmin(existing, caller)) {
+        return res.status(403).json({
+          success: false,
+          error: 'FORBIDDEN',
+          message: 'Bạn không có quyền chỉnh sửa phòng học của người khác.',
+        });
+      }
+
+      const resolvedHostId = existing?.hostUserId || caller.id;
+      const resolvedOwnerId = existing?.owner_id || resolvedHostId;
 
       const roomData: StudyRoomData = {
         roomId,
         slug: body.slug || roomId,
-        owner_id: body.owner_id || hostUserId,
-        title: body.title?.trim() || `Phòng Học #${roomId}`,
-        hostUserId,
-        hostEmail: body.hostEmail || '',
-        createdAt: body.createdAt || Date.now(),
+        owner_id: resolvedOwnerId,
+        title: body.title?.trim() || existing?.title || `Phòng Học #${roomId}`,
+        hostUserId: resolvedHostId,
+        hostEmail: existing?.hostEmail || caller.email || '',
+        createdAt: existing?.createdAt || body.createdAt || Date.now(),
         status: body.status || 'active',
         allowFreeGuests: body.allowFreeGuests !== undefined ? body.allowFreeGuests : true,
         maxParticipants: body.maxParticipants || 10,
@@ -179,43 +238,35 @@ export default async function handler(req: any, res: any) {
         activeInviteToken: body.activeInviteToken || null,
         inviteTokens: body.inviteTokens || {},
         participants: body.participants || {},
-        updated_at: Date.now()
+        updated_at: Date.now(),
       };
 
-      // Lưu vào cache toàn cục
       setCacheRoom(roomData);
 
-      // Đẩy lên Supabase study_rooms nếu cấu hình service key
-      if (supabaseUrl && supabaseKey) {
+      if (supabaseUrl && serviceRoleKey) {
         try {
           const isUuid = UUID_REGEX.test(roomData.roomId);
           const postPayload: Record<string, any> = {
             title: roomData.title,
             status: roomData.status || 'active',
             capacity_limit: roomData.maxParticipants || 10,
-            host_user_id: hostUserId
+            host_user_id: resolvedHostId,
           };
           if (isUuid) {
             postPayload.id = roomData.roomId;
           }
 
-          const sbRes = await fetch(`${supabaseUrl}/rest/v1/study_rooms`, {
+          await fetch(`${supabaseUrl}/rest/v1/study_rooms`, {
             method: 'POST',
             headers: {
-              apikey: supabaseKey,
-              Authorization: `Bearer ${supabaseKey}`,
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
               'Content-Type': 'application/json',
-              'Prefer': 'resolution=merge-duplicates'
+              Prefer: 'resolution=merge-duplicates',
             },
-            body: JSON.stringify(postPayload)
+            body: JSON.stringify(postPayload),
           });
-          if (!sbRes.ok) {
-            const errText = await sbRes.text().catch(() => '');
-            console.warn('[api/rooms] Supabase POST error:', sbRes.status, errText);
-          }
-        } catch (err) {
-          console.warn('[api/rooms] Supabase POST exception:', err);
-        }
+        } catch {}
       }
 
       return res.status(200).json({ success: true, room: roomData });
@@ -224,49 +275,66 @@ export default async function handler(req: any, res: any) {
     }
   }
 
-  // 3. DELETE: Đóng phòng
+  // 3. DELETE: Đóng phòng (Chỉ chủ phòng hoặc Admin)
   if (req.method === 'DELETE') {
-    const rawId = (req.query?.id || req.query?.roomId || req.query?.slug || '').trim().toLowerCase();
-    if (rawId) {
-      const existing = globalRoomCache.get(rawId);
-      if (existing) {
-        existing.status = 'closed';
-        globalRoomCache.set(rawId, existing);
-      }
-      for (const [k, r] of globalRoomCache.entries()) {
-        if (r.roomId.toLowerCase() === rawId || (r.slug && r.slug.toLowerCase() === rawId)) {
-          r.status = 'closed';
-          globalRoomCache.set(k, r);
-        }
-      }
+    const caller = await verifySupabaseUser(authHeader);
+    if (!caller) {
+      return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Yêu cầu đăng nhập để đóng phòng.' });
+    }
 
-      const isUuid = UUID_REGEX.test(rawId);
-      if (supabaseUrl && supabaseKey && isUuid) {
-        try {
-          const closedAt = new Date().toISOString();
-          const patchUrl = `${supabaseUrl}/rest/v1/study_rooms?id=eq.${encodeURIComponent(rawId)}`;
-          const sbRes = await fetch(patchUrl, {
-            method: 'PATCH',
-            headers: {
-              apikey: supabaseKey,
-              Authorization: `Bearer ${supabaseKey}`,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=minimal'
-            },
-            body: JSON.stringify({
-              status: 'closed',
-              closed_at: closedAt
-            })
-          });
-          if (!sbRes.ok) {
-            const errText = await sbRes.text().catch(() => '');
-            console.warn('[api/rooms] Supabase DELETE/patch error:', sbRes.status, errText);
-          }
-        } catch (err) {
-          console.warn('[api/rooms] Supabase DELETE exception:', err);
-        }
+    if (supabaseUrl && !serviceRoleKey) {
+      return res.status(500).json({
+        success: false,
+        error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
+      });
+    }
+
+    const rawId = (req.query?.id || req.query?.roomId || req.query?.slug || '').toString().trim().toLowerCase();
+    if (!rawId) {
+      return res.status(400).json({ success: false, error: 'INVALID_ROOM_ID', message: 'Thiếu mã phòng.' });
+    }
+
+    const existing = findCachedRoom(rawId) || (await fetchCloudRoom(rawId, supabaseUrl, serviceRoleKey));
+    if (existing && !isRoomOwnerOrAdmin(existing, caller)) {
+      return res.status(403).json({
+        success: false,
+        error: 'FORBIDDEN',
+        message: 'Chỉ chủ phòng hoặc Quản trị viên mới có quyền đóng phòng.',
+      });
+    }
+
+    if (existing) {
+      existing.status = 'closed';
+      setCacheRoom(existing);
+    }
+    for (const [k, r] of globalRoomCache.entries()) {
+      if (r.roomId.toLowerCase() === rawId || (r.slug && r.slug.toLowerCase() === rawId)) {
+        r.status = 'closed';
+        globalRoomCache.set(k, r);
       }
     }
+
+    const isUuid = UUID_REGEX.test(rawId);
+    if (supabaseUrl && serviceRoleKey && isUuid) {
+      try {
+        const closedAt = new Date().toISOString();
+        const patchUrl = `${supabaseUrl}/rest/v1/study_rooms?id=eq.${encodeURIComponent(rawId)}`;
+        await fetch(patchUrl, {
+          method: 'PATCH',
+          headers: {
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            status: 'closed',
+            closed_at: closedAt,
+          }),
+        });
+      } catch {}
+    }
+
     return res.status(200).json({ success: true, message: 'Đã đóng phòng.' });
   }
 

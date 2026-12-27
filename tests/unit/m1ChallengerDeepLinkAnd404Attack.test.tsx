@@ -94,12 +94,12 @@ describe('Milestone M1 Challenger Adversarial Attack Suite: Deep Links, 404 & Bu
       expect(window.location.pathname).toBe('/billing');
       expect(window.location.search).toBe('?ref=promo&code=123');
 
-      // Verify BillingView rendered
-      const billingContainer = await screen.findByTestId('billing-view');
+      // Verify BillingView rendered (lazy chunk load may exceed 5s under parallel cold Vitest transform)
+      const billingContainer = await screen.findByTestId('billing-view', {}, { timeout: 10000 });
       expect(billingContainer).toBeDefined();
 
       unmount();
-    });
+    }, 15000);
 
     it('1.2 routes pomofocus:///settings (triple slashes) to /settings', async () => {
       window.history.pushState({}, '', '/app');

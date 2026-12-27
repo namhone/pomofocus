@@ -114,6 +114,7 @@ export const ROUTE_STATIC_TITLES: Record<string, string> = {
   '/privacy': 'Chính Sách Bảo Mật | PomoFocus',
   '/about': 'Giới Thiệu | PomoFocus',
   '/app': 'PomoFocus — Không Gian Làm Việc Tập Trung',
+  '/admin': 'Bảng Điều Khiển Admin | PomoFocus',
   '/download': 'Tải PomoFocus v8.1 APK Android | Không Gian Tập Trung',
   '/downloads': 'Tải PomoFocus v8.1 APK Android | Không Gian Tập Trung',
   '/apk': 'Tải PomoFocus v8.1 APK Android | Không Gian Tập Trung',

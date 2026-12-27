@@ -135,16 +135,68 @@ describe('Payment & Billing Remediation Phase 1 (M1)', () => {
   });
 
   describe('2. BUG-22: Strict Order Completion Validation in check-status', () => {
+    it('rejects unauthenticated requests to momo/check-status with 401', async () => {
+      process.env.SUPABASE_URL = 'https://mock.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_key';
+
+      const req: any = {
+        headers: {},
+        query: { orderId: 'POMO_999999', userId: 'existing_pro_user' }
+      };
+      const res = createMockResponse();
+
+      await checkStatusHandler(req, res);
+
+      expect(res.statusCode).toBe(401);
+    });
+
+    it('rejects cross-user order polling in momo/check-status with 403', async () => {
+      process.env.SUPABASE_URL = 'https://mock.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_key';
+
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'attacker_user', email: 'atk@test.com', app_metadata: {} })
+          };
+        }
+        if (url.includes('/payment_transactions?order_id=eq.POMO_999999')) {
+          return {
+            ok: true,
+            json: async () => [{ user_id: 'victim_user', status: 'pending', amount: 59000 }]
+          };
+        }
+        return { ok: false, json: async () => ({}) };
+      });
+
+      const req: any = {
+        headers: { authorization: 'Bearer attacker-jwt' },
+        query: { orderId: 'POMO_999999' }
+      };
+      const res = createMockResponse();
+
+      await checkStatusHandler(req, res);
+
+      expect(res.statusCode).toBe(403);
+    });
+
     it('returns isPaid = false when order is pending, even if the user has active PRO', async () => {
       process.env.SUPABASE_URL = 'https://mock.supabase.co';
       process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_key';
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'existing_pro_user', email: 'pro@test.com', app_metadata: {} })
+          };
+        }
         // Query payment_transactions for orderId
         if (url.includes('/payment_transactions?order_id=eq.POMO_999999')) {
           return {
             ok: true,
-            json: async () => [{ status: 'pending', amount: 59000 }]
+            json: async () => [{ user_id: 'existing_pro_user', status: 'pending', amount: 59000 }]
           };
         }
         // Query user_entitlements for userId
@@ -158,6 +210,7 @@ describe('Payment & Billing Remediation Phase 1 (M1)', () => {
       });
 
       const req: any = {
+        headers: { authorization: 'Bearer pro-user-jwt' },
         query: { orderId: 'POMO_999999', userId: 'existing_pro_user' }
       };
       const res = createMockResponse();
@@ -175,10 +228,16 @@ describe('Payment & Billing Remediation Phase 1 (M1)', () => {
       process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_key';
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'free_user', email: 'free@test.com', app_metadata: {} })
+          };
+        }
         if (url.includes('/payment_transactions?order_id=eq.POMO_COMPLETED_123')) {
           return {
             ok: true,
-            json: async () => [{ status: 'completed', amount: 799000 }]
+            json: async () => [{ user_id: 'free_user', status: 'completed', amount: 799000 }]
           };
         }
         if (url.includes('/user_entitlements?user_id=eq.free_user')) {
@@ -191,6 +250,7 @@ describe('Payment & Billing Remediation Phase 1 (M1)', () => {
       });
 
       const req: any = {
+        headers: { authorization: 'Bearer free-user-jwt' },
         query: { orderId: 'POMO_COMPLETED_123', userId: 'free_user' }
       };
       const res = createMockResponse();
@@ -232,10 +292,11 @@ describe('Payment & Billing Remediation Phase 1 (M1)', () => {
       }
     });
 
-    it('api/momo/create-payment rejects missing or guest userId with 401', async () => {
+    it('api/momo/create-payment rejects missing or guest userId with 401 and cross-user spoofing with 403', async () => {
       for (const invalidUserId of [undefined, 'guest', 'guest_user', '00000000-0000-0000-0000-000000000000']) {
         const req: any = {
           method: 'POST',
+          headers: {},
           body: { userId: invalidUserId, planId: '1_month' }
         };
         const res = createMockResponse();
@@ -245,6 +306,21 @@ describe('Payment & Billing Remediation Phase 1 (M1)', () => {
         expect(res.statusCode).toBe(401);
         expect(res.body.error).toBe('Yêu cầu đăng nhập tài khoản thật để tạo đơn hàng thanh toán');
       }
+
+      process.env.SUPABASE_URL = 'https://mock.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_key';
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 'real_user_1', email: 'u@test.com', app_metadata: {} })
+      } as any);
+      const spoofReq: any = {
+        method: 'POST',
+        headers: { authorization: 'Bearer real-jwt' },
+        body: { userId: 'other_victim_user', planId: '1_month' }
+      };
+      const spoofRes = createMockResponse();
+      await createPaymentHandler(spoofReq, spoofRes);
+      expect(spoofRes.statusCode).toBe(403);
     });
 
     it('api/payment/create-order accepts valid authenticated userId and returns VietQR details', async () => {

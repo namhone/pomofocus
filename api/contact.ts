@@ -1,3 +1,5 @@
+import { applyCorsHeaders } from './_lib/auth.js';
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_REQUESTS = 5;
@@ -27,6 +29,10 @@ function isRateLimited(ip: string, now = Date.now()): boolean {
 }
 
 export default async function handler(req: any, res: any) {
+  if (applyCorsHeaders(req, res, 'POST, OPTIONS')) {
+    return;
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Chỉ hỗ trợ phương thức POST.' });
   }
@@ -63,7 +69,7 @@ export default async function handler(req: any, res: any) {
       sent: false,
       code: 'MAILER_NOT_CONFIGURED',
       fallback: 'mailto',
-      error: 'Máy chủ gửi mail chưa được cấu hình. Vui lòng gửi qua ứng dụng email.'
+      error: 'Máy chủ gửi mail chưa được cấu hình. Vui lòng gửi qua ứng dụng email.',
     });
   }
 
@@ -75,15 +81,15 @@ export default async function handler(req: any, res: any) {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         from: fromAddress,
         to: [toAddress],
         reply_to: email,
         subject: `[PomoFocus Contact] Góp ý từ ${name}`,
-        text: `Người gửi: ${name} <${email}>\n\n${message}`
-      })
+        text: `Người gửi: ${name} <${email}>\n\n${message}`,
+      }),
     });
 
     if (!response.ok) {
@@ -94,7 +100,7 @@ export default async function handler(req: any, res: any) {
         code: 'MAIL_PROVIDER_ERROR',
         fallback: 'mailto',
         error: `Không thể gửi email qua cổng thư (${response.status}).`,
-        detail: detail.slice(0, 200)
+        detail: detail.slice(0, 200),
       });
     }
 
@@ -106,7 +112,7 @@ export default async function handler(req: any, res: any) {
       sent: false,
       code: 'MAIL_NETWORK_ERROR',
       fallback: 'mailto',
-      error: err?.message || 'Lỗi kết nối cổng gửi email.'
+      error: err?.message || 'Lỗi kết nối cổng gửi email.',
     });
   }
 }

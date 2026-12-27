@@ -1,17 +1,35 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ProfileService, CloudProfile } from '../../src/services/profileService';
+import { ProfileService, CloudProfile, localProfileCache } from '../../src/services/profileService';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/useAuthStore';
-import { useAiStore, AI_PLAN_LIMITS } from '../../src/stores/useAiStore';
+import { useAiStore } from '../../src/stores/useAiStore';
+
+const PRIVILEGED_COLS = [
+  'role',
+  'is_owner',
+  'is_lifetime',
+  'plan',
+  'plan_expires_at',
+  'pro_expires_at',
+  'credits',
+  'ai_credits_balance',
+  'free_credits',
+  'purchased_credits',
+  'secondary_password_hash',
+  'totp_secret',
+  'backup_codes',
+];
 
 describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
   beforeEach(() => {
     localStorage.clear();
+    localProfileCache.clear();
     vi.restoreAllMocks();
   });
 
   afterEach(() => {
     localStorage.clear();
+    localProfileCache.clear();
   });
 
   describe('1. ProfileService direct cloud operations', () => {
@@ -31,7 +49,48 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
       expect(resNotFound).toBeNull();
     });
 
-    it('ensureProfileForUser honors server app_metadata Founder and its initial profile', async () => {
+    it('fetchProfile sử dụng explicit safe column projection (không SELECT *, không lộ secret columns)', async () => {
+      const selectArgs: string[] = [];
+      vi.spyOn(supabase, 'from').mockReturnValue({
+        select: vi.fn().mockImplementation((cols: string) => {
+          selectArgs.push(cols);
+          return {
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                  id: 'u_safe_1',
+                  email: 'safe@example.com',
+                  full_name: 'Safe User',
+                  role: 'user',
+                  plan: 'free',
+                  ai_credits_balance: 50,
+                  totp_secret: 'LEAK_GUARD',
+                  backup_codes: ['CODE1'],
+                  secondary_password_hash: 'HASH_LEAK_GUARD',
+                },
+                error: null,
+              }),
+            }),
+          };
+        }),
+      } as any);
+
+      const profile = await ProfileService.fetchProfile('u_safe_1', true);
+      expect(profile).not.toBeNull();
+      expect(selectArgs.length).toBeGreaterThanOrEqual(1);
+      for (const cols of selectArgs) {
+        expect(cols).not.toContain('*');
+        expect(cols).not.toContain('totp_secret');
+        expect(cols).not.toContain('backup_codes');
+        expect(cols).not.toContain('secondary_password_hash');
+        expect(cols).toContain('id,email,full_name');
+      }
+      expect((profile as any).totp_secret).toBeUndefined();
+      expect((profile as any).backup_codes).toBeUndefined();
+      expect((profile as any).secondary_password_hash).toBeUndefined();
+    });
+
+    it('ensureProfileForUser honors server app_metadata Founder and strips privileged columns from client upsert', async () => {
       let insertedRecord: any = null;
       vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
         if (table === 'profiles') {
@@ -60,11 +119,15 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
       expect(profile.role).toBe('founder');
       expect(profile.plan).toBe('lifetime');
       expect(profile.ai_credits_balance).toBe(1000);
-      expect(insertedRecord?.ai_credits_balance).toBe(1000);
-      expect(insertedRecord?.role).toBe('founder');
+      expect(insertedRecord).not.toBeNull();
+      expect(insertedRecord.id).toBe('founder_123');
+      expect(insertedRecord.email).toBe('namho03052k9@gmail.com');
+      for (const col of PRIVILEGED_COLS) {
+        expect(insertedRecord[col]).toBeUndefined();
+      }
     });
 
-    it('ensureProfileForUser khởi tạo đúng gói Free & 50⚡ cho học sinh thông thường', async () => {
+    it('ensureProfileForUser khởi tạo đúng gói Free & 50⚡ cho học sinh và không ghi cột đặc quyền lên client upsert', async () => {
       let insertedRecord: any = null;
       vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
         if (table === 'profiles') {
@@ -93,9 +156,46 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
       expect(profile.plan).toBe('free');
       expect(profile.ai_credits_balance).toBe(50);
       expect(profile.handle).toBe('@hocsinh');
+      expect(insertedRecord).not.toBeNull();
+      for (const col of PRIVILEGED_COLS) {
+        expect(insertedRecord[col]).toBeUndefined();
+      }
     });
 
-    it('updateFields cập nhật thông tin tên, biệt danh, avatar, bio lên Cloud', async () => {
+    it('upsertProfile lọc bỏ toàn bộ cột đặc quyền trước khi gọi REST upsert', async () => {
+      let upsertedPayload: any = null;
+      vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
+        if (table === 'profiles') {
+          return {
+            upsert: vi.fn().mockImplementation((payload) => {
+              upsertedPayload = payload;
+              return Promise.resolve({ data: payload, error: null });
+            })
+          } as any;
+        }
+        return {} as any;
+      });
+
+      await ProfileService.upsertProfile({
+        id: 'student_upsert_1',
+        email: 'upsert@example.com',
+        full_name: 'Học Sinh Upsert',
+        role: 'founder',
+        plan: 'lifetime',
+        is_lifetime: true,
+        ai_credits_balance: 99999,
+        free_credits: 9999,
+        purchased_credits: 9999,
+      });
+
+      expect(upsertedPayload).not.toBeNull();
+      expect(upsertedPayload.full_name).toBe('Học Sinh Upsert');
+      for (const col of PRIVILEGED_COLS) {
+        expect(upsertedPayload[col]).toBeUndefined();
+      }
+    });
+
+    it('updateFields cập nhật thông tin tên, biệt danh, avatar, bio lên Cloud và lọc cột đặc quyền', async () => {
       let patchPayload: any = null;
       vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
         if (table === 'profiles') {
@@ -115,14 +215,20 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
         full_name: 'Nguyễn Văn A',
         handle: '@vana_pro',
         avatar_url: 'data:image/jpeg;base64,123',
-        bio: 'Mục tiêu 9.0 IELTS'
-      });
+        bio: 'Mục tiêu 9.0 IELTS',
+        role: 'admin',
+        plan: 'lifetime',
+        ai_credits_balance: 88888,
+      } as any);
 
       expect(ok).toBe(true);
       expect(patchPayload.full_name).toBe('Nguyễn Văn A');
       expect(patchPayload.handle).toBe('@vana_pro');
       expect(patchPayload.bio).toBe('Mục tiêu 9.0 IELTS');
       expect(patchPayload.updated_at).toBeDefined();
+      for (const col of PRIVILEGED_COLS) {
+        expect(patchPayload[col]).toBeUndefined();
+      }
     });
 
     it('deductCreditsCloud trừ điểm thành công và cập nhật total_ai_queries', async () => {
@@ -147,31 +253,33 @@ describe('Profile & AI Credits Cloud Synchronization (public.profiles)', () => {
       expect(result.newBalance).toBe(5045);
     });
 
-    it('syncPeriodicReset ghi nhận mốc tuần cho Lifetime và mốc tháng cho Free', async () => {
-      let updatedPayload: any = null;
-      vi.spyOn(supabase, 'from').mockImplementation((table: string) => {
-        if (table === 'profiles') {
-          return {
-            update: vi.fn().mockImplementation((payload) => {
-              updatedPayload = payload;
-              return {
-                eq: vi.fn().mockResolvedValue({ data: payload, error: null })
-              };
-            })
-          } as any;
-        }
-        return {} as any;
+    it('syncPeriodicReset gọi SECURITY DEFINER RPC sync_periodic_credit_reset thay vì profiles.update trực tiếp', async () => {
+      const fromSpy = vi.spyOn(supabase, 'from');
+      const rpcSpy = vi.spyOn(supabase, 'rpc').mockResolvedValue({
+        data: { success: true },
+        error: null,
       });
 
       const weeklyOk = await ProfileService.syncPeriodicReset('founder_1', 'weekly', 1000);
       expect(weeklyOk).toBe(true);
-      expect(updatedPayload.ai_credits_balance).toBe(1000);
-      expect(updatedPayload.last_weekly_reset).toBeDefined();
+      expect(rpcSpy).toHaveBeenCalledWith('sync_periodic_credit_reset', {
+        p_reset_type: 'weekly',
+      });
 
       const monthlyOk = await ProfileService.syncPeriodicReset('free_user', 'monthly', 50);
       expect(monthlyOk).toBe(true);
-      expect(updatedPayload.ai_credits_balance).toBe(50);
-      expect(updatedPayload.last_monthly_reset).toBeDefined();
+      expect(rpcSpy).toHaveBeenCalledWith('sync_periodic_credit_reset', {
+        p_reset_type: 'monthly',
+      });
+
+      expect(fromSpy).not.toHaveBeenCalled();
+
+      rpcSpy.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'RPC denied' } as any,
+      });
+      const failedOk = await ProfileService.syncPeriodicReset('free_user', 'monthly', 50);
+      expect(failedOk).toBe(false);
     });
   });
 

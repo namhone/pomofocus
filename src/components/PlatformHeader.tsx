@@ -4,9 +4,10 @@ import { useRouter } from '../services/router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useAiStore, isOwnerAiUser, getInitialGuestCredits } from '../stores/useAiStore';
-import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess } from '../services/authService';
+import { isOwnerEmail, isVipFriend, hasVipAccess, isAdminUser } from '../config/roles';
 import { getSubscriptionBadge } from '../utils/userBadge';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { UserAvatar } from './common/UserAvatar';
 import { PomoFocusLogo } from './PomoFocusLogo';
 import { liquidPointerProps } from '../utils/liquidPointer';
@@ -50,7 +51,8 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
   const isDownloadPage =
     isDownloadPageProp ??
     (currentPath === '/download' || currentPath === '/downloads' || currentPath === '/apk');
-  const { user, isAuthenticated, logout, isPro, isLifetime } = useAuthStore();
+  const { user, isAuthenticated, logout, isPro, isLifetime, isAdmin } = useAuthStore();
+  const isMobileViewport = useMediaQuery('(max-width: 639px)');
 
   const isFocusDimmed = useLayoutStore((s) => s.isFocusDimmed);
   const aiCreditsBalance = useAiStore((s) => s.aiCreditsBalance);
@@ -66,20 +68,13 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [showLogoutToast, setShowLogoutToast] = useState(false);
 
-  const isOwner = Boolean(
-    isAuthenticated &&
-      (isOwnerEmail(user?.email) ||
-        isLadyBoss(user?.email) ||
-        isVipFriend(user?.email) ||
-        user?.role === 'founder' ||
-        user?.badge?.includes('Founder') ||
-        user?.credits === Infinity ||
-        (user &&
-          (user.email === 'namho03052k9@gmail.com' ||
-            user.email === 'huyentrantt09@gmail.com' ||
-            user.email === 'tony31082009@gmail.com')) ||
-        isOwnerAiUser())
+  // Quyền Quản trị hệ thống (/admin) CHỈ dành cho Admin / Founder đã xác thực hoặc OWNER_EMAILS;
+  // TUYỆT ĐỐI loại trừ VIP_FRIEND_EMAILS (tony31082009@gmail.com) và các trường display do client tự gán.
+  const canAccessAdmin = Boolean(
+    isAuthenticated && (isAdmin || isAdminUser(user) || isOwnerEmail(user?.email))
   );
+
+  const isOwner = canAccessAdmin;
 
   const isLifetimeAccount = Boolean(
     isAuthenticated &&
@@ -91,7 +86,9 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         user?.role === 'founder')
   );
 
-  const isVipOrOwner = Boolean(isAuthenticated && isOwner);
+  const isVipOrOwner = Boolean(
+    isAuthenticated && (isOwner || isVipFriend(user?.email) || isOwnerAiUser())
+  );
 
   const badgeInfo = getSubscriptionBadge(isAuthenticated ? user : null);
 
@@ -402,7 +399,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             <PomoFocusLogo size={isWorkspace ? 18 : 24} showWordmark={true} wordmarkClassName="inline-block text-xs font-bold text-white tracking-tight" />
           </button>
 
-          {!isDownloadPage && isAuthenticated && (isProAccount || isLifetimeAccount || isOwner) && (
+          {isAuthenticated && (isProAccount || isLifetimeAccount || isOwner || hasVipAccess(user)) && (
           <button
             type="button"
             onClick={() => handleNavigate('/billing')}
@@ -421,36 +418,34 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         </div>
 
         {/* Desktop Navigation Links (>= xl) */}
-        {!isDownloadPage && (
-          <nav className="hidden xl:flex items-center gap-1 xl:gap-1.5 py-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                item.path === '/app'
-                  ? currentPath === '/app'
-                  : item.path.startsWith('/rooms')
-                  ? currentPath.startsWith('/rooms')
-                  : currentPath === item.path;
+        <nav className="hidden xl:flex items-center gap-1 xl:gap-1.5 py-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              item.path === '/app'
+                ? currentPath === '/app'
+                : item.path.startsWith('/rooms')
+                ? currentPath.startsWith('/rooms')
+                : currentPath === item.path;
 
-              return (
-                <button
-                  key={item.path}
-                  type="button"
-                  data-testid={item.testId}
-                  onClick={() => handleNavigate(item.path)}
-                  className={`flex items-center gap-1.5 px-2 xl:px-2.5 py-1 rounded-full transition cursor-pointer shrink-0 whitespace-nowrap text-[11px] ${
-                    isActive
-                      ? 'bg-zinc-800/80 text-white font-medium shadow-sm border border-zinc-700/50'
-                      : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
-                  }`}
-                >
-                  <Icon size={13} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
+            return (
+              <button
+                key={item.path}
+                type="button"
+                data-testid={item.testId}
+                onClick={() => handleNavigate(item.path)}
+                className={`flex items-center gap-1.5 px-2 xl:px-2.5 py-1 rounded-full transition cursor-pointer shrink-0 whitespace-nowrap text-[11px] ${
+                  isActive
+                    ? 'bg-zinc-800/80 text-white font-medium shadow-sm border border-zinc-700/50'
+                    : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
+                }`}
+              >
+                <Icon size={13} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
         {/* User Actions & Mobile Toggle */}
         <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 transition-all duration-200 ${
@@ -489,42 +484,40 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           )}
 
           {/* AI Study Companion Quick HUD */}
-          {(!isDownloadPage || isAuthenticated) && (
-            <button
-              type="button"
-              data-testid="header-ai-btn"
-              aria-label={
-                isVipOrOwner
-                  ? 'Đặc quyền Chủ sở hữu: Credits vô hạn'
-                  : isWorkspace
-                    ? 'Mở Trợ lý AI Companion'
-                    : 'Xem số dư và nạp AI Credits'
+          <button
+            type="button"
+            data-testid="header-ai-btn"
+            aria-label={
+              isVipOrOwner
+                ? 'Đặc quyền Chủ sở hữu: Credits vô hạn'
+                : isWorkspace
+                  ? 'Mở Trợ lý AI Companion'
+                  : 'Xem số dư và nạp AI Credits'
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isWorkspace) {
+                useAiStore.getState().toggleOpen();
+              } else {
+                useAiStore.getState().openTopupModal();
               }
-              onClick={(e) => {
-                e.stopPropagation();
-                if (isWorkspace) {
-                  useAiStore.getState().toggleOpen();
-                } else {
-                  useAiStore.getState().openTopupModal();
-                }
-              }}
-              className="flex items-center gap-1.5 min-h-[44px] h-11 px-3 rounded-full bg-[#1F242D] hover:bg-[#29303D] text-[#ECEFF4] font-semibold text-[11px] border border-[#2A303C] transition active:scale-95 cursor-pointer shadow-none shrink-0 whitespace-nowrap"
-              title={
-                isVipOrOwner
-                  ? 'Đặc quyền Chủ sở hữu: ⚡ ∞ / Vô Hạn'
-                  : isWorkspace
-                    ? `Mở Trợ lý AI Companion (${safeCreditsNum.toLocaleString('vi-VN')}⚡)`
-                    : `Xem số dư & nạp AI Credits (${safeCreditsNum.toLocaleString('vi-VN')}⚡)`
-              }
-            >
-              <Zap size={13} className="text-[#60A5FA] fill-[#60A5FA]/20 shrink-0 stroke-[1.75]" />
-              <span className="font-medium text-[#ECEFF4] sm:hidden tabular-nums">{capsuleCreditsLabel}</span>
-              <span className="font-medium text-[#ECEFF4] hidden sm:inline tabular-nums">{displayCredits}</span>
-            </button>
-          )}
+            }}
+            className="flex items-center gap-1.5 min-h-[44px] h-11 px-3 rounded-full bg-[#1F242D] hover:bg-[#29303D] text-[#ECEFF4] font-semibold text-[11px] border border-[#2A303C] transition active:scale-95 cursor-pointer shadow-none shrink-0 whitespace-nowrap"
+            title={
+              isVipOrOwner
+                ? 'Đặc quyền Chủ sở hữu: ⚡ ∞ / Vô Hạn'
+                : isWorkspace
+                  ? `Mở Trợ lý AI Companion (${safeCreditsNum.toLocaleString('vi-VN')}⚡)`
+                  : `Xem số dư & nạp AI Credits (${safeCreditsNum.toLocaleString('vi-VN')}⚡)`
+            }
+          >
+            <Zap size={13} className="text-[#60A5FA] fill-[#60A5FA]/20 shrink-0 stroke-[1.75]" />
+            <span className="font-medium text-[#ECEFF4] sm:hidden tabular-nums">{capsuleCreditsLabel}</span>
+            <span className="font-medium text-[#ECEFF4] hidden sm:inline tabular-nums">{displayCredits}</span>
+          </button>
 
           {/* Quick jump to workspace button when outside /app */}
-          {!isWorkspace && !isDownloadPage && (
+          {!isWorkspace && (
             <button
               type="button"
               data-testid="header-enter-workspace-btn"
@@ -621,6 +614,18 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
 
 
                     <div className="border-t border-white/10 my-1.5" />
+
+                    {canAccessAdmin && (
+                      <button
+                        type="button"
+                        data-testid="header-user-admin-btn"
+                        onClick={() => handleNavigate('/admin')}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-200 hover:text-white hover:bg-white/10 transition cursor-pointer text-left"
+                      >
+                        <Shield size={14} className="text-[#60A5FA] shrink-0" />
+                        <span className="font-medium">Quản trị hệ thống</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -778,7 +783,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             data-testid="mobile-drawer-link-app"
             onClick={() => {
               setIsMobileMenuOpen(false);
-              handleNavigate('/app');
+              handleNavigate(isMobileViewport ? '/app?desktop=1' : '/app');
             }}
             className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
               currentPath === '/app'
@@ -788,10 +793,32 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           >
             <div className="flex items-center gap-2.5">
               <Layout size={16} className={currentPath === '/app' ? 'text-white' : 'text-zinc-400'} />
-              <span>Tổng quan</span>
+              <span>{isMobileViewport ? 'Mở bản Web đầy đủ' : 'Workspace'}</span>
             </div>
             {currentPath === '/app' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
+
+          {canAccessAdmin && (
+            <button
+              type="button"
+              data-testid="mobile-drawer-link-admin"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                handleNavigate('/admin');
+              }}
+              className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+                currentPath === '/admin'
+                  ? 'bg-white/10 text-white font-semibold'
+                  : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Shield size={16} className={currentPath === '/admin' ? 'text-white' : 'text-[#60A5FA]'} />
+                <span>Quản trị hệ thống</span>
+              </div>
+              {currentPath === '/admin' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </button>
+          )}
 
           <button
             type="button"

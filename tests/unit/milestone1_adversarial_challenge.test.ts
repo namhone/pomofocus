@@ -378,6 +378,18 @@ describe('Adversarial Challenge: Milestone 1 Verification Harness', () => {
     });
 
     it('4.3 Serverless api/rooms handler: GET, POST, DELETE validation', async () => {
+      const origUrl = process.env.SUPABASE_URL;
+      const origKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      process.env.SUPABASE_URL = 'https://mock-adv.supabase.co';
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_service_role_key';
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+        if (String(url).includes('/auth/v1/user')) {
+          return new Response(JSON.stringify({ id: 'host-api-1', email: 'host@adv.test', app_metadata: {} }));
+        }
+        return new Response('{}', { status: 200 });
+      });
+
       // Create mock response helper
       const createMockRes = () => {
         const res: any = {
@@ -392,48 +404,67 @@ describe('Adversarial Challenge: Milestone 1 Verification Harness', () => {
         return res;
       };
 
-      // OPTIONS check
-      const optRes = createMockRes();
-      await roomsApiHandler({ method: 'OPTIONS' }, optRes);
-      expect(optRes.statusCode).toBe(200);
+      try {
+        // OPTIONS check
+        const optRes = createMockRes();
+        await roomsApiHandler({ method: 'OPTIONS' }, optRes);
+        expect(optRes.statusCode).toBe(200);
 
-      // POST with invalid room ID (< 3 chars)
-      const postBadRes = createMockRes();
-      await roomsApiHandler({ method: 'POST', body: { roomId: 'ab' } }, postBadRes);
-      expect(postBadRes.statusCode).toBe(400);
-      expect(postBadRes.body.error).toBe('INVALID_ROOM_ID');
+        // Unauthenticated POST rejected with 401
+        const unauthPostRes = createMockRes();
+        await roomsApiHandler({ method: 'POST', headers: {}, body: { roomId: 'adv-room-01' } }, unauthPostRes);
+        expect(unauthPostRes.statusCode).toBe(401);
 
-      // POST valid room
-      const postValidRes = createMockRes();
-      await roomsApiHandler({
-        method: 'POST',
-        body: {
-          roomId: 'adv-room-01',
-          title: 'Adversarial API Room',
-          hostUserId: 'host-api-1'
-        }
-      }, postValidRes);
-      expect(postValidRes.statusCode).toBe(200);
-      expect(postValidRes.body.success).toBe(true);
-      expect(postValidRes.body.room.roomId).toBe('adv-room-01');
+        // POST with invalid room ID (< 3 chars)
+        const postBadRes = createMockRes();
+        await roomsApiHandler({ method: 'POST', headers: { authorization: 'Bearer host-jwt' }, body: { roomId: 'ab' } }, postBadRes);
+        expect(postBadRes.statusCode).toBe(400);
+        expect(postBadRes.body.error).toBe('INVALID_ROOM_ID');
 
-      // GET by id
-      const getRes = createMockRes();
-      await roomsApiHandler({ method: 'GET', query: { id: 'adv-room-01' } }, getRes);
-      expect(getRes.statusCode).toBe(200);
-      expect(getRes.body.success).toBe(true);
-      expect(getRes.body.room.title).toBe('Adversarial API Room');
+        // POST valid room
+        const postValidRes = createMockRes();
+        await roomsApiHandler({
+          method: 'POST',
+          headers: { authorization: 'Bearer host-jwt' },
+          body: {
+            roomId: 'adv-room-01',
+            title: 'Adversarial API Room',
+            hostUserId: 'host-api-1'
+          }
+        }, postValidRes);
+        expect(postValidRes.statusCode).toBe(200);
+        expect(postValidRes.body.success).toBe(true);
+        expect(postValidRes.body.room.roomId).toBe('adv-room-01');
 
-      // DELETE room
-      const delRes = createMockRes();
-      await roomsApiHandler({ method: 'DELETE', query: { id: 'adv-room-01' } }, delRes);
-      expect(delRes.statusCode).toBe(200);
-      expect(delRes.body.success).toBe(true);
+        // GET by id
+        const getRes = createMockRes();
+        await roomsApiHandler({ method: 'GET', query: { id: 'adv-room-01' } }, getRes);
+        expect(getRes.statusCode).toBe(200);
+        expect(getRes.body.success).toBe(true);
+        expect(getRes.body.room.title).toBe('Adversarial API Room');
 
-      // Method Not Allowed
-      const putRes = createMockRes();
-      await roomsApiHandler({ method: 'PUT' }, putRes);
-      expect(putRes.statusCode).toBe(405);
+        // Unauthenticated DELETE rejected with 401
+        const unauthDelRes = createMockRes();
+        await roomsApiHandler({ method: 'DELETE', headers: {}, query: { id: 'adv-room-01' } }, unauthDelRes);
+        expect(unauthDelRes.statusCode).toBe(401);
+
+        // DELETE room
+        const delRes = createMockRes();
+        await roomsApiHandler({ method: 'DELETE', headers: { authorization: 'Bearer host-jwt' }, query: { id: 'adv-room-01' } }, delRes);
+        expect(delRes.statusCode).toBe(200);
+        expect(delRes.body.success).toBe(true);
+
+        // Method Not Allowed
+        const putRes = createMockRes();
+        await roomsApiHandler({ method: 'PUT' }, putRes);
+        expect(putRes.statusCode).toBe(405);
+      } finally {
+        fetchSpy.mockRestore();
+        if (origUrl === undefined) delete process.env.SUPABASE_URL;
+        else process.env.SUPABASE_URL = origUrl;
+        if (origKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        else process.env.SUPABASE_SERVICE_ROLE_KEY = origKey;
+      }
     });
   });
 });

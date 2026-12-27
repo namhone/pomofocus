@@ -19,7 +19,9 @@ import {
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { useAiStore } from '../../../stores/useAiStore';
 import { useTimerStore } from '../../../stores/useTimerStore';
-import { authService, hasVipAccess, getEffectiveAvatarUrl } from '../../../services/authService';
+import { authService, getEffectiveAvatarUrl } from '../../../services/authService';
+import { hasVipAccess, isOwnerEmail, isAdminUser } from '../../../config/roles';
+import { userSettingsService } from '../../../services/userSettingsService';
 import { getSubscriptionBadge } from '../../../utils/userBadge';
 import { UserAvatar } from '../../common/UserAvatar';
 import { googleAuthService, GoogleUserPayload } from '../../../services/googleAuthService';
@@ -52,6 +54,8 @@ export const MobileAuthBottomSheet: React.FC<MobileAuthBottomSheetProps> = ({
 }) => {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAdminStore = useAuthStore((s) => s.isAdmin);
+  const isOwnerStore = useAuthStore((s) => s.isOwner);
   const storeLoginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
   const storeLogout = useAuthStore((s) => s.logout);
 
@@ -78,9 +82,27 @@ export const MobileAuthBottomSheet: React.FC<MobileAuthBottomSheetProps> = ({
     return getSubscriptionBadge(user);
   }, [user]);
 
+  const isOwnerOrAdmin = useMemo(() => {
+    return Boolean(user && (isOwnerEmail(user.email) || isAdminUser(user) || isOwnerStore || isAdminStore));
+  }, [user, isOwnerStore, isAdminStore]);
+
   const isVip = useMemo(() => {
-    return badgeInfo.tier === 'founder' || badgeInfo.tier === 'pro' || hasVipAccess(user);
-  }, [badgeInfo, user]);
+    return Boolean(
+      badgeInfo.tier === 'founder' ||
+      badgeInfo.tier === 'pro' ||
+      hasVipAccess(user) ||
+      isOwnerOrAdmin
+    );
+  }, [badgeInfo, user, isOwnerOrAdmin]);
+
+  // Apply cached cloud/user settings when sheet opens for an authenticated user
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated || !user?.id || user.id === 'guest') return;
+    const saved = userSettingsService.loadLocalSettings(user.id);
+    if (saved) {
+      userSettingsService.applySettings(saved);
+    }
+  }, [isOpen, isAuthenticated, user?.id]);
 
   // Load stats from IndexedDB when sheet opens
   useEffect(() => {
@@ -408,7 +430,7 @@ export const MobileAuthBottomSheet: React.FC<MobileAuthBottomSheetProps> = ({
                 <div className="text-xl font-bold text-zinc-100 font-mono tracking-tight flex items-center gap-1.5">
                   <Zap className="w-4 h-4 stroke-[1.5] text-zinc-300" aria-hidden="true" />
                   <span className="sr-only"><UiSymbol name="⚡" /> </span>
-                  <span>{aiCreditsBalance}</span>
+                  <span>{isOwnerOrAdmin ? '∞' : aiCreditsBalance}</span>
                 </div>
                 <div className="text-[10px] text-zinc-400">Số dư credits</div>
               </div>

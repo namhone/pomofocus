@@ -181,6 +181,19 @@
   will-change: transform, opacity, filter;
 }
 
+/* Route transition wrapper: opacity-only 160ms fade (no transform/forwards so fixed descendants keep viewport anchor) */
+@keyframes lgRouteEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.animate-route-enter {
+  animation: lgRouteEnter 160ms var(--lg-ease-morph);
+}
+
 /* Iconic Apple Pearl-White Primary Pill (restrained, calm, unmistakably Apple) */
 .lg-primary-pill {
   background: linear-gradient(
@@ -277,6 +290,12 @@
 .liquid-eco .lg-rim-ring::after {
   display: none !important;
 }
+.liquid-eco .animate-route-enter,
+.animate-route-enter.liquid-eco {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .lg-surface-regular,
@@ -298,7 +317,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg-materialize {
+  .lg-materialize,
+  .animate-route-enter {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

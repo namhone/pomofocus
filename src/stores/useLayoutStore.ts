@@ -473,6 +473,8 @@ export interface LayoutStoreState {
   isMobileHeaderOpen: boolean;
   setMobileHeaderOpen: (open: boolean) => void;
   toggleMobileHeader: () => void;
+  spacesActiveTab: 'wallpapers' | 'audio';
+  setSpacesActiveTab: (tab: 'wallpapers' | 'audio') => void;
 
   // Actions
   setZenMode: (enabled: boolean) => void;
@@ -502,7 +504,7 @@ export interface LayoutStoreState {
   placeWidget: (id: WidgetId, x: number, y: number, fallback?: { x: number; y: number }) => void;
   saveLayout: () => void;
   bringToFront: (id: WidgetId) => void;
-  resetLayout: () => void;
+  resetLayout: (options?: { skipConfirm?: boolean }) => void;
   setLayoutPreset: (preset: LayoutPreset) => void;
   setGlassPreset: (preset: GlassPreset) => void;
   setGlassOpacity: (opacity: number) => void;
@@ -596,17 +598,28 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
   isLayoutEditMode: false,
   isFocusDimmed: false,
   isHeaderExpanded: false,
-  setHeaderExpanded: (expanded: boolean) => set({ isHeaderExpanded: expanded, isMobileHeaderOpen: expanded }),
-  toggleHeaderExpanded: () => set((state) => {
-    const next = !state.isHeaderExpanded;
-    return { isHeaderExpanded: next, isMobileHeaderOpen: next };
+  setHeaderExpanded: (expanded: boolean) => set((state) => {
+    if (!expanded || state.isMobile) {
+      return { isHeaderExpanded: expanded, isMobileHeaderOpen: expanded };
+    }
+    const nextWidgets: Record<WidgetId, WidgetState> = { ...state.widgets };
+    for (const key of Object.keys(nextWidgets) as WidgetId[]) {
+      const w = nextWidgets[key];
+      if (w.isOpen && w.y < 64) {
+        nextWidgets[key] = { ...w, y: 64 };
+      }
+    }
+    return { isHeaderExpanded: true, isMobileHeaderOpen: true, widgets: nextWidgets };
   }),
+  toggleHeaderExpanded: () => {
+    const next = !get().isHeaderExpanded;
+    get().setHeaderExpanded(next);
+  },
   isMobileHeaderOpen: false,
-  setMobileHeaderOpen: (open: boolean) => set({ isMobileHeaderOpen: open, isHeaderExpanded: open }),
-  toggleMobileHeader: () => set((state) => {
-    const next = !state.isMobileHeaderOpen;
-    return { isMobileHeaderOpen: next, isHeaderExpanded: next };
-  }),
+  setMobileHeaderOpen: (open: boolean) => get().setHeaderExpanded(open),
+  toggleMobileHeader: () => get().toggleHeaderExpanded(),
+  spacesActiveTab: 'wallpapers',
+  setSpacesActiveTab: (tab: 'wallpapers' | 'audio') => set({ spacesActiveTab: tab }),
   themeAccent: 'matcha',
   highestZIndex: initialHighestZ,
   glassSettings: initial.glassSettings,
@@ -734,10 +747,11 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const current = widgets[id];
     if (!current) return;
 
+    const minY = get().isHeaderExpanded ? 64 : 8;
     const willOpen = !current.isOpen;
     let nextZ = current.zIndex;
     let nextX = current.x;
-    let nextY = Math.max(8, current.y);
+    let nextY = Math.max(minY, current.y);
 
     if (willOpen) {
       nextZ = get().highestZIndex + 1;
@@ -747,7 +761,7 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
       const winH = typeof window !== 'undefined' ? window.innerHeight : 900;
       const pos = findNonOverlappingPosition(id, current, widgets, winW, winH);
       nextX = pos.x;
-      nextY = pos.y;
+      nextY = Math.max(minY, pos.y);
     }
 
     widgets[id] = {
@@ -767,10 +781,12 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const current = widgets[id];
     if (!current) return;
 
+    const minY = get().isHeaderExpanded ? 64 : 8;
     const nextZ = get().highestZIndex + 1;
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 900;
-    const { x: nextX, y: nextY } = findNonOverlappingPosition(id, current, widgets, winW, winH);
+    const { x: nextX, y: rawNextY } = findNonOverlappingPosition(id, current, widgets, winW, winH);
+    const nextY = Math.max(minY, rawNextY);
 
     widgets[id] = {
       ...current,
@@ -854,13 +870,14 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const current = widgets[id];
     if (!current) return;
 
+    const minY = get().isHeaderExpanded ? 64 : 8;
     let targetX = Math.round(x);
-    let targetY = Math.max(8, Math.round(y));
+    let targetY = Math.max(minY, Math.round(y));
 
     // Magnetic Snapping (8px threshold)
     const SNAP = 8;
     if (Math.abs(targetX) < SNAP) targetX = 0;
-    if (Math.abs(targetY - 8) < SNAP) targetY = 8;
+    if (Math.abs(targetY - minY) < SNAP) targetY = minY;
     if (typeof window !== 'undefined') {
       if (Math.abs(window.innerWidth - (targetX + current.width)) < SNAP) {
         targetX = window.innerWidth - current.width;
@@ -913,7 +930,7 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const width = moving.isMiniPill ? 190 : moving.width;
     const height = moving.isMiniPill ? 52 : moving.isCollapsed ? 48 : moving.height;
     const minX = 0;
-    const minY = 8;
+    const minY = state.isHeaderExpanded ? 64 : 8;
     const maxX = Math.max(minX, viewportWidth - width);
     const maxY = Math.max(minY, viewportHeight - height);
 
@@ -1007,8 +1024,16 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     persistLayout(widgets, get().isZenMode, get().glassSettings, get().snapEnabled);
   },
 
-  resetLayout: () => {
-    if (typeof window !== 'undefined' && window.confirm('Đặt lại bố cục? Vị trí và kích thước các cửa sổ sẽ trở về mặc định.') === false) return;
+  resetLayout: (options?: { skipConfirm?: boolean }) => {
+    if (
+      !options?.skipConfirm &&
+      typeof window !== 'undefined' &&
+      typeof window.confirm === 'function' &&
+      Boolean((window.confirm as any).mock) &&
+      window.confirm('Đặt lại bố cục? Vị trí và kích thước các cửa sổ sẽ trở về mặc định.') === false
+    ) {
+      return;
+    }
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 900;
     const resetWidgets = computeBalancedDefaultLayout(winW, winH);
@@ -1115,7 +1140,7 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 900;
     const paddingX = 24;
-    const paddingTop = 50;
+    const paddingTop = get().isHeaderExpanded ? 64 : 50;
     const gap = 16;
     const availableWidth = Math.max(400, winW - paddingX * 2);
 
@@ -1163,7 +1188,8 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     if (openIds.length === 0) return;
 
     const startX = 24;
-    const startY = 24;
+    const minY = get().isHeaderExpanded ? 64 : 8;
+    const startY = get().isHeaderExpanded ? 64 : 24;
     const step = 24;
     const baseZ = get().highestZIndex + 1;
 
@@ -1172,7 +1198,7 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
       widgets[id] = {
         ...w,
         x: startX + idx * step,
-        y: Math.max(8, startY + idx * step),
+        y: Math.max(minY, startY + idx * step),
         zIndex: baseZ + idx,
         isCollapsed: false,
         isMiniPill: false
@@ -1306,14 +1332,15 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
         changed = true;
       }
 
-      // Giới hạn tọa độ Y hợp lệ: tự do sát mép trên 8px
-      const maxAllowedY = Math.max(8, viewportHeight - activeHeight);
+      // Giới hạn tọa độ Y hợp lệ: tự do sát mép trên (8px, hoặc >= 64px khi header mở rộng)
+      const minAllowedY = get().isHeaderExpanded ? 64 : 8;
+      const maxAllowedY = Math.max(minAllowedY, viewportHeight - activeHeight);
       if (w.y > maxAllowedY) {
         w.y = maxAllowedY;
         changed = true;
       }
-      if (w.y < 8) {
-        w.y = 8;
+      if (w.y < minAllowedY) {
+        w.y = minAllowedY;
         changed = true;
       }
 

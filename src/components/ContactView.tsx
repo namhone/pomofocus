@@ -1,6 +1,7 @@
 import '../styles/satellitePages.css';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from '../services/router';
+import { useAuthStore } from '../stores/useAuthStore';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
 import {
   Mail,
@@ -11,22 +12,36 @@ import {
   ShieldCheck,
   Check,
   Copy,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 
 export const ContactView: React.FC = () => {
   const router = useRouter();
+  const { user, isAuthenticated } = useAuthStore();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [sentViaServer, setSentViaServer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
+    name: user?.displayName || '',
+    email: user?.email || '',
     topic: 'support',
-    message: ''
+    message: '',
+    website: ''
   });
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      setFormData((prev) => ({
+        ...prev,
+        name: prev.name || user.displayName || '',
+        email: prev.email || user.email || '',
+      }));
+    }
+  }, [isAuthenticated, user]);
 
   const emailContact = 'support@pomofocus.vn';
 
@@ -39,6 +54,7 @@ export const ContactView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.message || isSubmitting) return;
+    setErrorMsg(null);
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/contact', {
@@ -47,13 +63,22 @@ export const ContactView: React.FC = () => {
         body: JSON.stringify({
           name: formData.name.trim(),
           email: formData.email.trim(),
-          message: `[${formData.topic}] ${formData.message.trim()}`
+          message: `[${formData.topic}] ${formData.message.trim()}`,
+          website: formData.website,
         })
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.sent === true) {
         setSentViaServer(true);
         setSubmitted(true);
+        return;
+      }
+      if (res.status === 429 || data?.code === 'RATE_LIMITED') {
+        setErrorMsg(data?.error || 'Bạn gửi quá nhanh. Vui lòng đợi ít phút rồi thử lại.');
+        return;
+      }
+      if (res.status === 400 || String(data?.code || '').startsWith('INVALID_')) {
+        setErrorMsg(data?.error || 'Thông tin liên hệ chưa hợp lệ. Vui lòng kiểm tra lại.');
         return;
       }
     } catch {
@@ -187,6 +212,26 @@ export const ContactView: React.FC = () => {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {errorMsg && (
+                <div
+                  role="alert"
+                  data-testid="contact-error-alert"
+                  className="p-3 rounded-xl border border-rose-500/30 bg-rose-950/30 text-rose-300 text-xs flex items-center gap-2"
+                >
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+              <input
+                type="text"
+                name="website"
+                value={formData.website}
+                onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="contact-name" className="block text-xs font-medium text-zinc-300 mb-1.5">

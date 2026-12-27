@@ -68,6 +68,7 @@ describe('Adversarial Fail-Fast & Privilege Guard Stress Tests', () => {
 
         const req: any = {
           method: 'POST',
+          headers: { authorization: 'Bearer test-jwt' },
           body: {
             userId: 'valid-authenticated-uuid-1111',
             amount: 50000,
@@ -90,8 +91,11 @@ describe('Adversarial Fail-Fast & Privilege Guard Stress Tests', () => {
     it('returns HTTP 500 when database persistence fails rather than returning unpersisted order', async () => {
       process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock_service_key';
 
-      // Both RPC and REST fallback fail
+      // Auth passes, both RPC and REST fallback fail
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'valid-authenticated-uuid-2222', email: 'u@test.com', app_metadata: {} }) };
+        }
         if (url.includes('/rest/v1/rpc/get_or_create_payment_order')) {
           return { ok: false, status: 503, text: async () => 'DB Unavailable' };
         }
@@ -103,6 +107,7 @@ describe('Adversarial Fail-Fast & Privilege Guard Stress Tests', () => {
 
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer test-jwt' },
         body: {
           userId: 'valid-authenticated-uuid-2222',
           amount: 50000,
@@ -209,12 +214,18 @@ describe('Adversarial Fail-Fast & Privilege Guard Stress Tests', () => {
       process.env.SUPABASE_ANON_KEY = 'PUBLIC_ANON_KEY_DO_NOT_USE';
       process.env.VITE_SUPABASE_ANON_KEY = 'PUBLIC_ANON_KEY_DO_NOT_USE';
 
-      global.fetch = vi.fn().mockImplementation(async (_url: string, opts?: any) => {
+      global.fetch = vi.fn().mockImplementation(async (url: string, opts?: any) => {
         if (opts?.headers?.['apikey']) {
           capturedAuthHeaders.push(opts.headers['apikey']);
         }
-        if (opts?.headers?.['Authorization']) {
+        if (opts?.headers?.['Authorization'] && !String(url).includes('/auth/v1/user')) {
           capturedAuthHeaders.push(opts.headers['Authorization']);
+        }
+        if (String(url).includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'valid-authenticated-uuid-3333', email: 'u@test.com', app_metadata: {} })
+          };
         }
         return {
           ok: true,
@@ -224,6 +235,7 @@ describe('Adversarial Fail-Fast & Privilege Guard Stress Tests', () => {
 
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer test-jwt' },
         body: {
           userId: 'valid-authenticated-uuid-3333',
           amount: 50000

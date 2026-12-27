@@ -7,11 +7,12 @@ import { GlobalAudioHost } from './components/GlobalAudioHost';
 import { FloatingVideoPiP } from './components/FloatingVideoPiP';
 import { PlatformHeader } from './components/PlatformHeader';
 import { AuthView } from './components/AuthView';
-import { BillingView } from './components/BillingView';
 // Lazy-loaded heavy views
+const AdminConsoleView = lazy(() => import('./components/AdminConsoleView').then((m) => ({ default: m.AdminConsoleView })));
+const BillingView = lazy(() => import('./components/BillingView').then((m) => ({ default: m.BillingView })));
 const DedicatedCalendarView = lazy(() => import('./components/DedicatedCalendarView').then((m) => ({ default: m.DedicatedCalendarView })));
+const StudyRoomLobby = lazy(() => import('./components/StudyRoomLobby').then((m) => ({ default: m.StudyRoomLobby })));
 const StudyRoomView = lazy(() => import('./components/StudyRoomView').then((m) => ({ default: m.StudyRoomView })));
-import { StudyRoomLobby } from './components/StudyRoomLobby';
 import { LandingPage } from './components/LandingPage';
 import { ProfileView } from './components/ProfileView';
 import { AccountSecurityView } from './components/AccountSecurityView';
@@ -37,6 +38,7 @@ import { AiCreditsTopupModal } from './components/AiCreditsTopupModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { TwoFactorGateModal } from './components/TwoFactorGateModal';
 import { supabase } from './lib/supabase';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config/env';
 import { usePwaInstallStore } from './stores/usePwaInstallStore';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useRouter } from './services/router';
@@ -52,55 +54,48 @@ import { runStorageSchemaMigration } from './utils/safeStorage';
 import { syncQueueService } from './services/syncQueueService';
 import { subscribeWorkspaceRealtime } from './services/workspaceRealtimeService';
 
-// Polyfill supabase.auth.setSession for native deep link authentication
+// Polyfill supabase.auth.setSession for native deep link authentication (verified via GoTrue, never trust unverified client JWT decode)
 if (typeof window !== 'undefined' && supabase?.auth) {
   if (!(supabase.auth as any).setSession) {
     (supabase.auth as any).setSession = async ({ access_token, refresh_token }: { access_token: string; refresh_token?: string }) => {
-      let user: any = null;
+      if (!access_token || typeof access_token !== 'string') {
+        return { data: { session: null, user: null }, error: { message: 'Missing access token' } };
+      }
       try {
-        const parts = access_token.split('.');
-        if (parts.length >= 2) {
-          const base64Url = parts[1];
-          const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-          const decoded = JSON.parse(decodeURIComponent(escape(atob(base64))));
-          const email = (decoded.email || '').toLowerCase();
-          const displayName =
-            decoded.name ||
-            decoded.user_metadata?.full_name ||
-            decoded.user_metadata?.name ||
-            (email ? email.split('@')[0] : 'Người dùng Google');
-          const avatarUrl =
-            decoded.picture ||
-            decoded.avatar_url ||
-            decoded.user_metadata?.avatar_url ||
-            '';
-          user = {
-            id: decoded.sub || `g_${Date.now()}`,
-            email,
-            user_metadata: {
-              full_name: displayName,
-              name: displayName,
-              avatar_url: avatarUrl,
-              picture: avatarUrl,
-              email_verified: Boolean(decoded.email_verified),
-              ...decoded.user_metadata,
-            },
-            app_metadata: decoded.app_metadata || { provider: 'google' },
-            role: decoded.role || 'authenticated',
+        const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
+        const res = await fetch(`${baseUrl}/auth/v1/user`, {
+          method: 'GET',
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${access_token}`,
+          },
+        });
+        if (!res.ok) {
+          return {
+            data: { session: null, user: null },
+            error: { message: `Invalid session token (HTTP ${res.status})` },
           };
         }
-      } catch (e) {
-        console.warn('[Supabase Auth] Error decoding JWT in setSession:', e);
+        const verifiedUser = await res.json();
+        if (!verifiedUser || !verifiedUser.id) {
+          return {
+            data: { session: null, user: null },
+            error: { message: 'Supabase Auth returned no verified user' },
+          };
+        }
+        const session = {
+          user: verifiedUser,
+          access_token,
+          refresh_token: refresh_token || '',
+        };
+        (supabase.auth as any).saveSession(session);
+        return { data: { session, user: verifiedUser }, error: null };
+      } catch (e: any) {
+        return {
+          data: { session: null, user: null },
+          error: { message: e?.message || 'Failed to verify session token' },
+        };
       }
-
-      const session = {
-        user,
-        access_token,
-        refresh_token: refresh_token || '',
-      };
-
-      (supabase.auth as any).saveSession(session);
-      return { data: { session, user }, error: null };
     };
   }
 }
@@ -171,6 +166,8 @@ export const App: React.FC = () => {
   const router = useRouter();
   const currentPath = router.currentRoute.path;
   const isZenMode = useLayoutStore((state) => state.isZenMode);
+  const isHeaderExpanded = useLayoutStore((state) => state.isHeaderExpanded);
+  const isEcoMode = useLayoutStore((state) => state.isEcoMode);
   const { isNativeCapacitor } = useDeviceDetection();
   const isMobileMediaQuery = useMediaQuery('(max-width: 639px)');
   const environment = getAppEnvironment(isNativeCapacitor, isMobileMediaQuery, router.currentRoute.search);
@@ -573,6 +570,9 @@ export const App: React.FC = () => {
         </main>
       ) : authView;
     }
+    if (currentPath === '/admin') {
+      return <AdminConsoleView />;
+    }
     if (currentPath === '/billing' || currentPath === '/pricing' || currentPath === '/subscription') {
       return <BillingView />;
     }
@@ -696,7 +696,7 @@ export const App: React.FC = () => {
               <KeyboardShortcutsModal />
 
               <h1 className="sr-only">Pomodoro Workspace — Không Gian Làm Việc Tập Trung</h1>
-              <main className={`fixed inset-0 pointer-events-none w-screen h-screen z-10 overflow-visible pt-2 pb-28 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isAiOpen ? 'sm:-translate-x-32 xl:-translate-x-24 2xl:translate-x-0' : 'translate-x-0'}`}>
+              <main className={`fixed inset-0 pointer-events-none w-screen h-screen z-10 overflow-visible ${!isHeaderExpanded ? 'pt-3 pb-28' : 'pt-14 sm:pt-16 pb-28'} transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isAiOpen ? 'sm:-translate-x-32 xl:-translate-x-24 2xl:translate-x-0' : 'translate-x-0'}`}>
                 <WidgetContainer id="timer">
                   <TimerWidget />
                 </WidgetContainer>
@@ -775,7 +775,13 @@ export const App: React.FC = () => {
       <LiquidGlassDefs />
       <ErrorBoundary>
         <Suspense fallback={<div className="min-h-screen bg-[#09090b] flex items-center justify-center text-zinc-400 font-mono text-xs">Đang tải không gian...</div>}>
-          {renderRoutedView()}
+          <div
+            key={currentPath}
+            data-testid="route-transition-container"
+            className={`animate-route-enter${isEcoMode ? ' liquid-eco' : ''}`}
+          >
+            {renderRoutedView()}
+          </div>
         </Suspense>
       </ErrorBoundary>
     </>

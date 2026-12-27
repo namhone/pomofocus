@@ -90,12 +90,21 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
     }
 
     it('documents nuance: JavaScript Number("0x10") parses hex into 16, bypassing isNaN and <= 0 check', async () => {
-      global.fetch = vi.fn().mockImplementation(async () => ({
-        ok: true,
-        json: async () => 'PFHEX01'
-      }));
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'valid-user-uuid-1234', email: 'u@test.com', app_metadata: {} })
+          };
+        }
+        return {
+          ok: true,
+          json: async () => 'PFHEX01'
+        };
+      });
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer test-jwt' },
         body: {
           userId: 'valid-user-uuid-1234',
           amount: '0x10'
@@ -276,6 +285,16 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
   // 3. ADVERSARIAL CHALLENGE: CROSS-USER POLLING & IDOR PROTECTION
   // ===========================================================================
   describe('Adversarial Challenge 3: Cross-User Polling & IDOR Isolation in check-status.ts', () => {
+    it('returns HTTP 401 Unauthorized when polling check-status without Bearer JWT', async () => {
+      const req: any = {
+        headers: {},
+        query: { orderCode: 'PFVICTIM' }
+      };
+      const res = createMockResponse();
+      await checkStatusHandler(req, res);
+      expect(res.statusCode).toBe(401);
+    });
+
     it('returns HTTP 403 Forbidden when User B polls an order created by User A', async () => {
       const orderA = {
         order_code: 'PFVICTIM',
@@ -288,6 +307,9 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
       };
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'user_b_attacker_uuid', email: 'b@pomofocus.vn', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.PFVICTIM')) {
           return { ok: true, json: async () => [orderA] };
         }
@@ -296,6 +318,7 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
 
       // User B attempts to probe User A's order status using their own userId
       const req: any = {
+        headers: { authorization: 'Bearer user-b-jwt' },
         query: {
           orderCode: 'PFVICTIM',
           userId: 'user_b_attacker_uuid'
@@ -323,6 +346,9 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
       };
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'user_b_attacker_uuid', email: 'b@pomofocus.vn', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.POMO_654321')) {
           return { ok: true, json: async () => [] };
         }
@@ -334,6 +360,7 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
 
       // User B attempts to access transaction POMO_654321
       const req: any = {
+        headers: { authorization: 'Bearer user-b-jwt' },
         query: {
           orderCode: 'POMO_654321',
           userId: 'user_b_attacker_uuid'
@@ -362,6 +389,9 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
       };
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'user_a_legitimate_uuid', email: 'user_a@pomofocus.vn', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.PFMINE1')) {
           return { ok: true, json: async () => [orderA] };
         }
@@ -370,6 +400,7 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
 
       // User A queries their own order
       const req: any = {
+        headers: { authorization: 'Bearer user-a-jwt' },
         query: {
           orderCode: 'PFMINE1',
           userId: 'user_a_legitimate_uuid'
@@ -397,6 +428,9 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
       };
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'usr_g_oauth_google_123', email: 'learner@gmail.com', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.PFEMAIL1')) {
           return { ok: true, json: async () => [orderA] };
         }
@@ -405,6 +439,7 @@ describe('Adversarial Verification: Serverless Payment Endpoints Input & Replay 
 
       // User queries with their email
       const req: any = {
+        headers: { authorization: 'Bearer learner-jwt' },
         query: {
           orderCode: 'PFEMAIL1',
           userId: 'learner@gmail.com'

@@ -144,8 +144,8 @@ describe('Google Authentication & Identity Binding Unit Tests', () => {
       expect(profile.email).toBe('newstudent@gmail.com');
       expect(profile.displayName).toBe('Học viên Google');
       expect(profile.avatarUrl).toBe('https://example.com/avatar.jpg');
-      expect(profile.plan).toBe('pro_beta');
-      expect(profile.proExpiresAt).toBeGreaterThan(Date.now());
+      expect(profile.plan).toBe('free');
+      expect(profile.proExpiresAt).toBeNull();
 
       // Kiểm tra session hiện tại được lưu
       const current = authService.getCurrentSession();
@@ -163,13 +163,18 @@ describe('Google Authentication & Identity Binding Unit Tests', () => {
         name: 'Pro Google Student'
       };
 
-      // Đăng nhập lần 1 (Mặc định nhận PRO Beta 3 năm)
+      // Đăng nhập lần 1 (Mặc định nhận gói Free 50⚡)
       const initial = await authService.loginWithGoogle(payload);
-      expect(initial.plan).toBe('pro_beta');
+      expect(initial.plan).toBe('free');
 
-      // Nâng cấp quyền PRO (hoặc sandbox)
-      const upgraded = authService.upgradePlan(initial.id, 'pro', 12);
-      expect(upgraded.plan).toBe('pro');
+      // Giả lập nâng cấp PRO đã lưu trên Cloud profile
+      mockCloudProfiles.set(payload.email, {
+        ...mockCloudProfiles.get(payload.email),
+        id: initial.id,
+        email: payload.email,
+        plan: 'pro',
+        plan_expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      });
 
       // Người dùng đăng xuất
       authService.logout();
@@ -181,7 +186,7 @@ describe('Google Authentication & Identity Binding Unit Tests', () => {
       // Phải khôi phục đúng ID và quyền PRO, không bị reset về free
       expect(restored.id).toBe(initial.id);
       expect(restored.plan).toBe('pro');
-      expect(restored.proExpiresAt).toBe(upgraded.proExpiresAt);
+      expect(restored.proExpiresAt).toBeGreaterThan(Date.now());
     });
   });
 

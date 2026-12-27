@@ -6,10 +6,10 @@
  * Atomic Counter, User-Deduplication, đa kênh BroadcastChannel và Offline Resilience.
  */
 
-import { authService, UserProfile, isOwnerEmail, isLadyBoss, isVipFriend } from './authService';
+import { authService, UserProfile } from './authService';
+import { isOwnerEmail, isLadyBoss, isVipFriend } from '../config/roles';
 import { useAiStore } from '../stores/useAiStore';
 import { useAuthStore } from '../stores/useAuthStore';
-import { ProfileService } from './profileService';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/env';
 import { supabase } from '../lib/supabase';
 import { resolveApiUrl } from '../utils/apiConfig';
@@ -55,12 +55,45 @@ if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
   }
 }
 
+async function getCouponAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (typeof token === 'string' && token.split('.').length === 3) {
+      headers.Authorization = `Bearer ${token}`;
+      return headers;
+    }
+  } catch {}
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const token = parsed?.access_token || parsed?.token;
+        if (typeof token === 'string' && token.split('.').length === 3) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+      }
+    } catch {}
+  }
+  return headers;
+}
+
 function safeFetchApi(url: string, init?: RequestInit): Promise<Response> {
-  const fullUrl =
-    typeof window !== 'undefined' && window.location?.origin
-      ? resolveApiUrl(url)
-      : resolveApiUrl(url);
+  const fullUrl = resolveApiUrl(url);
   return fetch(fullUrl, init);
+}
+
+async function safeFetchAuthedApi(url: string, init?: RequestInit): Promise<Response> {
+  const authHeaders = await getCouponAuthHeaders();
+  return safeFetchApi(url, {
+    ...init,
+    headers: {
+      ...authHeaders,
+      ...(init?.headers || {}),
+    },
+  });
 }
 
 export const DEFAULT_COUPONS: Coupon[] = [
@@ -288,42 +321,13 @@ export const couponService = {
     currentList.unshift(newCoupon);
     this.saveCoupons(currentList);
 
-    // Đồng bộ lên Serverless API /api/coupons
+    // Đồng bộ lên Serverless API /api/coupons với Supabase Bearer token
     if (typeof window !== 'undefined') {
-      safeFetchApi('/api/coupons', {
+      safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newCoupon)
+        body: JSON.stringify({ action: 'create', ...newCoupon })
       }).catch(() => {});
     }
-
-    // Đồng bộ lên Supabase
-    try {
-      const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
-      fetch(`${baseUrl}/rest/v1/coupons`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify({
-          code: newCoupon.code,
-          type: newCoupon.type,
-          value: newCoupon.value,
-          discount_percent: newCoupon.discountPercent,
-          free_days: newCoupon.freeDays,
-          credits_reward: newCoupon.creditsReward,
-          max_uses: newCoupon.maxUses,
-          used_count: 0,
-          is_active: true,
-          expires_at: newCoupon.expiresAt ? new Date(newCoupon.expiresAt).toISOString() : null,
-          description: newCoupon.description,
-          created_by: newCoupon.createdBy
-        })
-      }).catch(() => {});
-    } catch {}
 
     return { success: true, coupon: newCoupon };
   },
@@ -435,9 +439,8 @@ export const couponService = {
     this.saveCoupons(filtered);
 
     if (typeof window !== 'undefined') {
-      safeFetchApi('/api/coupons', {
+      safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', code: clean })
       }).catch(() => {});
     }
@@ -512,33 +515,15 @@ export const couponService = {
       this.saveCoupons(coupons);
     }
 
-    // 3. Thông báo Serverless API
+    // 3. Gửi yêu cầu đổi mã có xác thực Bearer token tới Serverless API /api/coupons
     if (typeof window !== 'undefined') {
-      safeFetchApi('/api/coupons', {
+      safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'redeem_dynamic', code: coupon.code, userId: currentUser.id })
+        body: JSON.stringify({ action: 'redeem', code: coupon.code })
       }).catch(() => {});
     }
 
-    // 4. Thử cập nhật used_count lên Supabase
-    try {
-      const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
-      fetch(`${baseUrl}/rest/v1/coupons?code=eq.${encodeURIComponent(coupon.code)}`, {
-        method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({
-          used_count: (coupon.usedCount || 0) + 1
-        })
-      }).catch(() => {});
-    } catch {}
-
-    // 5. Kiểm tra quyền Lifetime
+    // 4. Kiểm tra quyền Lifetime
     const isLifetimeUser = Boolean(
       currentUser.isLifetime ||
       currentUser.plan === 'pro_lifetime' ||
@@ -582,10 +567,9 @@ export const couponService = {
       };
     }
 
-    // Trường hợp 2: Kích hoạt gói Trọn Đời vĩnh viễn
+    // Trường hợp 2: Kích hoạt gói Trọn Đời vĩnh viễn (server RPC / /api/coupons đã cập nhật Cloud)
     if (coupon.type === 'free_lifetime' || coupon.type === 'lifetime') {
       authService.upgradePlan(currentUser.id, 'pro_lifetime', 999);
-      ProfileService.updateFields(currentUser.id, { plan: 'lifetime' }).catch(() => {});
       const refreshed = authService.getCurrentSession();
       if (refreshed) {
         useAuthStore.setState({
@@ -619,12 +603,6 @@ export const couponService = {
       const days = coupon.freeDays || coupon.value || 7;
       authService.extendProDays(days);
       const updatedUser = authService.getCurrentSession();
-      if (updatedUser?.proExpiresAt) {
-        ProfileService.updateFields(currentUser.id, {
-          plan: 'pro',
-          plan_expires_at: new Date(updatedUser.proExpiresAt).toISOString()
-        }).catch(() => {});
-      }
       if (updatedUser) {
         useAuthStore.setState({
           user: updatedUser,
@@ -676,7 +654,56 @@ export const couponService = {
       authService.saveSession(currentUser);
     }
 
-    // 1. GỌI TRỰC TIẾP STORED PROCEDURE TRÊN SUPABASE CLOUD
+    // 1. Ưu tiên gọi API /api/coupons (POST action: 'redeem') có Bearer token nếu có JWT hợp lệ
+    try {
+      const authHeaders = await getCouponAuthHeaders();
+      if (authHeaders.Authorization && typeof window !== 'undefined') {
+        const apiRes = await safeFetchApi('/api/coupons', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ action: 'redeem', code: clean })
+        });
+        if (apiRes.status === 429) {
+          return {
+            success: false,
+            message: 'Thao tác quá nhanh. Vui lòng đợi vài giây trước khi thử lại (HTTP 429).'
+          };
+        }
+        const apiJson = await safeParseJson<any>(apiRes);
+        if (apiJson && typeof apiJson === 'object') {
+          if (apiRes.ok && apiJson.success) {
+            const c = apiJson.coupon || {};
+            const couponObj: Coupon = {
+              code: clean,
+              type: c.type === 'lifetime' ? 'free_lifetime' : c.type,
+              value: Number(c.discountPercent || c.discount_percent || c.freeDays || c.free_days || c.creditsReward || c.credits_reward || 0),
+              discountPercent: Number(c.discountPercent || c.discount_percent || 0),
+              freeDays: Number(c.freeDays || c.free_days || 0),
+              creditsReward: Number(c.creditsReward || c.credits_reward || 0),
+              maxUses: c.maxUses ?? c.max_uses ?? null,
+              usedCount: Number(c.usedCount || c.used_count || 1),
+              expiresAt: null,
+              createdAt: Date.now()
+            };
+            await useAuthStore.getState().syncEntitlementsFromCloud().catch(() => {});
+            await useAiStore.getState().refreshCreditsFromCloud(currentUser.id).catch(() => {});
+            return {
+              success: true,
+              message: apiJson.message || `Áp dụng thành công mã ${clean}!`,
+              discountPercent: apiJson.discountPercent ?? (couponObj.discountPercent || undefined),
+              creditsAdded: apiJson.creditsAdded,
+              coupon: couponObj,
+              remainingUses: apiJson.remainingUses
+            };
+          }
+          if (apiRes.status >= 400 && apiRes.status < 500 && apiJson.error) {
+            return { success: false, message: apiJson.error };
+          }
+        }
+      }
+    } catch {}
+
+    // 2. GỌI TRỰC TIẾP STORED PROCEDURE TRÊN SUPABASE CLOUD
     try {
       const { data, error } = await supabase.rpc('redeem_dynamic_coupon', {
         p_code: clean,
@@ -711,10 +738,9 @@ export const couponService = {
           createdAt: Date.now()
         };
 
-        // Quyền lợi Lifetime
+        // Quyền lợi Lifetime (RPC đã cập nhật profiles trên Cloud)
         if (data.type === 'lifetime' || data.type === 'free_lifetime') {
           authService.upgradePlan(currentUser.id, 'pro_lifetime', 999);
-          ProfileService.updateFields(currentUser.id, { plan: 'lifetime' }).catch(() => {});
           const refreshed = authService.getCurrentSession();
           if (refreshed) {
             useAuthStore.setState({
@@ -797,7 +823,10 @@ export const couponService = {
    */
   async fetchCloudCoupons(): Promise<Coupon[]> {
     try {
-      const res = await safeFetchApi('/api/coupons');
+      const authHeaders = await getCouponAuthHeaders();
+      const res = await safeFetchApi('/api/coupons', {
+        headers: authHeaders
+      });
       if (res.ok) {
         const json = await safeParseJson<any>(res);
         if (json && json.success && Array.isArray(json.coupons)) {
@@ -828,9 +857,8 @@ export const couponService = {
     }
 
     try {
-      const res = await safeFetchApi('/api/coupons', {
+      const res = await safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'create',
           code: cleanCode,
@@ -880,9 +908,8 @@ export const couponService = {
   async toggleCouponActive(code: string, isActive: boolean): Promise<boolean> {
     const clean = code.trim().toUpperCase();
     try {
-      await safeFetchApi('/api/coupons', {
+      await safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'toggle_active', code: clean, isActive })
       });
     } catch {}
@@ -902,9 +929,8 @@ export const couponService = {
   async updateCouponMaxUses(code: string, maxUses: number | null): Promise<boolean> {
     const clean = code.trim().toUpperCase();
     try {
-      await safeFetchApi('/api/coupons', {
+      await safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'update_max_uses', code: clean, maxUses })
       });
     } catch {}
@@ -924,9 +950,8 @@ export const couponService = {
   async deleteCouponCloud(code: string): Promise<boolean> {
     const clean = code.trim().toUpperCase();
     try {
-      await safeFetchApi('/api/coupons', {
+      await safeFetchAuthedApi('/api/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', code: clean })
       });
     } catch {}

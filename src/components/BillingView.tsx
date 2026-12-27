@@ -1,11 +1,12 @@
 import { UiLabel } from './common/UiSymbol';
 import { UiSymbol } from './common/UiSymbol';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useAiStore, AI_CREDIT_PACKS } from '../stores/useAiStore';
 import { useRouter } from '../services/router';
 import { useDeviceDetection } from '../hooks/useDeviceDetection';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import { supabase } from '../lib/supabase';
 import {
   Check,
   CheckCircle2,
@@ -25,8 +26,8 @@ import { MoMoPaymentModal } from './MoMoPaymentModal';
 import { PomoFocusLogo } from './PomoFocusLogo';
 import { couponService } from '../services/couponService';
 import { PRICING_PLANS, STREAMLINED_COMPARISON_FEATURES, PlanCycle } from '../config/pricing';
-import { authService, isOwnerEmail, isLadyBoss, isVipFriend, hasProEntitlement, getPlanLabel, hasVipAccess } from '../services/authService';
-import { AdminCouponManager } from './AdminCouponManager';
+import { authService, hasProEntitlement, getPlanLabel } from '../services/authService';
+import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess, isAdminUser } from '../config/roles';
 
 const renderStreamlinedCell = (val: string | boolean, variant: 'free' | 'pro' | 'lifetime') => {
   if (val === false || val === '—' || val === '-') {
@@ -101,6 +102,12 @@ export const BillingView: React.FC = () => {
   const [showComparison, setShowComparison] = useState(false);
   const [billingTab, setBillingTab] = useState<'credits' | 'coupon'>('credits');
   const [isLifetimeTopupExpanded, setIsLifetimeTopupExpanded] = useState(false);
+  const [realFounderReceipt, setRealFounderReceipt] = useState<{
+    order_id: string;
+    amount: number;
+    gateway?: string | null;
+    created_at?: string | null;
+  } | null>(null);
 
   const currentPlan = PRICING_PLANS[cycle];
 
@@ -178,12 +185,38 @@ export const BillingView: React.FC = () => {
     user?.isLifetime ||
     user?.plan === 'pro_lifetime' ||
     user?.plan === 'lifetime' ||
-    user?.role === 'founder' ||
-    user?.role === 'admin' ||
+    isAdminUser(user) ||
     isOwnerEmail(user?.email) ||
     isLadyBoss(user?.email) ||
     isVipFriend(user?.email)
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isUserLifetime || !user?.id || user.id === 'guest') {
+      setRealFounderReceipt(null);
+      return;
+    }
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('payment_transactions')
+          .select('order_id,amount,gateway,created_at')
+          .eq('user_id', user.id)
+          .eq('status', 'completed')
+          .order('created_at', { ascending: false })
+          .limit(1);
+        if (!cancelled && !error && Array.isArray(data) && data.length > 0 && data[0]?.order_id) {
+          setRealFounderReceipt(data[0]);
+        }
+      } catch {
+        // Bỏ qua nếu offline
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isUserLifetime, user?.id]);
 
   return (
     <MobileSubViewLayout
@@ -197,14 +230,14 @@ export const BillingView: React.FC = () => {
         data-testid="billing-view"
         className="w-full max-w-5xl mx-auto p-4 sm:p-8 md:p-12 space-y-10 box-border overflow-x-clip"
       >
-        {/* Back to App Navigation for Desktop Web */}
+        {/* Lightweight Desktop Back Link (not rendered on mobile where MobileSubViewLayout provides the top back bar) */}
         {!isMobileOrNative && (
-          <div className="w-full max-w-full flex items-center justify-between gap-3 pb-3 border-b border-zinc-800/60">
+          <div className="flex items-center">
             <button
               type="button"
               data-testid="billing-back-btn"
               onClick={() => router.navigate('/app')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-zinc-800 hover:border-zinc-700 bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-medium transition cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer"
             >
               <ArrowLeft size={14} />
               <span>Quay lại Workspace</span>
@@ -301,7 +334,7 @@ export const BillingView: React.FC = () => {
                 <div className="p-4 rounded-2xl bg-zinc-900/50 border border-zinc-800 space-y-1">
                   <div className="text-[11px] text-zinc-400">Mã định danh VIP</div>
                   <div className="text-sm font-mono font-bold text-zinc-200">
-                    POMO-{(user?.id || 'FOUNDER').slice(0, 8).toUpperCase()}
+                    POMO-{(user?.id || 'FOUNDER').slice(0, 8).toUpperCase().replace(/-+$/g, '') || 'FOUNDER'}
                   </div>
                   <div className="text-[11px] text-zinc-300">Bảo mật mã hóa xác thực</div>
                 </div>
@@ -358,29 +391,30 @@ export const BillingView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Lịch Sử Thanh Toán & Biên Lai VietQR - BỐ CỤC 2 HÀNG ĐỘC LẬP CHUẨN ZEN */}
+              {/* Lịch Sử Thanh Toán & Biên Lai VietQR (chỉ hiển thị khi có giao dịch thật từ payment_transactions) */}
               <div className="relative z-10 mt-8 pt-6 border-t border-zinc-800/80 space-y-4">
-                {/* Hàng 1: Hộp Biên lai VietQR chiếm 100% bề ngang */}
-                <div className="w-full p-3.5 sm:p-4 rounded-xl bg-zinc-950/30 border border-zinc-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-inner">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-zinc-700/10 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-500/20">
-                      <Receipt size={18} />
+                {realFounderReceipt && (
+                  <div className="w-full p-3.5 sm:p-4 rounded-xl bg-zinc-950/30 border border-zinc-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-inner">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-zinc-700/10 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-500/20">
+                        <Receipt size={18} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white flex items-center gap-2">
+                          <span>Biên lai quyết toán: VietQR SePay (VPBank)</span>
+                        </div>
+                        <div className="text-[11px] text-zinc-400 font-mono mt-0.5">
+                          Mã gd: {realFounderReceipt.order_id} • Số tiền: {Number(realFounderReceipt.amount || 0).toLocaleString('vi-VN')}₫
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-xs font-bold text-white flex items-center gap-2">
-                        <span>Biên lai quyết toán: VietQR SePay 24/7 (VPBank)</span>
-                      </div>
-                      <div className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                        Mã gd: vcb_lifetime_{user?.id?.slice(0, 8).toUpperCase() || 'FOUNDER'} • Số tiền: 799.000₫ • kích hoạt vĩnh viễn
-                      </div>
+                    <div className="shrink-0 self-end sm:self-center">
+                      <span className="text-[10px] px-2.5 py-1 rounded-full bg-zinc-700/20 text-zinc-300 border border-zinc-500/40 font-mono font-bold tracking-wide shadow-sm flex items-center gap-1">
+                        <span>✓</span> Đã xác thực
+                      </span>
                     </div>
                   </div>
-                  <div className="shrink-0 self-end sm:self-center">
-                    <span className="text-[10px] px-2.5 py-1 rounded-full bg-zinc-700/20 text-zinc-300 border border-zinc-500/40 font-mono font-bold tracking-wide shadow-sm flex items-center gap-1">
-                      <span>✓</span> Đã xác thực
-                    </span>
-                  </div>
-                </div>
+                )}
 
                 {/* Hàng 2: Hai nút bấm hành động chia đều 50% - 50% */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
@@ -942,18 +976,20 @@ export const BillingView: React.FC = () => {
               </div>
             </div>
 
-            {/* Sandbox Simulation Bar */}
-            <div className="flex flex-wrap items-center justify-center gap-3 p-3 rounded-xl bg-zinc-900/40 border border-zinc-800/80 text-xs text-zinc-400">
-              <span className="font-mono text-[11px] text-zinc-400">Môi trường kiểm thử tự động:</span>
-              <button
-                type="button"
-                data-testid="btn-activate-pro-sandbox"
-                onClick={() => handleSimulateUpgrade(currentPlan.durationMonths)}
-                className="px-4 py-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer"
-              >
-                Kích hoạt giả lập ({cycle === 'yearly' ? '1 Năm' : cycle === 'lifetime' ? 'Trọn Đời' : '1 Tháng'})
-              </button>
-            </div>
+            {/* Sandbox Simulation Bar (DEV only) */}
+            {import.meta.env.DEV && (
+              <div className="flex flex-wrap items-center justify-center gap-3 p-3 rounded-xl bg-zinc-900/40 border border-zinc-800/80 text-xs text-zinc-400">
+                <span className="font-mono text-[11px] text-zinc-400">Môi trường kiểm thử tự động (Dev):</span>
+                <button
+                  type="button"
+                  data-testid="btn-activate-pro-sandbox"
+                  onClick={() => handleSimulateUpgrade(currentPlan.durationMonths)}
+                  className="px-4 py-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer"
+                >
+                  Kích hoạt giả lập ({cycle === 'yearly' ? '1 Năm' : cycle === 'lifetime' ? 'Trọn Đời' : '1 Tháng'})
+                </button>
+              </div>
+            )}
 
             {/* Feature Comparison Table Section */}
             <section
@@ -1100,11 +1136,6 @@ export const BillingView: React.FC = () => {
             </section>
           </>
         )}
-
-        {/* ========================================================================= */}
-        {/* KHUNG QUẢN TRỊ COUPON ĐỘNG TRÊN SUPABASE CLOUD (DÀNH CHO OWNER)           */}
-        {/* ========================================================================= */}
-        <AdminCouponManager />
 
         {/* ========================================================================= */}
         {/* KHỐI NHẬP MÃ QUÀ TẶNG / GÓI ĐẶC QUYỀN (HIỂN THỊ CHO TẤT CẢ CÁC GÓI)       */}

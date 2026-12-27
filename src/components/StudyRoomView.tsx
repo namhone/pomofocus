@@ -19,7 +19,6 @@ import {
   SubscriptionEligibilityResult,
   ROOM_CATEGORIES
 } from '../services/studyRoomService';
-import { WhiteboardView } from './WhiteboardView';
 import { WhiteboardStroke } from '../types/whiteboard';
 import { safeStorage } from '../utils/safeStorage';
 import { RoomTimerSyncPayload, RoomTimerPhase } from '../types/timer';
@@ -30,13 +29,16 @@ import { copyToClipboard } from '../utils/clipboard';
 import { AiCompanionWidget } from './AiCompanionWidget';
 import { UserAvatar } from './common/UserAvatar';
 import { RoomStreamMedia } from './common/RoomStreamMedia';
+import { RoomPreJoinScreen } from './rooms/RoomPreJoinScreen';
+import { RoomControlBar } from './rooms/RoomControlBar';
+import { RoomChatPanel } from './rooms/RoomChatPanel';
+import { RoomWhiteboardPanel } from './rooms/RoomWhiteboardPanel';
+import { RoomAdminModal } from './rooms/RoomAdminModal';
 import { useAiStore } from '../stores/useAiStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import {
   Video,
   VideoOff,
-  ChevronLeft,
-  ChevronRight,
   Mic,
   MicOff,
   Users,
@@ -47,16 +49,13 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Send,
   Radio,
   Monitor,
   MonitorOff,
   Hand,
   Settings,
   Palette,
-  Smile,
   X,
-  MessageSquare,
   Info,
   ShieldCheck,
   Lock,
@@ -64,19 +63,13 @@ import {
   AlertTriangle,
   Clock,
   RefreshCw,
-  Crown,
-  UserCheck,
   Heart,
   Sliders,
   Music,
-  Gift,
-  UserX,
-  GripHorizontal,
   Trash2,
   Pencil,
   Plus,
-  LogOut,
-  Zap
+  LogOut
 } from 'lucide-react';
 
 interface FloatingReaction {
@@ -266,23 +259,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   }, [rawRoomId, router]);
 
   const { user: storeUser } = useAuthStore();
-  const sessionUser = useMemo(() => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        const item = sessionStorage.getItem('pomodoro_study_auth_session');
-        if (item) return JSON.parse(item);
-      }
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const localItem = localStorage.getItem('pomodoro_study_auth_session');
-        if (localItem) return JSON.parse(localItem);
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  }, []);
+  const sessionUser = useMemo(() => authService.getCurrentSession(), []);
 
-  const user = sessionUser || storeUser;
+  const user = storeUser || sessionUser;
   const userId = user?.id;
   const userEmail = user?.email;
   const userPlan = user?.plan;
@@ -3018,321 +2997,53 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   // =========================================================================
   if (!hasJoined) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-3 sm:p-4 bg-zinc-950 text-white select-none overflow-y-auto">
-        <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-zinc-800 bg-zinc-900/90 p-5 sm:p-8 shadow-2xl backdrop-blur-2xl">
-          {/* Header Prejoin */}
-          <div className="flex items-center justify-between mb-4">
-            <button
-              type="button"
-              data-testid="btn-prejoin-back"
-              onClick={() => router.navigate('/rooms')}
-              className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <ArrowLeft size={14} />
-              <span>Sảnh phòng</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              {/* Badge vai trò */}
-              {isLadyBoss(user?.email) ? (
-                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold shadow-sm">
-                  <UiSymbol name="👑" /> Nóc nhà Pro
-                </span>
-              ) : userRole === 'host' ? (
-                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold">
-                  <Crown size={11} className="text-zinc-400" />
-                  Chủ phòng
-                </span>
-              ) : userRole === 'member' ? (
-                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 text-[10px] font-bold">
-                  <Sparkles size={11} className="text-zinc-400" />
-                  Thành viên Pro
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400 text-[10px] font-bold">
-                  <UserCheck size={11} className="text-zinc-400" />
-                  Khách mời Free
-                </span>
-              )}
-
-              {/* Mã phòng kèm copy */}
-              <button
-                type="button"
-                data-testid="btn-copy-room-id-prejoin"
-                onClick={handleCopyRoomId}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-zinc-200 text-xs font-semibold hover:bg-white/15 transition cursor-pointer"
-                title="Sao chép mã phòng"
-              >
-                <Radio size={12} className="animate-pulse" />
-                <span>#{roomId}</span>
-                {copiedCode ? <Check size={12} className="text-zinc-300" /> : <Copy size={12} />}
-              </button>
-            </div>
-          </div>
-
-          <div className="text-center mb-5">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">Chuẩn bị vào phòng học</h1>
-            <p className="text-xs text-neutral-400">
-              Kiểm tra camera, micro và đặt tên hiển thị trước khi tham gia học nhóm cùng mọi người
-            </p>
-          </div>
-
-          {/* AV Preview Box */}
-          <div className="relative aspect-video rounded-2xl bg-black/70 border border-white/10 overflow-hidden mb-5 flex flex-col items-center justify-center">
-            {cameraEnabled ? (
-              <video
-                ref={attachPreJoinVideo}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover transform scale-x-[-1]"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-3 text-zinc-400 select-none">
-                <UserAvatar
-                  user={user}
-                  name={participantName}
-                  size="xl"
-                  ring="border-2 border-zinc-700 shadow-xl"
-                  alt={participantName || 'Học viên'}
-                  testId="prejoin-preview-avatar"
-                />
-                <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-medium">
-                  <VideoOff size={14} className="text-zinc-400" />
-                  <span>Camera đang tắt</span>
-                </div>
-              </div>
-            )}
-
-            {mediaError && (
-              <div className="absolute top-3 left-3 right-3 p-2.5 bg-zinc-900/90 border border-zinc-700/80 backdrop-blur-md rounded-xl text-[11px] text-zinc-300 text-center shadow-lg leading-relaxed">
-                {mediaError}
-              </div>
-            )}
-
-            {/* Floating AV controls */}
-            <div className="absolute bottom-4 flex items-center gap-3">
-              <button
-                type="button"
-                data-testid="btn-prejoin-mic"
-                onClick={() => {
-                  setMicEnabled(!micEnabled);
-                  showBetaP2PNotice();
-                }}
-                className={`p-3 rounded-full transition cursor-pointer shadow-lg ${
-                  micEnabled ? 'bg-white/20 text-white hover:bg-white/30' : 'bg-rose-500 text-white'
-                }`}
-                title={micEnabled ? 'Tắt Micro' : 'Bật Micro'}
-              >
-                {micEnabled ? <Mic size={18} /> : <MicOff size={18} />}
-              </button>
-              <button
-                type="button"
-                data-testid="btn-prejoin-camera"
-                onClick={() => {
-                  setCameraEnabled(!cameraEnabled);
-                  showBetaP2PNotice();
-                }}
-                className={`p-3 rounded-full transition cursor-pointer shadow-lg ${
-                  cameraEnabled ? 'bg-white/20 text-white hover:bg-white/30' : 'bg-rose-500 text-white'
-                }`}
-                title={cameraEnabled ? 'Tắt Camera' : 'Bật Camera'}
-              >
-                {cameraEnabled ? <Video size={18} /> : <VideoOff size={18} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSettingsTab('av');
-                  setIsDeviceModalOpen(true);
-                }}
-                className="p-3 rounded-full bg-white/20 hover:bg-white/30 text-white transition cursor-pointer shadow-lg"
-                title="Cài đặt thiết bị"
-              >
-                <Settings size={18} />
-              </button>
-            </div>
-          </div>
-
-          {/* Mic level meter */}
-          <div className="mb-4 flex items-center gap-3 bg-white/5 p-2.5 rounded-xl border border-white/5">
-            <Mic size={15} className={micEnabled ? 'text-zinc-200' : 'text-zinc-400'} />
-            <div className="flex-1">
-              <div className="h-1.5 w-full bg-neutral-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-white transition-all duration-150"
-                  style={{ width: `${micLevel}%` }}
-                />
-              </div>
-            </div>
-            <span className="text-[10px] text-neutral-400 font-mono">
-              {micEnabled ? 'Âm lượng mic OK' : 'Đã tắt mic'}
-            </span>
-          </div>
-
-          {/* Name Input */}
-          <div className="mb-5">
-            <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-              Tên hiển thị của bạn {!user && <span className="text-zinc-300 font-normal">(Chưa đăng nhập)</span>}
-            </label>
-            <input
-              type="text"
-              required
-              value={participantName}
-              onChange={(e) => setParticipantName(e.target.value)}
-              placeholder="Nhập tên hiển thị..."
-              className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-xs text-white focus:outline-none focus:border-white"
-            />
-          </div>
-
-          <button
-            type="button"
-            data-testid="btn-join-room-confirm"
-            onClick={handleJoinConfirm}
-            className="w-full py-3 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-xs tracking-wide transition shadow-md active:scale-98 cursor-pointer"
-          >
-            Tham gia phòng học ngay
-          </button>
-        </div>
-
-        {/* Device Settings Modal */}
-        {/* Modal Cài Đặt Thiết Bị & Chất Lượng Video/Audio Trước Khi Vào Phòng */}
-        {isDeviceModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl bg-neutral-900 border border-white/10 p-5 sm:p-6 text-white shadow-2xl max-h-[88vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <Sliders size={18} className="text-zinc-300" />
-                  <h3 className="font-bold text-sm">Cài đặt camera, micro & chất lượng</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDeviceModalOpen(false)}
-                  className="p-1 rounded text-neutral-400 hover:text-white"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-neutral-400 mb-1">Microphone</label>
-                  <select
-                    value={selectedAudioDevice}
-                    onChange={(e) => setSelectedAudioDevice(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-zinc-400"
-                  >
-                    {audioDevices.length > 0 ? (
-                      audioDevices.map((d) => (
-                        <option key={d.deviceId} value={d.deviceId} className="bg-neutral-900">
-                          {d.label || `Microphone (${d.deviceId.slice(0, 5)})`}
-                        </option>
-                      ))
-                    ) : (
-                      <option className="bg-neutral-900">Mặc định của hệ thống</option>
-                    )}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-neutral-400 mb-1">Camera</label>
-                  <select
-                    value={selectedVideoDevice}
-                    onChange={(e) => setSelectedVideoDevice(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-zinc-400"
-                  >
-                    {videoDevices.length > 0 ? (
-                      videoDevices.map((d) => (
-                        <option key={d.deviceId} value={d.deviceId} className="bg-neutral-900">
-                          {d.label || `Camera (${d.deviceId.slice(0, 5)})`}
-                        </option>
-                      ))
-                    ) : (
-                      <option className="bg-neutral-900">Mặc định của hệ thống</option>
-                    )}
-                  </select>
-                </div>
-
-                {/* Chất lượng Video & Khóa Bitrate WebRTC */}
-                <div>
-                  <label className="block text-neutral-400 mb-1.5 flex items-center justify-between">
-                    <span>Chất lượng video</span>
-                    <span className="text-[10px] text-zinc-300 font-mono font-bold">
-                      {VIDEO_QUALITY_PROFILES[videoQuality].bitrateKbps} kbps
-                    </span>
-                  </label>
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {(Object.keys(VIDEO_QUALITY_PROFILES) as VideoQualityLevel[]).map((lvl) => {
-                      const prof = VIDEO_QUALITY_PROFILES[lvl];
-                      const isSelected = videoQuality === lvl;
-                      return (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => {
-                            setVideoQuality(lvl);
-                            if (rtcManagerRef.current) {
-                              rtcManagerRef.current.setVideoBitrate(prof.bitrateKbps);
-                            }
-                          }}
-                          className={`p-2.5 rounded-xl border text-left transition flex flex-col cursor-pointer ${
-                            isSelected
-                              ? 'bg-zinc-700/15 border-zinc-400/80 text-white shadow-sm'
-                              : 'bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-xs">{prof.label}</span>
-                            {isSelected && <Check size={13} className="text-zinc-300" />}
-                          </div>
-                          <span className="text-[10px] text-neutral-400 mt-0.5">{prof.sublabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Tùy chọn lọc âm thanh học nhóm */}
-                <div className="pt-2 border-t border-white/10 space-y-2">
-                  <span className="block text-neutral-400 text-[11px] font-semibold">Tối ưu âm thanh học nhóm</span>
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
-                    <div>
-                      <div className="font-medium text-white">Khử tiếng ồn xung quanh</div>
-                      <div className="text-[10px] text-neutral-400">Lọc tạp âm quạt gió, tiếng gõ phím</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={noiseSuppression}
-                      onChange={(e) => setNoiseSuppression(e.target.checked)}
-                      className="w-4 h-4 rounded text-zinc-300 accent-zinc-500 cursor-pointer"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
-                    <div>
-                      <div className="font-medium text-white">Chống tiếng vang (echo cancellation)</div>
-                      <div className="text-[10px] text-neutral-400">Tránh bị lặp tiếng khi bạn học mở loa ngoài</div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={echoCancellation}
-                      onChange={(e) => setEchoCancellation(e.target.checked)}
-                      className="w-4 h-4 rounded text-zinc-300 accent-zinc-500 cursor-pointer"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsDeviceModalOpen(false)}
-                className="mt-6 w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
-              >
-                Lưu cài đặt
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      <RoomPreJoinScreen
+        roomId={roomId}
+        user={user}
+        userRole={userRole}
+        copiedCode={copiedCode}
+        cameraEnabled={cameraEnabled}
+        micEnabled={micEnabled}
+        micLevel={micLevel}
+        mediaError={mediaError}
+        participantName={participantName}
+        setParticipantName={setParticipantName}
+        attachPreJoinVideo={attachPreJoinVideo}
+        onNavigateLobby={() => router.navigate('/rooms')}
+        onCopyRoomId={handleCopyRoomId}
+        onToggleMic={() => {
+          setMicEnabled(!micEnabled);
+          showBetaP2PNotice();
+        }}
+        onToggleCamera={() => {
+          setCameraEnabled(!cameraEnabled);
+          showBetaP2PNotice();
+        }}
+        onOpenSettings={() => {
+          setActiveSettingsTab('av');
+          setIsDeviceModalOpen(true);
+        }}
+        onJoinConfirm={handleJoinConfirm}
+        isDeviceModalOpen={isDeviceModalOpen}
+        setIsDeviceModalOpen={setIsDeviceModalOpen}
+        audioDevices={audioDevices}
+        videoDevices={videoDevices}
+        selectedAudioDevice={selectedAudioDevice}
+        setSelectedAudioDevice={setSelectedAudioDevice}
+        selectedVideoDevice={selectedVideoDevice}
+        setSelectedVideoDevice={setSelectedVideoDevice}
+        videoQuality={videoQuality}
+        setVideoQuality={setVideoQuality}
+        onApplyBitrate={(bitrateKbps) => {
+          if (rtcManagerRef.current) {
+            rtcManagerRef.current.setVideoBitrate(bitrateKbps);
+          }
+        }}
+        noiseSuppression={noiseSuppression}
+        setNoiseSuppression={setNoiseSuppression}
+        echoCancellation={echoCancellation}
+        setEchoCancellation={setEchoCancellation}
+      />
     );
   }
 
@@ -3966,500 +3677,109 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             </div>
 
           {/* Shared Collaborative Whiteboard View - FULL WORKSPACE 100% */}
-          <div
-            className={`w-full h-full overflow-hidden bg-zinc-950 ${
-              isWhiteboardFullscreen ? 'fixed inset-0 z-50' : 'absolute inset-0'
-            } ${activeTab === 'whiteboard' ? 'block' : 'hidden'}`}
-          >
-              {/* Floating Mini Video Strip (Góc trên bên phải, có thể kéo thả tự do khắp màn hình) */}
-              <div
-                data-testid="whiteboard-floating-video-strip"
-                style={
-                  wbCameraCoords
-                    ? {
-                        position: 'fixed',
-                        left: `${wbCameraCoords.x}px`,
-                        top: `${wbCameraCoords.y}px`,
-                        zIndex: 45
-                      }
-                    : {
-                        position: 'absolute',
-                        top: '12px',
-                        right: '16px',
-                        zIndex: 35
-                      }
-                }
-                className={`flex items-center gap-2 select-none pointer-events-auto p-1.5 rounded-2xl bg-zinc-950/90 backdrop-blur-md border border-zinc-800 shadow-[0_16px_40px_rgba(0,0,0,0.7)] transition-shadow ${
-                  isDraggingWbCamera ? 'cursor-grabbing ring-2 ring-zinc-400' : 'cursor-grab'
-                }`}
-                onPointerDown={handleWbCameraPointerDown}
-                onPointerMove={handleWbCameraPointerMove}
-                onPointerUp={handleWbCameraPointerUp}
-                onPointerCancel={handleWbCameraPointerUp}
-              >
-                {/* Nút thu gọn / mở rộng Camera kèm Drag Handle */}
-                <button
-                  type="button"
-                  data-testid="btn-toggle-wb-video-strip"
-                  onClick={() => setIsWhiteboardVideoExpanded(!isWhiteboardVideoExpanded)}
-                  className="px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700/60 text-white text-[11px] font-semibold backdrop-blur-md shadow-lg flex items-center gap-1.5 transition cursor-pointer shrink-0"
-                  title={isWhiteboardVideoExpanded ? 'Thu nhỏ Camera' : 'Hiện Camera thành viên (Kéo thả để di chuyển)'}
-                >
-                  <GripHorizontal size={13} className="text-zinc-400 shrink-0" />
-                  <Video size={13} className="text-zinc-300 shrink-0" />
-                  <span className="font-mono">{sortedOtherParticipants.length + 1}</span>
-                  {isWhiteboardVideoExpanded ? <ChevronRight size={13} /> : <ChevronLeft size={13} />}
-                </button>
-
-                {isWhiteboardVideoExpanded && (
-                  <div className="flex items-center gap-2 overflow-x-auto max-w-[calc(100vw-380px)] scrollbar-none p-0.5">
-                    {/* CURRENT USER COMPACT TILE */}
-                    {(() => {
-                      const isLocalSpeaking = Boolean(speakingMap[participantId] && micEnabled);
-                      return (
-                        <div
-                          className={`relative w-36 h-22 sm:w-40 sm:h-24 rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-2xl transition-all duration-200 ${
-                            isLocalSpeaking
-                              ? 'border-2 border-zinc-400 ring-2 ring-zinc-400 shadow-[0_0_16px_rgba(255,255,255,0.45)]'
-                              : 'border border-zinc-500/50'
-                          }`}
-                        >
-                          {cameraEnabled ? (
-                            <video
-                              ref={attachMainVideo}
-                              autoPlay
-                              playsInline
-                              muted
-                              className="w-full h-full object-cover transform scale-x-[-1]"
-                            />
-                          ) : (
-                            <div className="flex items-center gap-1 text-neutral-400">
-                              <div className="w-8 h-8 rounded-full bg-zinc-700/20 border border-zinc-400 flex items-center justify-center text-xs font-bold text-zinc-300">
-                                {participantName.charAt(0).toUpperCase()}
-                              </div>
-                            </div>
-                          )}
-                          <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-lg bg-black/85 backdrop-blur-xs text-[10px] text-white border border-white/5">
-                            <span className="truncate max-w-[90px] sm:max-w-[105px] font-semibold" title={`${participantName} (Bạn)`}>
-                              {participantName} (Bạn)
-                            </span>
-                            <span
-                              className={`p-0.5 rounded ${
-                                micEnabled
-                                  ? isLocalSpeaking
-                                    ? 'text-zinc-300 animate-pulse'
-                                    : 'text-zinc-300'
-                                  : 'text-rose-400'
-                              }`}
-                            >
-                              {micEnabled ? <Mic size={10} /> : <MicOff size={10} />}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* REMOTE PARTICIPANTS COMPACT TILES (Ưu tiên người đang phát biểu) */}
-                    {sortedOtherParticipants.map((peer) => {
-                      const stream = remoteStreams[peer.id];
-                      const hasVideoTrack = Boolean(
-                        stream &&
-                        stream.getVideoTracks().some((t) => t.enabled && t.readyState === 'live')
-                      );
-                      const isPeerSpeaking = Boolean(speakingMap[peer.id] && peer.isMicOn !== false);
-
-                      return (
-                        <div
-                          key={`strip-${peer.id}`}
-                          className={`relative w-36 h-22 sm:w-40 sm:h-24 rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-2xl transition-all duration-200 ${
-                            isPeerSpeaking
-                              ? 'border-2 border-zinc-400 ring-2 ring-zinc-400 shadow-[0_0_16px_rgba(255,255,255,0.45)]'
-                              : 'border border-zinc-700/60'
-                          }`}
-                        >
-                          {hasVideoTrack ? (
-                            <RoomStreamMedia kind="video" stream={stream} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="flex items-center gap-1 text-neutral-400">
-                              <div className="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-200">
-                                {(peer.name || 'K').charAt(0).toUpperCase()}
-                              </div>
-                            </div>
-                          )}
-
-                          {stream && (
-                            <RoomStreamMedia kind="audio" stream={stream} />
-                          )}
-
-                          <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-lg bg-black/85 backdrop-blur-xs text-[10px] text-white border border-white/5">
-                            <span className="truncate max-w-[90px] sm:max-w-[105px] font-semibold" title={peer.name}>
-                              {peer.name}
-                            </span>
-                            <span
-                              className={`p-0.5 rounded ${
-                                peer.isMicOn !== false
-                                  ? isPeerSpeaking
-                                    ? 'text-zinc-300 animate-pulse'
-                                    : 'text-zinc-300'
-                                  : 'text-rose-400'
-                              }`}
-                            >
-                              {peer.isMicOn !== false ? <Mic size={10} /> : <MicOff size={10} />}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Main Whiteboard Canvas (Chiếm trọn 100% diện tích màn hình) */}
-              <div className="w-full h-full overflow-hidden relative">
-                <WhiteboardView
-                  roomId={roomId}
-                  currentUserId={participantId}
-                  currentUserName={participantName}
-                  channel={channelRef.current}
-                  isHost={userRole === 'host'}
-                  onDrawerActivity={(isDrawing, drawerName) => {
-                    setWhiteboardDrawerInfo({ isDrawing, name: drawerName });
-                  }}
-                  isFullscreen={isWhiteboardFullscreen}
-                  onToggleFullscreen={toggleWhiteboardFullscreen}
-                  initialStrokes={canvasStrokes}
-                  onStrokesChange={handleStrokesChange}
-                  isVisible={activeTab === 'whiteboard'}
-                />
-              </div>
-            </div>
+          <RoomWhiteboardPanel
+            roomId={roomId}
+            activeTab={activeTab}
+            isWhiteboardFullscreen={isWhiteboardFullscreen}
+            wbCameraCoords={wbCameraCoords}
+            isDraggingWbCamera={isDraggingWbCamera}
+            isWhiteboardVideoExpanded={isWhiteboardVideoExpanded}
+            setIsWhiteboardVideoExpanded={setIsWhiteboardVideoExpanded}
+            onPointerDown={handleWbCameraPointerDown}
+            onPointerMove={handleWbCameraPointerMove}
+            onPointerUp={handleWbCameraPointerUp}
+            participantId={participantId}
+            participantName={participantName}
+            cameraEnabled={cameraEnabled}
+            micEnabled={micEnabled}
+            speakingMap={speakingMap}
+            attachMainVideo={attachMainVideo}
+            sortedOtherParticipants={sortedOtherParticipants}
+            remoteStreams={remoteStreams}
+            channel={channelRef.current}
+            userRole={userRole}
+            onDrawerActivity={(isDrawing, drawerName) => {
+              setWhiteboardDrawerInfo({ isDrawing, name: drawerName || '' });
+            }}
+            onToggleFullscreen={toggleWhiteboardFullscreen}
+            canvasStrokes={canvasStrokes}
+            onStrokesChange={handleStrokesChange}
+          />
         </div>
 
         {/* Study Room Chat Sidebar (Desktop & Mobile) */}
-        {!(activeTab === 'whiteboard' && isWhiteboardFullscreen) && (
-          <aside
-            data-testid="mobile-chat-bottom-sheet"
-            className={`w-full md:w-80 lg:w-96 border-l border-zinc-800 bg-zinc-950 flex-col fixed md:relative right-0 top-0 bottom-0 z-50 md:z-20 h-full overflow-hidden shadow-2xl transition-all duration-300 shrink-0 ${isChatOpen ? 'flex' : 'hidden md:flex'}`}
-            style={{
-              paddingTop: 'max(0px, env(safe-area-inset-top, 0px))',
-            }}
-          >
-            {/* 1. Header cố định */}
-            <div className="h-14 shrink-0 border-b border-zinc-800 px-4 flex items-center justify-between bg-zinc-900/50">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-xs text-zinc-100 tracking-wide normal-case">Trò chuyện nhóm</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 font-mono">
-                  {messages.length}
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                {['🔥', '☕', '📚', '👏', '❤️'].map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => handleTriggerReaction(emoji)}
-                    className="p-1 rounded hover:bg-zinc-800 text-xs transition active:scale-125 cursor-pointer"
-                  >
-                    <UiSymbol name={emoji} />
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  data-testid="btn-close-mobile-chat"
-                  onClick={() => setIsChatOpen(false)}
-                  className="p-1.5 ml-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 active:scale-95 transition cursor-pointer"
-                  title="Đóng trò chuyện"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </div>
-
-            {/* 2. Danh sách tin nhắn: DUY NHẤT VÙNG NÀY ĐƯỢC PHÉP CUỘN (Chống Scroll Lock) */}
-            <div
-              ref={chatMessagesContainerRef}
-              onScroll={handleChatScroll}
-              className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs overscroll-contain"
-            >
-              {messages.map((m, i) => {
-                const isMe = m.senderId
-                  ? m.senderId === participantId
-                  : m.sender === participantName || m.sender === user?.displayName || m.sender === 'Bạn';
-                return (
-                  <div key={m.id || m.clientMessageId || `${m.sender}_${i}`} className={`flex flex-col gap-0.5 ${isMe ? 'items-end' : 'items-start'}`}>
-                    <div className="flex items-center gap-2 text-[10px] text-zinc-400 px-1">
-                      <span className={`font-medium ${isMe ? 'text-zinc-400' : 'text-zinc-300'}`}>{m.sender}</span>
-                      <span>{m.time}</span>
-                    </div>
-                    <div
-                      className={`max-w-[85%] p-2.5 break-words text-xs leading-relaxed ${
-                        isMe
-                          ? 'bg-zinc-800 text-white rounded-2xl rounded-tr-sm border border-zinc-700/60'
-                          : 'bg-zinc-900 border border-zinc-800 text-zinc-200 rounded-2xl rounded-tl-sm'
-                      }`}
-                    >
-                      {m.text}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* 3. Footer ô nhập cố định ở đáy */}
-            <form
-              onSubmit={handleSendMessage}
-              className="shrink-0 p-3 border-t border-zinc-800 flex gap-2 bg-zinc-950"
-              style={{
-                paddingBottom: 'calc(12px + max(env(safe-area-inset-bottom, 0px), var(--sab-native, 0px)))',
-              }}
-            >
-              <input
-                type="text"
-                value={inputMsg}
-                onChange={(e) => setInputMsg(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && Boolean(e.nativeEvent?.isComposing || (e as any).isComposing)) {
-                    e.preventDefault();
-                  }
-                }}
-                enterKeyHint="send"
-                placeholder="Nhắn tin trong phòng..."
-                className="flex-1 rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2 text-xs text-zinc-100 placeholder-zinc-400 focus:outline-none focus:border-zinc-500 transition"
-              />
-              <button
-                type="submit"
-                className="p-2 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold transition cursor-pointer shrink-0 flex items-center justify-center min-w-[36px]"
-                title="Gửi tin nhắn"
-              >
-                <Send size={14} />
-              </button>
-            </form>
-          </aside>
-        )}
+        <RoomChatPanel
+          isHidden={activeTab === 'whiteboard' && isWhiteboardFullscreen}
+          isChatOpen={isChatOpen}
+          messages={messages}
+          participantId={participantId}
+          participantName={participantName}
+          userDisplayName={user?.displayName}
+          inputMsg={inputMsg}
+          setInputMsg={setInputMsg}
+          chatMessagesContainerRef={chatMessagesContainerRef}
+          onChatScroll={handleChatScroll}
+          onTriggerReaction={handleTriggerReaction}
+          onCloseChat={() => setIsChatOpen(false)}
+          onSendMessage={handleSendMessage}
+        />
       </div>
 
-      {/* Floating Bottom Action Toolbar (#room-compact): Docked on Mobile with Safe Area, Floating on Desktop */}
-      {!(activeTab === 'whiteboard' && isWhiteboardFullscreen) && (
-        <div
-          id="room-compact"
-          data-testid="room-compact"
-          className={
-            activeTab === 'whiteboard'
-              ? 'fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-auto w-auto max-w-[calc(100vw-24px)] flex items-center justify-center'
-              : 'fixed bottom-0 inset-x-0 z-40 bg-neutral-950/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 landscape:py-0.5 pl-safe pr-safe md:relative md:inset-auto md:bg-transparent md:border-none md:p-0 md:mb-4 flex items-center justify-center box-border'
+      {/* Floating Bottom Action Toolbar (#room-compact) */}
+      <RoomControlBar
+        activeTab={activeTab}
+        isWhiteboardFullscreen={isWhiteboardFullscreen}
+        canManage={canManage}
+        allowMic={room?.settings?.allow_mic !== false}
+        allowScreenShare={room?.settings?.allow_screen_share !== false}
+        micEnabled={micEnabled}
+        cameraEnabled={cameraEnabled}
+        isScreenSharing={isScreenSharing}
+        isHandRaised={isHandRaised}
+        isReactionsMenuOpen={isReactionsMenuOpen}
+        isChatOpen={isChatOpen}
+        hasUnreadChat={hasUnreadChat}
+        messagesCount={messages.length}
+        isYouTubeWidgetOpen={isYouTubeWidgetOpen}
+        onMicClick={() => {
+          if (!canManage && room?.settings?.allow_mic === false) {
+            setAdminNotice('Chủ phòng đã tắt tính năng này.');
+            setTimeout(() => setAdminNotice(null), 3000);
+            return;
           }
-          style={
-            activeTab === 'whiteboard'
-              ? undefined
-              : {
-                  boxSizing: 'border-box',
-                  paddingBottom: 'calc(8px + max(env(safe-area-inset-bottom, 0px), var(--sab-native, 0px)))',
-                }
+          setMicEnabled(!micEnabled);
+          showBetaP2PNotice();
+        }}
+        onCameraClick={() => {
+          setCameraEnabled(!cameraEnabled);
+          showBetaP2PNotice();
+        }}
+        onScreenShareClick={() => {
+          if (!canManage && room?.settings?.allow_screen_share === false) {
+            setAdminNotice('Chủ phòng đã tắt tính năng này.');
+            setTimeout(() => setAdminNotice(null), 3000);
+            return;
           }
-        >
-        <div className="flex items-center justify-around sm:justify-between gap-1 sm:gap-1.5 p-1.5 sm:p-2 landscape:p-1 rounded-2xl bg-zinc-950/95 border border-white/10 backdrop-blur-xl shadow-2xl w-full max-w-lg md:w-auto relative">
-          {/* Micro */}
-          <button
-            type="button"
-            data-testid="btn-room-mic"
-            disabled={!canManage && room?.settings?.allow_mic === false}
-            onClick={() => {
-              if (!canManage && room?.settings?.allow_mic === false) {
-                setAdminNotice('Chủ phòng đã tắt tính năng này.');
-                setTimeout(() => setAdminNotice(null), 3000);
-                return;
-              }
-              setMicEnabled(!micEnabled);
-              showBetaP2PNotice();
-            }}
-            className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
-              !canManage && room?.settings?.allow_mic === false
-                ? 'bg-neutral-800 text-zinc-400 cursor-not-allowed opacity-60'
-                : micEnabled
-                ? 'bg-white/10 hover:bg-white/20 text-white'
-                : 'bg-rose-500 text-white'
-            }`}
-            title={
-              !canManage && room?.settings?.allow_mic === false
-                ? 'Chủ phòng đã tắt tính năng này'
-                : micEnabled
-                ? 'Tắt Micro'
-                : 'Bật Micro'
-            }
-          >
-            {micEnabled ? <Mic size={18} /> : <MicOff size={18} />}
-          </button>
-
-          {/* Camera */}
-          <button
-            type="button"
-            data-testid="btn-room-camera"
-            onClick={() => {
-              setCameraEnabled(!cameraEnabled);
-              showBetaP2PNotice();
-            }}
-            className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
-              cameraEnabled ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-rose-500 text-white'
-            }`}
-            title={cameraEnabled ? 'Tắt Camera' : 'Bật Camera'}
-          >
-            {cameraEnabled ? <Video size={18} /> : <VideoOff size={18} />}
-          </button>
-
-          {/* Chia sẻ màn hình (Desktop/Tablet) */}
-          <button
-            type="button"
-            data-testid="btn-room-screen"
-            disabled={!canManage && room?.settings?.allow_screen_share === false}
-            onClick={() => {
-              if (!canManage && room?.settings?.allow_screen_share === false) {
-                setAdminNotice('Chủ phòng đã tắt tính năng này.');
-                setTimeout(() => setAdminNotice(null), 3000);
-                return;
-              }
-              handleToggleScreenShare();
-            }}
-            className={`hidden sm:flex min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer items-center justify-center shrink-0 ${
-              !canManage && room?.settings?.allow_screen_share === false
-                ? 'bg-neutral-800 text-zinc-400 cursor-not-allowed opacity-60'
-                : isScreenSharing
-                ? 'bg-zinc-700 text-white font-bold'
-                : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-            title={
-              !canManage && room?.settings?.allow_screen_share === false
-                ? 'Chủ phòng đã tắt tính năng này'
-                : isScreenSharing
-                ? 'Dừng chia sẻ màn hình'
-                : 'Chia sẻ màn hình'
-            }
-          >
-            {isScreenSharing ? <MonitorOff size={18} /> : <Monitor size={18} />}
-          </button>
-
-          {/* Giơ tay phát biểu */}
-          <button
-            type="button"
-            data-testid="btn-room-hand"
-            onClick={() => setIsHandRaised(!isHandRaised)}
-            className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0 ${
-              isHandRaised ? 'bg-zinc-700 text-white font-bold shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-            title={isHandRaised ? 'Hạ tay xuống' : 'Giơ tay phát biểu'}
-            aria-label="Giơ tay phát biểu"
-          >
-            <Hand size={18} />
-          </button>
-
-          {/* Reactions Trigger Popup (Tablet/Desktop; Mobile dùng trong ngăn kéo Chat) */}
-          <div className="relative hidden sm:flex min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 items-center justify-center shrink-0">
-            <button
-              type="button"
-              data-testid="btn-room-reactions"
-              onClick={() => setIsReactionsMenuOpen(!isReactionsMenuOpen)}
-              className="w-full h-full rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center"
-              title="Thả cảm xúc"
-            >
-              <Smile size={18} />
-            </button>
-            {isReactionsMenuOpen && (
-              <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 p-2 rounded-2xl bg-neutral-900 border border-white/15 shadow-2xl flex items-center gap-1.5 z-50">
-                {['🔥', '☕', '📚', '👏', '❤️'].map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => {
-                      handleTriggerReaction(emoji);
-                      setIsReactionsMenuOpen(false);
-                    }}
-                    className="p-1.5 rounded-lg hover:bg-white/10 text-lg transition active:scale-125 cursor-pointer"
-                  >
-                    <UiSymbol name={emoji} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Chat Button Toggle (Visible on Mobile only on dock, Desktop uses Top Bar/Sidebar) */}
-          <button
-            type="button"
-            data-testid="btn-room-chat"
-            onClick={() => {
-              setIsChatOpen(!isChatOpen);
-              setHasUnreadChat(false);
-            }}
-            className={`min-w-[44px] min-h-[44px] h-11 md:hidden rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer relative flex items-center justify-center shrink-0 ${
-              isChatOpen ? 'bg-white text-zinc-950 font-bold shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-            title="Trò chuyện phòng học"
-          >
-            <MessageSquare size={18} />
-            {hasUnreadChat && !isChatOpen && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-zinc-950 animate-pulse" />
-            )}
-            {messages.length > 0 && !hasUnreadChat && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-700 text-zinc-200 text-[9px] font-mono flex items-center justify-center">
-                {messages.length > 99 ? '99+' : messages.length}
-              </span>
-            )}
-          </button>
-
-          {/* AI Study Companion Trigger (Desktop only on dock) */}
-          <button
-            type="button"
-            data-testid="btn-room-ai"
-            onClick={() => useAiStore.getState().toggleOpen()}
-            className="hidden md:flex flex-1 min-w-0 max-w-[48px] h-11 md:w-11 md:h-11 md:flex-initial rounded-xl bg-zinc-700/20 hover:bg-zinc-700/30 text-zinc-300 border border-zinc-500/40 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] cursor-pointer items-center justify-center shrink-0 relative"
-            title="Mở trợ lý AI companion"
-            aria-label="Mở trợ lý AI companion"
-          >
-            <Sparkles size={18} />
-            <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 px-0.5 items-center justify-center rounded-full bg-zinc-700 text-white shadow-xs">
-              <Zap size={10} strokeWidth={1.5} className="text-neutral-950" />
-            </span>
-          </button>
-
-          {/* Settings Modal Button */}
-          <button
-            type="button"
-            data-testid="btn-room-settings"
-            onClick={() => {
-              setActiveSettingsTab('av');
-              setIsDeviceModalOpen(true);
-            }}
-            className="min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer flex items-center justify-center shrink-0"
-            title="Cài đặt camera & micro"
-          >
-            <Settings size={18} />
-          </button>
-
-          {/* YouTube Study Beats Button (Desktop only on dock) */}
-          <button
-            type="button"
-            data-testid="btn-room-youtube"
-            onClick={() => setIsYouTubeWidgetOpen((prev) => !prev)}
-            className={`hidden md:flex flex-1 min-w-0 max-w-[48px] h-11 md:w-11 md:h-11 md:flex-initial rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer items-center justify-center shrink-0 ${
-              isYouTubeWidgetOpen ? 'bg-rose-500/30 border border-rose-400 text-rose-300' : 'bg-white/10 hover:bg-white/20 text-white'
-            }`}
-            title="YouTube Lofi beats (phát cùng nhau)"
-          >
-            <Music size={18} />
-          </button>
-
-          {/* Mobile Quick Leave Button */}
-          <button
-            type="button"
-            data-testid="btn-room-leave-mobile"
-            onClick={handleLeaveRoom}
-            className="min-w-[44px] min-h-[44px] h-11 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 hover:bg-rose-500 hover:text-white transition cursor-pointer md:hidden flex items-center justify-center shrink-0"
-            title="Rời phòng học"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      </div>
-      )}
+          handleToggleScreenShare();
+        }}
+        onHandRaiseClick={() => setIsHandRaised(!isHandRaised)}
+        onToggleReactionsMenu={() => setIsReactionsMenuOpen(!isReactionsMenuOpen)}
+        onTriggerReaction={(emoji) => {
+          handleTriggerReaction(emoji);
+          setIsReactionsMenuOpen(false);
+        }}
+        onToggleChat={() => {
+          setIsChatOpen(!isChatOpen);
+          setHasUnreadChat(false);
+        }}
+        onToggleAi={() => useAiStore.getState().toggleOpen()}
+        onOpenSettings={() => {
+          setActiveSettingsTab('av');
+          setIsDeviceModalOpen(true);
+        }}
+        onToggleYouTube={() => setIsYouTubeWidgetOpen((prev) => !prev)}
+        onLeaveRoom={handleLeaveRoom}
+      />
 
       {/* Device & Room Administrative Settings Modal */}
       {isDeviceModalOpen && (
@@ -5033,362 +4353,26 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         </div>
       )}
 
-      {/* Modal Quản Trị Thành Viên (Owner / Host Super-Powers) */}
-      {selectedMemberForAdmin && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-sm rounded-2xl bg-neutral-900 border border-white/15 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-700 flex items-center justify-center text-white font-bold text-base shadow">
-                  {(selectedMemberForAdmin.name || 'K').charAt(0).toUpperCase()}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">{selectedMemberForAdmin.name}</h4>
-                  <div className="text-[10px] text-neutral-400 capitalize">
-                    Vai trò hiện tại: {selectedMemberForAdmin.role}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedMemberForAdmin(null)}
-                className="p-1 rounded-lg hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="text-[11px] font-semibold text-neutral-400">Đặc quyền quản trị</div>
-
-              {/* Tặng PRO */}
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
-                <div className="text-[11px] font-medium text-zinc-300 flex items-center gap-1.5">
-                  <Gift size={13} />
-                  <span>Tặng gói PRO ngay lập tức</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleGiveawayPro(selectedMemberForAdmin, 1)}
-                    className="py-1.5 px-2 rounded-lg bg-zinc-700/20 hover:bg-zinc-700/30 text-zinc-200 border border-zinc-500/30 font-semibold text-[11px] transition cursor-pointer"
-                  >
-                    1 tháng
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGiveawayPro(selectedMemberForAdmin, 12)}
-                    className="py-1.5 px-2 rounded-lg bg-zinc-700/20 hover:bg-zinc-700/30 text-zinc-200 border border-zinc-500/30 font-semibold text-[11px] transition cursor-pointer"
-                  >
-                    1 năm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGiveawayPro(selectedMemberForAdmin, 999)}
-                    className="py-1.5 px-2 rounded-lg bg-gradient-to-r from-zinc-700 to-zinc-700 hover:from-zinc-700 hover:to-zinc-700 text-neutral-950 font-bold text-[11px] shadow transition cursor-pointer"
-                  >
-                    Trọn đời
-                  </button>
-                </div>
-              </div>
-
-              {/* Tắt mic bắt buộc */}
-              <button
-                type="button"
-                onClick={() => handleForceMute(selectedMemberForAdmin)}
-                className="w-full p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 text-neutral-200 transition cursor-pointer"
-              >
-                <MicOff size={14} className="text-zinc-300" />
-                <span>Tắt micro bắt buộc (force mute)</span>
-              </button>
-
-              {/* Mời ra khỏi phòng */}
-              <button
-                type="button"
-                onClick={() => handleKickMember(selectedMemberForAdmin)}
-                className="w-full p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 flex items-center gap-2 text-rose-300 font-semibold transition cursor-pointer"
-              >
-                <UserX size={14} className="text-rose-400" />
-                <span>Mời ra khỏi phòng (kick &amp; ban)</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* BẢNG QUẢN TRỊ PHÒNG HỌC (HOST CONTROLS PANEL)                            */}
-      {/* ========================================================================= */}
-      {isHostControlsModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          data-testid="host-controls-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md select-none"
-        >
-          <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-neutral-900/95 p-6 shadow-2xl backdrop-blur-2xl text-white space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-zinc-700/15 border border-zinc-500/30 flex items-center justify-center text-zinc-300">
-                  <ShieldCheck size={20} />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white flex items-center gap-2">
-                    <span>Quản trị phòng học</span>
-                    {isMaster ? (
-                      <span className="px-2 py-0.5 rounded-full bg-zinc-700/20 border border-zinc-500/40 text-[10px] text-zinc-300 font-extrabold">
-                        <UiSymbol name="👑" /> Quyền quản trị
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-zinc-700/20 text-[10px] text-zinc-300 font-bold">
-                        Chủ phòng
-                      </span>
-                    )}
-                  </h3>
-                  <p className="text-[11px] text-neutral-400">
-                    {isMaster
-                      ? 'Đặc quyền Tối cao: Can thiệp và kiểm soát toàn bộ phòng học.'
-                      : 'Quyền Host độc quyền: Giữ quyền vĩnh viễn, chống chiếm phòng.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                data-testid="btn-close-host-controls"
-                onClick={() => setIsHostControlsModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-white/10 text-neutral-400 hover:text-white transition cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* 1. CÔNG TẮC AN TOÀN (TOGGLES) */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold text-neutral-300 normal-case tracking-wider flex items-center gap-1.5">
-                <Sliders size={13} className="text-zinc-300" />
-                <span>Công tắc an toàn (host toggles)</span>
-              </h4>
-
-              {/* Toggle 1: Cho phép bật Mic */}
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-xl ${room?.settings?.allow_mic !== false ? 'bg-zinc-700/15 text-zinc-300' : 'bg-rose-500/15 text-rose-400'}`}>
-                    <Mic size={16} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-white">Cho phép bật micro</div>
-                    <div className="text-[11px] text-neutral-400">
-                      {room?.settings?.allow_mic !== false
-                        ? 'Thành viên được tự do bật mic'
-                        : 'Đã khóa mic: toàn bộ mic khách bị mute cưỡng chế'}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  data-testid="toggle-host-allow-mic"
-                  onClick={() => handleToggleRoomSetting('allow_mic', !(room?.settings?.allow_mic !== false))}
-                  className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                    room?.settings?.allow_mic !== false ? 'bg-zinc-700' : 'bg-neutral-700'
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform absolute top-1 left-1 ${
-                      room?.settings?.allow_mic !== false ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Toggle 2: Cho phép Chia sẻ màn hình */}
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-xl ${room?.settings?.allow_screen_share !== false ? 'bg-zinc-700/15 text-zinc-300' : 'bg-rose-500/15 text-rose-400'}`}>
-                    <Monitor size={16} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-white">Cho phép chia sẻ màn hình</div>
-                    <div className="text-[11px] text-neutral-400">
-                      {room?.settings?.allow_screen_share !== false
-                        ? 'Thành viên được chia sẻ màn hình'
-                        : 'Đã chặn chia sẻ màn hình của thành viên'}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  data-testid="toggle-host-allow-screen"
-                  onClick={() => handleToggleRoomSetting('allow_screen_share', !(room?.settings?.allow_screen_share !== false))}
-                  className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                    room?.settings?.allow_screen_share !== false ? 'bg-zinc-700' : 'bg-neutral-700'
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform absolute top-1 left-1 ${
-                      room?.settings?.allow_screen_share !== false ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Toggle 3: Khóa phòng (Lock Room) */}
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-xl ${room?.settings?.is_locked ? 'bg-zinc-700/15 text-zinc-300' : 'bg-white/10 text-neutral-400'}`}>
-                    <Lock size={16} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-white">Khóa phòng (lock room)</div>
-                    <div className="text-[11px] text-neutral-400">
-                      {room?.settings?.is_locked
-                        ? 'Phòng đang khóa: Không cho người mới vào'
-                        : 'Phòng mở: Khách có link hợp lệ được vào'}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  data-testid="toggle-host-lock-room"
-                  onClick={() => handleToggleRoomSetting('is_locked', !room?.settings?.is_locked)}
-                  className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                    room?.settings?.is_locked ? 'bg-zinc-700' : 'bg-neutral-700'
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform absolute top-1 left-1 ${
-                      room?.settings?.is_locked ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-            </div>
-
-            {/* 2. DANH SÁCH THÀNH VIÊN ĐANG ONLINE */}
-            <div className="space-y-2 pt-2 border-t border-white/10">
-              <h4 className="text-xs font-bold text-neutral-300 normal-case tracking-wider flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Users size={13} className="text-zinc-300" />
-                  <span>Thành viên trong phòng ({otherParticipants.length + 1})</span>
-                </span>
-                <span className="text-[10px] text-neutral-400 font-normal">
-                  Bấm nút nóng để can thiệp
-                </span>
-              </h4>
-
-              {otherParticipants.length === 0 ? (
-                <div className="p-4 rounded-xl bg-white/5 text-center text-xs text-neutral-400">
-                  Hiện chưa có thành viên nào khác trong phòng.
-                </div>
-              ) : (
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                  {otherParticipants.map((peer) => (
-                    <div
-                      key={peer.id}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs"
-                    >
-                      <div className="flex items-center gap-2 truncate mr-2">
-                        <div className="w-7 h-7 rounded-lg bg-neutral-800 border border-white/10 flex items-center justify-center font-bold text-[11px] text-white shrink-0">
-                          {peer.name.slice(0, 1).toUpperCase()}
-                        </div>
-                        <div className="truncate">
-                          <div className="font-semibold text-white truncate flex items-center gap-1.5">
-                            <span className="truncate">{peer.name}</span>
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-neutral-300 shrink-0">
-                              {peer.role === 'host' ? 'Host' : peer.role === 'member' ? 'Pro' : 'Free'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          data-testid={`btn-host-mute-${peer.id}`}
-                          onClick={() => handleForceMute(peer)}
-                          className="px-2.5 py-1 rounded-lg bg-zinc-700/15 hover:bg-zinc-700/25 border border-zinc-500/30 text-zinc-300 text-[11px] font-medium transition cursor-pointer flex items-center gap-1"
-                          title="Tắt mic bắt buộc"
-                        >
-                          <MicOff size={12} />
-                          <span>Tắt mic</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          data-testid={`btn-host-kick-${peer.id}`}
-                          onClick={() => handleKickMember(peer)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-medium transition cursor-pointer flex items-center gap-1"
-                          title="Đuổi khỏi phòng"
-                        >
-                          <UserX size={12} />
-                          <span>Kick</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* 3. CÀI ĐẶT & XÓA PHÒNG VĨNH VIỄN */}
-            <div className="space-y-3 pt-2 border-t border-white/10">
-              <h4 className="text-xs font-bold text-neutral-300 normal-case tracking-wider flex items-center gap-1.5">
-                <Settings size={13} className="text-zinc-300" />
-                <span>Cài đặt phòng học</span>
-              </h4>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] text-neutral-400 mb-1">Tên phòng học</label>
-                  <input
-                    type="text"
-                    value={editRoomTitle}
-                    onChange={(e) => setEditRoomTitle(e.target.value)}
-                    placeholder={room?.title || 'Tên phòng...'}
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-white/10 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-neutral-400 mb-1">Mật khẩu pin (để trống nếu mở)</label>
-                  <input
-                    type="text"
-                    value={editRoomPasscode}
-                    onChange={(e) => setEditRoomPasscode(e.target.value)}
-                    placeholder={room?.passcode || 'Không mật khẩu'}
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-white/10 text-xs text-white placeholder-zinc-400 font-mono focus:outline-none focus:border-zinc-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  data-testid="btn-host-save-details"
-                  onClick={handleSaveRoomDetails}
-                  className="flex-1 py-2 px-3 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
-                >
-                  <Check size={13} />
-                  <span>Lưu thông tin phòng</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="btn-host-delete-room"
-                  onClick={() => setIsConfirmDeleteOpen(true)}
-                  className="py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-xs transition cursor-pointer active:scale-95 flex items-center gap-1"
-                >
-                  <Trash2 size={13} />
-                  <span>Xóa phòng vĩnh viễn</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modal Quản Trị Thành Viên & Bảng Quản Trị Phòng Học */}
+      <RoomAdminModal
+        selectedMemberForAdmin={selectedMemberForAdmin}
+        onCloseMemberModal={() => setSelectedMemberForAdmin(null)}
+        onGiveawayPro={handleGiveawayPro}
+        onForceMute={handleForceMute}
+        onKickMember={handleKickMember}
+        isHostControlsModalOpen={isHostControlsModalOpen}
+        onCloseHostControls={() => setIsHostControlsModalOpen(false)}
+        isMaster={isMaster}
+        room={room}
+        otherParticipants={otherParticipants}
+        onToggleRoomSetting={handleToggleRoomSetting}
+        editRoomTitle={editRoomTitle}
+        setEditRoomTitle={setEditRoomTitle}
+        editRoomPasscode={editRoomPasscode}
+        setEditRoomPasscode={setEditRoomPasscode}
+        onSaveRoomDetails={handleSaveRoomDetails}
+        onOpenConfirmDelete={() => setIsConfirmDeleteOpen(true)}
+      />
 
       {/* MODAL XÁC NHẬN XÓA PHÒNG VĨNH VIỄN */}
       {isConfirmDeleteOpen && (

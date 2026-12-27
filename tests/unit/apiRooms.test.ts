@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import handler, { StudyRoomData } from '../../api/rooms';
+import handler, { clearRoomCacheForTests } from '../../api/rooms';
 
 function createMockRes() {
   const res: any = {
@@ -25,20 +25,37 @@ function createMockRes() {
 
 describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness', () => {
   const originalFetch = global.fetch;
+  const originalEnv = process.env;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearRoomCacheForTests();
+    process.env = {
+      ...originalEnv,
+      SUPABASE_URL: 'https://mock-rooms.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock_service_role_key',
+      SUPABASE_ANON_KEY: 'mock_anon_key'
+    };
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
+    process.env = originalEnv;
   });
 
   describe('1. POST /api/rooms: Strict Schema Column Protection', () => {
     it('chỉ gửi các cột tồn tại trong public.study_rooms (title, status, capacity_limit, host_user_id, id) lên Supabase', async () => {
       const capturedFetches: Array<{ url: string; options: any }> = [];
+      const hostUid = '00000000-0000-0000-0000-000000000001';
       global.fetch = vi.fn().mockImplementation(async (url: string, options: any) => {
         capturedFetches.push({ url, options });
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ id: hostUid, email: 'host@pomodoro.app', app_metadata: {} })
+          } as any;
+        }
         return {
           ok: true,
           status: 201,
@@ -50,12 +67,13 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
       const validUuid = '12345678-1234-1234-1234-123456789abc';
       const req = {
         method: 'POST',
+        headers: { authorization: 'Bearer host-jwt-1' },
         body: {
           roomId: validUuid,
           slug: 'custom-slug-abc',
           owner_id: 'usr_owner_123',
           title: 'Phòng Thử Nghiệm Schema',
-          hostUserId: '00000000-0000-0000-0000-000000000001',
+          hostUserId: hostUid,
           hostEmail: 'host@pomodoro.app',
           status: 'active',
           maxParticipants: 12,
@@ -70,7 +88,7 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
       expect(res.body.success).toBe(true);
 
       // Xác minh fetch gửi lên Supabase
-      const supabasePost = capturedFetches.find(f => f.url.includes('/rest/v1/study_rooms'));
+      const supabasePost = capturedFetches.find(f => f.url.includes('/rest/v1/study_rooms') && f.options?.method === 'POST');
       expect(supabasePost).toBeDefined();
 
       const sentBody = JSON.parse(supabasePost?.options?.body);
@@ -78,7 +96,7 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
       expect(sentBody.title).toBe('Phòng Thử Nghiệm Schema');
       expect(sentBody.status).toBe('active');
       expect(sentBody.capacity_limit).toBe(12);
-      expect(sentBody.host_user_id).toBe('00000000-0000-0000-0000-000000000001');
+      expect(sentBody.host_user_id).toBe(hostUid);
       expect(sentBody.id).toBe(validUuid);
 
       // Các cột KHÔNG TỒN TẠI trên Supabase Cloud TUYỆT ĐỐI KHÔNG ĐƯỢC GỬI:
@@ -89,8 +107,16 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
 
     it('không gửi id lên Supabase nếu roomId không phải định dạng UUID', async () => {
       const capturedFetches: Array<{ url: string; options: any }> = [];
+      const hostUid = '00000000-0000-0000-0000-000000000002';
       global.fetch = vi.fn().mockImplementation(async (url: string, options: any) => {
         capturedFetches.push({ url, options });
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ id: hostUid, email: 'host2@pomodoro.app', app_metadata: {} })
+          } as any;
+        }
         return {
           ok: true,
           status: 201,
@@ -102,10 +128,11 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
       const nonUuidRoom = 'math-exam-room-101';
       const req = {
         method: 'POST',
+        headers: { authorization: 'Bearer host-jwt-2' },
         body: {
           roomId: nonUuidRoom,
           title: 'Phòng Toán Học 101',
-          hostUserId: '00000000-0000-0000-0000-000000000002',
+          hostUserId: hostUid,
           status: 'active'
         }
       };
@@ -114,7 +141,7 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
       await handler(req, res);
       expect(res.statusCode).toBe(200);
 
-      const supabasePost = capturedFetches.find(f => f.url.includes('/rest/v1/study_rooms'));
+      const supabasePost = capturedFetches.find(f => f.url.includes('/rest/v1/study_rooms') && f.options?.method === 'POST');
       expect(supabasePost).toBeDefined();
       const sentBody = JSON.parse(supabasePost?.options?.body);
       expect(sentBody.id).toBeUndefined();
@@ -194,9 +221,31 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
     it('chỉ gửi PATCH theo id.eq khi rawId là UUID hợp lệ, không chứa slug.eq', async () => {
       const capturedFetches: Array<{ url: string; options: any }> = [];
       const testUuid = '98765432-1234-4321-9876-543210abcdef';
+      const hostUid = '00000000-0000-0000-0000-000000000004';
 
       global.fetch = vi.fn().mockImplementation(async (url: string, options: any) => {
         capturedFetches.push({ url, options });
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ id: hostUid, email: 'host4@pomodoro.app', app_metadata: {} })
+          } as any;
+        }
+        if (url.includes('/rest/v1/study_rooms') && (!options?.method || options.method === 'GET')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{
+              id: testUuid,
+              host_user_id: hostUid,
+              title: 'Room To Close',
+              status: 'active',
+              capacity_limit: 10,
+              created_at: new Date().toISOString()
+            }]
+          } as any;
+        }
         return {
           ok: true,
           status: 200,
@@ -206,6 +255,7 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
 
       const req = {
         method: 'DELETE',
+        headers: { authorization: 'Bearer host-jwt-4' },
         query: { id: testUuid }
       };
       const res = createMockRes();
@@ -215,7 +265,7 @@ describe('Serverless API: /api/rooms Postgres Schema Compatibility & Robustness'
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
 
-      const patchCall = capturedFetches.find(f => f.url.includes('/rest/v1/study_rooms'));
+      const patchCall = capturedFetches.find(f => f.url.includes('/rest/v1/study_rooms') && f.options?.method === 'PATCH');
       expect(patchCall).toBeDefined();
       expect(patchCall?.url).toContain(`id=eq.${testUuid}`);
       expect(patchCall?.url).not.toContain('slug.eq');

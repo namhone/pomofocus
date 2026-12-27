@@ -35,6 +35,29 @@ interface OrderHistoryItem {
 
 const STORAGE_PENDING_ORDER_PREFIX = 'pomofocus_pending_credit_order_';
 
+async function getTopupAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (typeof token === 'string' && token.split('.').length === 3) {
+      return { Authorization: `Bearer ${token}` };
+    }
+  } catch {}
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = localStorage.getItem('sb_auth_session') || localStorage.getItem('pomodoro_study_auth_session');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const token = parsed?.access_token || parsed?.token;
+        if (typeof token === 'string' && token.split('.').length === 3) {
+          return { Authorization: `Bearer ${token}` };
+        }
+      }
+    } catch {}
+  }
+  return {};
+}
+
 export function calculateCreditPrice(credits: number): {
   unitPrice: number;
   discountPercent: number;
@@ -362,9 +385,10 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
       inFlightRef.current = true;
 
       try {
+        const authHeaders = await getTopupAuthHeaders();
         const res = await fetch(resolveApiUrl('/api/payment/create-order'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
             userId: user.id,
             userEmail: user.email,
@@ -420,8 +444,12 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
     if (isManual) setIsCheckingStatus(true);
 
     try {
+      const authHeaders = await getTopupAuthHeaders();
       // 1. Kiểm tra qua Backend API /api/payment/check-status
-      const res = await fetch(resolveApiUrl(`/api/payment/check-status?orderCode=${encodeURIComponent(orderCode)}&userId=${encodeURIComponent(user?.id || '')}`));
+      const res = await fetch(
+        resolveApiUrl(`/api/payment/check-status?orderCode=${encodeURIComponent(orderCode)}&userId=${encodeURIComponent(user?.id || '')}`),
+        { headers: authHeaders }
+      );
       if (res.ok) {
         const data = await res.json();
         if (data?.isPaid || data?.order?.status === 'completed') {
@@ -510,7 +538,11 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
     if (!user?.id || user.id === 'guest' || user.id === 'guest_user') return;
     setIsLoadingHistory(true);
     try {
-      const res = await fetch(resolveApiUrl(`/api/payment/check-status?userId=${encodeURIComponent(user.id)}&history=true`));
+      const authHeaders = await getTopupAuthHeaders();
+      const res = await fetch(
+        resolveApiUrl(`/api/payment/check-status?userId=${encodeURIComponent(user.id)}&history=true`),
+        { headers: authHeaders }
+      );
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.recentOrders)) {
@@ -653,7 +685,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
                   Hiện có: {displayBalance} Credits
                 </span>
               </h3>
-              <p className="text-xs text-zinc-400">Hệ thống xử lý tự động • đơn hàng có hiệu lực trong 15 phút</p>
+              <p className="text-xs text-zinc-400">VietQR SePay (VPBank 24/7) • đơn hàng có hiệu lực trong 15 phút</p>
             </div>
           </div>
           <button

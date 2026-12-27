@@ -24,7 +24,7 @@ export interface LocalAiMessage {
 export interface SyncMutation {
   id: string;
   userId?: string;
-  tableName: 'tasks' | 'notes' | 'focus_sessions' | 'projects';
+  tableName: 'tasks' | 'notes' | 'focus_sessions' | 'projects' | 'planner_blocks';
   recordId: string;
   action: 'CREATE' | 'UPDATE' | 'DELETE';
   payload: any;
@@ -47,11 +47,16 @@ export interface CustomBackgroundRecord {
 
 export interface PlannerBlockRecord {
   id: string;
+  userId?: string;
   dateString: string; // YYYY-MM-DD
   startHour: number; // 6 to 23
   title: string;
   taskId?: string | null;
   completed?: boolean;
+  createdAt?: number;
+  updatedAt?: number;
+  deletedAt?: number | null;
+  synced?: boolean;
 }
 
 export class PomoDatabase extends Dexie {
@@ -119,6 +124,26 @@ export class PomoDatabase extends Dexie {
       await tx.table('sync_queue').toCollection().modify((mut: any) => {
         if (!mut.userId) mut.userId = 'guest';
         if (!mut.status) mut.status = 'pending';
+      });
+    });
+
+    // Version 4 (Cloud-First Calendar Sync for planner_blocks)
+    this.version(4).stores({
+      tasks: 'id, userId, completed, order, orderIndex, status, projectId, priority, createdAt, updatedAt, deletedAt, synced',
+      focus_sessions: 'id, userId, dateString, completedAt, phase, taskId, synced',
+      ai_messages: 'id, userId, conversationId, createdAt',
+      sync_queue: 'id, userId, tableName, recordId, action, status, createdAt, retryCount, nextRetryAt',
+      projects: 'id, userId, name, createdAt, deletedAt, synced',
+      notes: 'id, userId, linkedTaskId, linkedProjectId, updatedAt, deletedAt, synced',
+      custom_backgrounds: 'id, createdAt, mediaType',
+      planner_blocks: 'id, userId, dateString, startHour, taskId, updatedAt, deletedAt, synced',
+    }).upgrade(async (tx) => {
+      const now = Date.now();
+      await tx.table('planner_blocks').toCollection().modify((blk: any) => {
+        if (!blk.userId) blk.userId = 'guest';
+        if (blk.createdAt === undefined) blk.createdAt = now;
+        if (blk.updatedAt === undefined) blk.updatedAt = now;
+        if (blk.deletedAt === undefined) blk.deletedAt = null;
       });
     });
   }

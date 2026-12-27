@@ -8,7 +8,7 @@ import { generateUUID } from '../utils/uuid';
 import { safeParseJson } from '../utils/safeFetch';
 import { db } from '../db';
 import { supabase } from '../lib/supabase';
-import { OWNER_EMAILS, isOwnerEmail, isVipFriend } from '../services/authService';
+import { OWNER_EMAILS, isOwnerEmail, isVipFriend, isAdminUser } from '../config/roles';
 export { OWNER_EMAILS };
 
 export type AiPlanType = 'free' | 'monthly' | 'yearly' | 'lifetime';
@@ -164,6 +164,9 @@ export function isOwnerAiUser(): boolean {
           return false;
         }
         const email = authState.user.email;
+        if (isAdminUser(authState.user)) {
+          return true;
+        }
         if (email) {
           return isOwnerEmail(email) || isVipFriend(email);
         }
@@ -393,19 +396,11 @@ export const useAiStore = create<AiState>()(
 
         set({
           aiPlan: plan,
-          // Nâng cấp gói tự động đảm bảo số dư tối thiểu của gói đó
+          // Nâng cấp gói tự động đảm bảo số dư tối thiểu của gói đó trong UI state
           aiCreditsBalance: newBalance,
           lastWeeklyReset: Date.now(),
           lastMonthlyReset: Date.now()
         });
-
-        const uid = getStoredUserId();
-        if (uid) {
-          ProfileService.updateFields(uid, {
-            plan,
-            ai_credits_balance: newBalance
-          }).catch(() => {});
-        }
       },
 
       addCredits: (amount: number) => {

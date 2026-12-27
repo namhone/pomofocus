@@ -141,7 +141,7 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
     totalWeeklyPomos: 0,
   }));
 
-  // Pocket Lock State (z-[100])
+  // Pocket Lock State (z-[70])
   const [isPocketLocked, setIsPocketLocked] = useState(false);
   const [unlockHoldProgress, setUnlockHoldProgress] = useState(0);
   const unlockHoldStartRef = useRef<number | null>(null);
@@ -709,7 +709,7 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
           data-testid="mobile-pocket-lock-overlay"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-[70] z-[100] w-screen h-[100dvh] min-h-[100dvh] bg-zinc-950/98 backdrop-blur-3xl flex flex-col items-center justify-between p-6 select-none touch-none text-white pointer-events-auto"
+          className="fixed inset-0 z-[70] w-screen h-[100dvh] min-h-[100dvh] bg-zinc-950/98 backdrop-blur-3xl flex flex-col items-center justify-between p-6 select-none touch-none text-white pointer-events-auto"
           style={{
             minHeight: '100dvh',
             paddingTop: 'calc(env(safe-area-inset-top, 0px) + 24px)',

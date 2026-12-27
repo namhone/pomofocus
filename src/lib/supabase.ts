@@ -977,7 +977,11 @@ export const supabase = {
     signInWithOAuth: async ({ provider, options }: { provider: string; options?: { redirectTo?: string; directGoogle?: boolean; skipBrowserRedirect?: boolean } }) => {
       try {
         const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
-        const redirectUri = options?.redirectTo || (typeof window !== 'undefined' ? `${window.location.origin}/app` : '/app');
+        const isNative = typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
+        const defaultRedirect = options?.skipBrowserRedirect && isNative
+          ? 'pomofocus://oauth/callback'
+          : (typeof window !== 'undefined' ? `${window.location.origin}/app` : '/app');
+        const redirectUri = options?.redirectTo || defaultRedirect;
         const oauthUrl = `${baseUrl}/auth/v1/authorize?provider=${encodeURIComponent(provider)}&redirect_to=${encodeURIComponent(redirectUri)}${provider === 'google' ? '&prompt=select_account' : ''}`;
 
         if (typeof window !== 'undefined' && !options?.skipBrowserRedirect) {
@@ -1006,8 +1010,92 @@ export const supabase = {
       return { error: null };
     },
 
-    updateUser: async (_attributes?: { password?: string; data?: any }) => {
-      return { data: { user: null }, error: null };
+    updateUser: async (attributes?: { password?: string; email?: string; data?: Record<string, any> }) => {
+      try {
+        const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
+        const token = getRestAuthToken();
+        if (!token || token === SUPABASE_ANON_KEY) {
+          return { data: { user: null }, error: { message: 'Phiên đăng nhập chưa hợp lệ để cập nhật tài khoản.' } };
+        }
+        const res = await fetch(`${baseUrl}/auth/v1/user`, {
+          method: 'PUT',
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(attributes || {})
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return {
+            data: { user: null },
+            error: { message: data.msg || data.error_description || data.message || `HTTP ${res.status}` }
+          };
+        }
+        const updatedUser = data.user || data;
+        if (typeof window !== 'undefined' && window.localStorage && updatedUser?.id) {
+          try {
+            const raw = localStorage.getItem('sb_auth_session');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && parsed.user) {
+                parsed.user = { ...parsed.user, ...updatedUser };
+                localStorage.setItem('sb_auth_session', JSON.stringify(parsed));
+              }
+            }
+          } catch {}
+        }
+        return { data: { user: updatedUser }, error: null };
+      } catch (err: any) {
+        return { data: { user: null }, error: { message: err?.message || 'Lỗi mạng khi cập nhật tài khoản.' } };
+      }
+    },
+
+    verifyOtp: async (params: {
+      email?: string;
+      phone?: string;
+      token: string;
+      type: 'recovery' | 'email' | 'magiclink' | 'signup' | 'invite' | 'email_change' | 'sms';
+    }) => {
+      const epoch = ++idTokenAuthEpoch;
+      try {
+        const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
+        const res = await fetch(`${baseUrl}/auth/v1/verify`, {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(params)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (epoch !== idTokenAuthEpoch) {
+          return { data: { user: null, session: null }, error: { message: 'Đăng nhập đã được hủy.' } };
+        }
+        if (!res.ok) {
+          return {
+            data: { user: null, session: null },
+            error: { message: data.msg || data.error_description || data.message || `HTTP ${res.status}` }
+          };
+        }
+        if (data.access_token && typeof window !== 'undefined' && window.localStorage) {
+          data.expires_at ||= Math.floor(Date.now() / 1000) + (data.expires_in || 3600);
+          localStorage.setItem('sb_auth_session', JSON.stringify(data));
+          authSubscribers.forEach((cb) => {
+            try { cb('SIGNED_IN', data); } catch {}
+          });
+        }
+        return {
+          data: { session: data.access_token ? data : null, user: data.user || data },
+          error: null
+        };
+      } catch (err: any) {
+        return {
+          data: { user: null, session: null },
+          error: { message: err?.message || 'Lỗi mạng khi xác minh OTP.' }
+        };
+      }
     },
 
     resetPasswordForEmail: async (email: string, options?: { redirectTo?: string }) => {
@@ -1063,7 +1151,7 @@ export const supabase = {
       try {
         const parsed = JSON.parse(raw);
         const session = parsed.access_token ? parsed : {
-          access_token: parsed.token || 'sb_token',
+          access_token: parsed.token || '',
           user: {
             id: parsed.id,
             email: parsed.email,
@@ -1108,7 +1196,7 @@ export const supabase = {
             try {
               const parsed = JSON.parse(raw);
               const session = parsed.access_token ? parsed : {
-                access_token: parsed.token || 'sb_token',
+                access_token: parsed.token || '',
                 user: {
                   id: parsed.id,
                   email: parsed.email,

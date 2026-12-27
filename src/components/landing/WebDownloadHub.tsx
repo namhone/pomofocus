@@ -55,6 +55,16 @@ export const WebDownloadHub: React.FC = () => {
   const { isAndroid, isDesktop, isIOS } = useDeviceDetection();
   const [copied, setCopied] = useState(false);
   const [tilt, setTilt] = useState<TiltState>(INITIAL_TILT);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener?.('change', handler);
+    return () => mq.removeEventListener?.('change', handler);
+  }, []);
 
   // Scannable ISO/IEC 18004 QR Code with high-contrast black-on-white modules + quiet zone
   const qrSvg = useMemo(() => {
@@ -68,6 +78,7 @@ export const WebDownloadHub: React.FC = () => {
 
   // Optional gyroscope 3D tilt on supported mobile devices
   useEffect(() => {
+    if (prefersReducedMotion) return;
     if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
     const handleOrientation = (e: DeviceOrientationEvent) => {
       if (e.beta == null || e.gamma == null) return;
@@ -87,9 +98,10 @@ export const WebDownloadHub: React.FC = () => {
     };
     window.addEventListener('deviceorientation', handleOrientation, { passive: true });
     return () => window.removeEventListener('deviceorientation', handleOrientation);
-  }, []);
+  }, [prefersReducedMotion]);
 
   const updateTiltFromCoordinates = useCallback((clientX: number, clientY: number, rect: DOMRect) => {
+    if (prefersReducedMotion) return;
     if (!rect.width || !rect.height) return;
     const relX = (clientX - rect.left) / rect.width;
     const relY = (clientY - rect.top) / rect.height;
@@ -104,7 +116,7 @@ export const WebDownloadHub: React.FC = () => {
       sheenY: clampedRelY * 100,
       isActive: true,
     });
-  }, []);
+  }, [prefersReducedMotion]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     updateTiltFromCoordinates(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
@@ -436,10 +448,14 @@ export const WebDownloadHub: React.FC = () => {
                 data-testid="phone-mockup-preview"
                 style={{
                   transformStyle: 'preserve-3d',
-                  transform: `rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) scale3d(${
-                    tilt.isActive ? '1.02, 1.02, 1' : '1, 1, 1'
-                  })`,
-                  transition: tilt.isActive
+                  transform: prefersReducedMotion
+                    ? 'none'
+                    : `rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) scale3d(${
+                        tilt.isActive ? '1.02, 1.02, 1' : '1, 1, 1'
+                      })`,
+                  transition: prefersReducedMotion
+                    ? 'none'
+                    : tilt.isActive
                     ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)'
                     : 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
@@ -471,7 +487,9 @@ export const WebDownloadHub: React.FC = () => {
                   {/* Ambient Breathing Emerald Glow inside Screen */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full bg-zinc-500/15 blur-3xl animate-pulse"
+                    className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full bg-zinc-500/15 blur-3xl ${
+                      prefersReducedMotion ? '' : 'animate-pulse'
+                    }`}
                   />
 
                   {/* Top App Bar inside Mockup */}

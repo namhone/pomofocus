@@ -172,20 +172,58 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       }
     });
 
-    it('handles OPTIONS preflight with 200 OK and CORS headers', async () => {
-      const req: any = { method: 'OPTIONS' };
+    it('handles OPTIONS preflight with 200 OK and strict allowlisted CORS headers', async () => {
+      const req: any = {
+        method: 'OPTIONS',
+        headers: { origin: 'https://pomofocus-workspace.vercel.app' }
+      };
       const res = createMockResponse();
 
       await createOrderHandler(req, res);
 
       expect(res.statusCode).toBe(200);
-      expect(res.headers['access-control-allow-origin']).toBe('*');
+      expect(res.headers['access-control-allow-origin']).toBe('https://pomofocus-workspace.vercel.app');
+      expect(res.headers['vary']).toBe('Origin');
       expect(res.headers['access-control-allow-methods']).toContain('POST');
     });
 
+    it('rejects missing Bearer JWT or mismatched userId with 401/403', async () => {
+      const res401 = createMockResponse();
+      await createOrderHandler(
+        {
+          method: 'POST',
+          headers: {},
+          body: { userId: 'e61e687b-a19d-7db0-6644-8e50bdf7dd16', amount: 50000 }
+        },
+        res401
+      );
+      expect(res401.statusCode).toBe(401);
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 'other-user-uuid', email: 'other@pomofocus.vn', app_metadata: {} })
+      } as any);
+      const res403 = createMockResponse();
+      await createOrderHandler(
+        {
+          method: 'POST',
+          headers: { authorization: 'Bearer other-jwt' },
+          body: { userId: 'e61e687b-a19d-7db0-6644-8e50bdf7dd16', amount: 50000 }
+        },
+        res403
+      );
+      expect(res403.statusCode).toBe(403);
+    });
+
     it('accepts valid authenticated userId and returns orderCode & VietQR URL', async () => {
-      // Mock fetch so RPC succeeds
+      // Mock fetch so auth and RPC succeed
       const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'e61e687b-a19d-7db0-6644-8e50bdf7dd16', email: 'user@pomofocus.vn', app_metadata: {} })
+          };
+        }
         if (url.includes('/rest/v1/rpc/get_or_create_payment_order')) {
           return {
             ok: true,
@@ -198,6 +236,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
 
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         body: {
           userId: 'e61e687b-a19d-7db0-6644-8e50bdf7dd16',
           amount: 50000,
@@ -230,6 +269,12 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       let capturedBody: any = null;
 
       const fetchMock = vi.fn().mockImplementation(async (url: string, opts?: any) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'auth-user-uuid-888', email: 'student@study.edu', app_metadata: {} })
+          };
+        }
         if (url.includes('/rest/v1/rpc/get_or_create_payment_order')) {
           capturedHeaders = opts?.headers;
           capturedBody = JSON.parse(opts?.body || '{}');
@@ -244,6 +289,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
 
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         body: {
           userId: 'auth-user-uuid-888',
           amount: 20000,
@@ -273,6 +319,12 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       const restCalls: any[] = [];
 
       const fetchMock = vi.fn().mockImplementation(async (url: string, opts?: any) => {
+        if (url.includes('/auth/v1/user')) {
+          return {
+            ok: true,
+            json: async () => ({ id: 'auth-user-uuid-999', email: 'u999@test.com', app_metadata: {} })
+          };
+        }
         // RPC fails (e.g. 404 not found on older db schema)
         if (url.includes('/rest/v1/rpc/get_or_create_payment_order')) {
           return { ok: false, status: 404, text: async () => 'RPC not found' };
@@ -293,6 +345,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
 
       const req: any = {
         method: 'POST',
+        headers: { authorization: 'Bearer valid-user-jwt' },
         body: {
           userId: 'auth-user-uuid-999',
           amount: 10000
@@ -345,12 +398,16 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       const futureDate = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'owner-u1', email: 'o@test.com', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.PF9K2A8')) {
           return {
             ok: true,
             json: async () => [
               {
                 order_code: 'PF9K2A8',
+                user_id: 'owner-u1',
                 amount: 50000,
                 credits_to_add: 500,
                 status: 'pending',
@@ -363,7 +420,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
         return { ok: false, json: async () => ({}) };
       });
 
-      const req: any = { query: { orderCode: 'PF9K2A8' } };
+      const req: any = { headers: { authorization: 'Bearer owner-jwt' }, query: { orderCode: 'PF9K2A8' } };
       const res = createMockResponse();
 
       await checkStatusHandler(req, res);
@@ -380,12 +437,16 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       const pastDate = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'owner-u1', email: 'o@test.com', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.PFEXPIRED')) {
           return {
             ok: true,
             json: async () => [
               {
                 order_code: 'PFEXPIRED',
+                user_id: 'owner-u1',
                 amount: 10000,
                 credits_to_add: 100,
                 status: 'pending',
@@ -398,7 +459,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
         return { ok: false, json: async () => ({}) };
       });
 
-      const req: any = { query: { orderCode: 'PFEXPIRED' } };
+      const req: any = { headers: { authorization: 'Bearer owner-jwt' }, query: { orderCode: 'PFEXPIRED' } };
       const res = createMockResponse();
 
       await checkStatusHandler(req, res);
@@ -413,12 +474,16 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       const completedTime = new Date().toISOString();
 
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'owner-u1', email: 'o@test.com', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?order_code=eq.PFPAID1')) {
           return {
             ok: true,
             json: async () => [
               {
                 order_code: 'PFPAID1',
+                user_id: 'owner-u1',
                 amount: 100000,
                 credits_to_add: 1000,
                 status: 'completed',
@@ -431,7 +496,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
         return { ok: false, json: async () => ({}) };
       });
 
-      const req: any = { query: { orderCode: 'PFPAID1' } };
+      const req: any = { headers: { authorization: 'Bearer owner-jwt' }, query: { orderCode: 'PFPAID1' } };
       const res = createMockResponse();
 
       await checkStatusHandler(req, res);
@@ -444,6 +509,9 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
 
     it('falls back to payment_transactions for PRO / MoMo orders', async () => {
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'owner-u1', email: 'o@test.com', app_metadata: {} }) };
+        }
         // Not in payment_orders
         if (url.includes('/payment_orders?order_code=eq.POMO_123456')) {
           return { ok: true, json: async () => [] };
@@ -455,6 +523,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
             json: async () => [
               {
                 order_id: 'POMO_123456',
+                user_id: 'owner-u1',
                 amount: 59000,
                 status: 'completed',
                 plan_type: 'monthly',
@@ -466,7 +535,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
         return { ok: false, json: async () => ({}) };
       });
 
-      const req: any = { query: { orderCode: 'POMO_123456' } };
+      const req: any = { headers: { authorization: 'Bearer owner-jwt' }, query: { orderCode: 'POMO_123456' } };
       const res = createMockResponse();
 
       await checkStatusHandler(req, res);
@@ -478,11 +547,14 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
     });
 
     it('returns isPaid = false and order = null when order does not exist in any table', async () => {
-      global.fetch = vi.fn().mockImplementation(async () => {
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'owner-u1', email: 'o@test.com', app_metadata: {} }) };
+        }
         return { ok: true, json: async () => [] };
       });
 
-      const req: any = { query: { orderCode: 'PFNONEXIST' } };
+      const req: any = { headers: { authorization: 'Bearer owner-jwt' }, query: { orderCode: 'PFNONEXIST' } };
       const res = createMockResponse();
 
       await checkStatusHandler(req, res);
@@ -492,8 +564,11 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       expect(res.body.order).toBeNull();
     });
 
-    it('queries order history for authenticated user but ignores guest users', async () => {
+    it('queries order history for authenticated user and rejects unauthenticated guest queries with 401', async () => {
       const historyMock = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'valid_user_uuid', email: 'v@test.com', app_metadata: {} }) };
+        }
         if (url.includes('/payment_orders?user_id=eq.valid_user_uuid')) {
           return {
             ok: true,
@@ -514,7 +589,7 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       global.fetch = historyMock;
 
       // 1. Authenticated user with history=true
-      const reqAuth: any = { query: { userId: 'valid_user_uuid', history: 'true' } };
+      const reqAuth: any = { headers: { authorization: 'Bearer valid-jwt' }, query: { userId: 'valid_user_uuid', history: 'true' } };
       const resAuth = createMockResponse();
       await checkStatusHandler(reqAuth, resAuth);
 
@@ -523,12 +598,13 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
       expect(resAuth.body.recentOrders.length).toBe(1);
       expect(resAuth.body.recentOrders[0].orderCode).toBe('PFHIST1');
 
-      // 2. Guest user with history=true -> should NOT query user history
+      // 2. Unauthenticated guest with history=true -> rejected with 401 and never queries DB
       historyMock.mockClear();
-      const reqGuest: any = { query: { userId: 'guest', history: 'true' } };
+      const reqGuest: any = { headers: {}, query: { userId: 'guest', history: 'true' } };
       const resGuest = createMockResponse();
       await checkStatusHandler(reqGuest, resGuest);
 
+      expect(resGuest.statusCode).toBe(401);
       const guestHistoryCalls = historyMock.mock.calls.filter((c: any[]) =>
         String(c[0]).includes('user_id=eq.guest')
       );
@@ -538,11 +614,14 @@ describe('Milestone M0: Payment Orders RLS Security & Serverless Verification', 
     it('uses SUPABASE_SERVICE_ROLE_KEY in query headers to bypass restrictive anon RLS', async () => {
       let capturedHeaders: any = null;
       global.fetch = vi.fn().mockImplementation(async (url: string, opts?: any) => {
+        if (url.includes('/auth/v1/user')) {
+          return { ok: true, json: async () => ({ id: 'owner-u1', email: 'o@test.com', app_metadata: {} }) };
+        }
         capturedHeaders = opts?.headers;
         return { ok: true, json: async () => [] };
       });
 
-      const req: any = { query: { orderCode: 'PFSECURE1' } };
+      const req: any = { headers: { authorization: 'Bearer owner-jwt' }, query: { orderCode: 'PFSECURE1' } };
       const res = createMockResponse();
 
       await checkStatusHandler(req, res);

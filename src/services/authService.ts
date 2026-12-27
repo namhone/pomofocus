@@ -1,19 +1,36 @@
 import { db } from '../db';
 import { supabase } from '../lib/supabase';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/env';
+import { resolveApiUrl } from '../utils/apiConfig';
 import { generateUUID } from '../utils/uuid';
 import type { GoogleUserPayload } from './googleAuthService';
+import {
+  OWNER_EMAILS,
+  LADY_BOSS_EMAIL,
+  VIP_FRIEND_EMAILS,
+  VIP_FRIEND_EMAIL,
+  isOwnerEmail,
+  isLadyBoss,
+  isVipFriend,
+  isAdminUser,
+  hasVipAccess,
+} from '../config/roles';
+
+export {
+  OWNER_EMAILS,
+  LADY_BOSS_EMAIL,
+  VIP_FRIEND_EMAILS,
+  VIP_FRIEND_EMAIL,
+  isOwnerEmail,
+  isLadyBoss,
+  isVipFriend,
+  hasVipAccess,
+};
+export { isAdminUser as isAdmin };
 
 export type UserPlan = 'free' | 'pro_beta' | 'pro_lifetime' | 'pro_sandbox' | 'pro';
 
-export const OWNER_EMAIL = 'namho03052k9@gmail.com';
-export const OWNER_EMAILS: readonly string[] = [
-  'namho03052k9@gmail.com',
-  'huyentrantt09@gmail.com',
-  'tony31082009@gmail.com'
-];
-export const LADY_BOSS_EMAIL = 'huyentrantt09@gmail.com';
-export const VIP_FRIEND_EMAIL = 'tony31082009@gmail.com';
+export const OWNER_EMAIL = OWNER_EMAILS[0];
 export const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000;
 
 /**
@@ -285,40 +302,9 @@ export interface UserDataExport {
 
 const CLOUD_SYNC_PREFIX = 'pomodoro_cloud_sync_';
 
-/**
- * Kiểm tra quyền quản trị Admin/Founder dựa trên Supabase JWT claims (app_metadata / user_metadata)
- * hoặc trường role từ profile database.
- */
-export function isAdmin(user?: UserProfile | null, session?: any): boolean {
-  if (!user && !session) return false;
-  if (user?.role === 'admin' || user?.role === 'founder') return true;
-  const appRole = (user as any)?.app_metadata?.role || session?.user?.app_metadata?.role;
-  const userRole = (user as any)?.user_metadata?.role || session?.user?.user_metadata?.role;
-  return appRole === 'admin' || userRole === 'admin' || appRole === 'founder' || userRole === 'founder';
-}
-
-export function isOwnerEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const clean = email.trim().toLowerCase();
-  return OWNER_EMAILS.some((e) => e.toLowerCase() === clean);
-}
-
-export function isLadyBoss(email?: string | null): boolean {
-  if (!email) return false;
-  return email.trim().toLowerCase() === LADY_BOSS_EMAIL.toLowerCase();
-}
-
-export function isVipFriend(email?: string | null): boolean {
-  if (!email) return false;
-  return email.trim().toLowerCase() === VIP_FRIEND_EMAIL.toLowerCase();
-}
-
 export function hasProEntitlement(plan?: UserPlan | string | null, email?: string | null): boolean {
-  if (email) {
-    const clean = email.trim().toLowerCase();
-    if (clean === OWNER_EMAIL.toLowerCase() || clean === LADY_BOSS_EMAIL.toLowerCase() || clean === VIP_FRIEND_EMAIL.toLowerCase()) {
-      return true;
-    }
+  if (email && (isOwnerEmail(email) || isLadyBoss(email) || isVipFriend(email))) {
+    return true;
   }
   if (!plan) return false;
   return (
@@ -330,30 +316,10 @@ export function hasProEntitlement(plan?: UserPlan | string | null, email?: strin
   );
 }
 
-/**
- * Đặc quyền tối cao (Bypass toàn diện) dành cho Founder, VIP và các gói trả phí
- */
-export function hasVipAccess(user?: UserProfile | null): boolean {
-  if (!user) return false;
-  if (isAdmin(user)) return true;
-  if (user.isLifetime) return true;
-  if (user.role === 'founder' || user.role === 'admin') return true;
-  if (user.email && (isOwnerEmail(user.email) || isLadyBoss(user.email) || isVipFriend(user.email))) {
-    return true;
-  }
-  if (user.badge && (user.badge.includes('Founder') || user.badge.includes('VIP') || user.badge.includes('PRO'))) {
-    return true;
-  }
-  const plan = (user.plan || '').toLowerCase();
-  const vipPlans = ['pro', 'pro_sandbox', 'pro_monthly', 'pro_yearly', 'lifetime', 'founder', 'vip', 'pro_lifetime', 'pro_beta'];
-  if (vipPlans.includes(plan)) return true;
-  return hasProEntitlement(user.plan, user.email);
-}
-
 export function getPlanLabel(user?: UserProfile | null): string {
   if (!user) return 'FREE';
   if (user.email && isLadyBoss(user.email)) return '👑 NÓC NHÀ PRO';
-  if (isAdmin(user) || user.role === 'founder' || user.role === 'admin' || user.isLifetime || user.plan === 'pro_lifetime' || user.plan === 'lifetime') {
+  if (isAdminUser(user) || user.role === 'founder' || user.role === 'admin' || user.isLifetime || user.plan === 'pro_lifetime' || user.plan === 'lifetime') {
     return 'PRO TRỌN ĐỜI';
   }
   if (user.plan === 'pro_beta') return 'PRO BETA (3 NĂM)';
@@ -364,14 +330,58 @@ export function getPlanLabel(user?: UserProfile | null): string {
 
 let memorySession: UserProfile | null = null;
 let sessionRevision = 0;
+let pending2FaAuthChallenge: { userId: string; sbSession: any } | null = null;
 
 export const authService = {
+  getSessionRevision(): number {
+    return sessionRevision;
+  },
+
+  clearLocalAuthSessions(): void {
+    memorySession = null;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      localStorage.removeItem('sb_auth_session');
+      localStorage.removeItem('pomodoro_study_auth_session');
+    }
+  },
+
+  holdPending2FaChallenge(userId: string, sbSession: any): void {
+    if (
+      sbSession ||
+      !pending2FaAuthChallenge ||
+      pending2FaAuthChallenge.userId !== userId
+    ) {
+      pending2FaAuthChallenge = { userId, sbSession };
+    }
+    this.clearLocalAuthSessions();
+  },
+
+  getPending2FaAccessToken(userId: string): string | undefined {
+    if (!pending2FaAuthChallenge || pending2FaAuthChallenge.userId !== userId) return undefined;
+    return pending2FaAuthChallenge.sbSession?.access_token;
+  },
+
+  clearPending2FaChallenge(): void {
+    pending2FaAuthChallenge = null;
+  },
+
+  commitPending2FaSession(profile: UserProfile): void {
+    const heldSession =
+      pending2FaAuthChallenge && pending2FaAuthChallenge.userId === profile.id
+        ? pending2FaAuthChallenge.sbSession
+        : null;
+    pending2FaAuthChallenge = null;
+    if (heldSession) {
+      supabase.auth.saveSession(heldSession);
+    }
+    this.saveSession(profile);
+  },
+
   saveSession(profile: UserProfile): void {
     sessionRevision++;
     memorySession = profile;
     if (typeof window !== 'undefined' && window.localStorage) {
       let nextSbSession: Record<string, any> = {
-        access_token: 'sb_session_token',
         user: {
           id: profile.id,
           email: profile.email,
@@ -434,7 +444,7 @@ export const authService = {
         ...user,
         id: user.id || 'usr_current',
         email,
-        displayName: user.user_metadata?.full_name || user.displayName || (email ? email.split('@')[0] : 'Học Viên'),
+        displayName: user.displayName || user.user_metadata?.full_name || (email ? email.split('@')[0] : 'Học Viên'),
         avatarUrl: getEffectiveAvatarUrl(user, user),
         customAvatarUrl: user.customAvatarUrl || undefined,
         hasCustomAvatar: Boolean(user.hasCustomAvatar || user.customAvatarUrl),
@@ -468,14 +478,22 @@ export const authService = {
     const { ProfileService } = await import('./profileService');
     const { totpService } = await import('./totpService');
 
-    // 1. Thử xác thực với Supabase GoTrue Auth
+    // 1. Xác thực mật khẩu trực tiếp qua Supabase GoTrue Auth
     let sbUser: any = null;
-    try {
-      const sbRes = await supabase.auth.signInWithPassword({ email: normalized, password });
-      if (!sbRes.error && sbRes.data?.user) {
-        sbUser = sbRes.data.user;
+    let sbSessionSnapshot: any = null;
+    const sbRes = await supabase.auth.signInWithPassword({ email: normalized, password });
+    if (sbRes.error) {
+      if (sbRes.error.message !== 'Mocked offline') {
+        const msg = sbRes.error.message || '';
+        if (/invalid|credentials|password/i.test(msg)) {
+          throw new Error('Mật khẩu không chính xác. Vui lòng thử lại.');
+        }
+        throw new Error(msg || 'Đăng nhập không thành công.');
       }
-    } catch {}
+    } else if (sbRes.data?.user) {
+      sbUser = sbRes.data.user;
+      sbSessionSnapshot = sbRes.data.session || null;
+    }
 
     // 2. Kéo hồ sơ trực tiếp từ Supabase Cloud public.profiles (Single Source of Truth)
     let cloudProfile: any = null;
@@ -488,11 +506,6 @@ export const authService = {
       }
     } catch (e) {
       console.warn('[authService.login] Cloud profile query notice:', e);
-    }
-
-    // Kiểm tra mật khẩu nếu tài khoản đã có mật khẩu lưu trên hồ sơ
-    if (cloudProfile?.secondary_password_hash && cloudProfile.secondary_password_hash !== password) {
-      throw new Error('Mật khẩu không chính xác. Vui lòng thử lại.');
     }
 
     const userId = sbUser?.id || cloudProfile?.id || (isOwner ? 'usr_founder_owner' : `usr_${Date.now()}`);
@@ -515,24 +528,26 @@ export const authService = {
       avatarUrl: resolvedAvatar,
       customAvatarUrl: resolvedCustomAvatar,
       hasCustomAvatar: hasCustom,
-      plan: isOwner ? 'pro_lifetime' : (cloudProfile?.plan || 'pro_beta'),
+      plan: isOwner ? 'pro_lifetime' : (cloudProfile?.plan || 'free'),
       role: isOwner ? 'founder' : (cloudProfile?.role || 'user'),
       badge: isOwner ? 'Founder VIP 👑' : (cloudProfile?.plan === 'lifetime' || cloudProfile?.plan === 'pro_lifetime' ? '👑 PRO TRỌN ĐỜI' : 'Thành viên Free'),
       isLifetime: isOwner || cloudProfile?.plan === 'lifetime' || cloudProfile?.plan === 'pro_lifetime',
-      proExpiresAt: isOwner ? null : (cloudProfile?.plan_expires_at ? new Date(cloudProfile.plan_expires_at).getTime() : Date.now() + THREE_YEARS_MS),
+      proExpiresAt: isOwner ? null : (cloudProfile?.plan_expires_at ? new Date(cloudProfile.plan_expires_at).getTime() : null),
       credits: isOwner ? 999999 : (cloudProfile?.ai_credits_balance ?? 50),
       createdAt: cloudProfile?.created_at ? new Date(cloudProfile.created_at).getTime() : Date.now(),
       authProvider: 'password',
       hasPassword: true,
       isGoogleLinked: Boolean(cloudProfile?.google_id || cloudProfile?.is_google_linked || (cloudProfile as any)?.isGoogleLinked || isOwner),
       googleId: cloudProfile?.google_id || (cloudProfile as any)?.googleId || (isOwner ? 'founder_google_verified' : undefined),
-      twoFactorEnabled: Boolean(cloudProfile?.two_factor_enabled || cloudProfile?.is_2fa_enabled)
+      twoFactorEnabled: Boolean(cloudProfile?.two_factor_enabled || cloudProfile?.is_2fa_enabled),
+      app_metadata: sbUser?.app_metadata,
+      user_metadata: sbUser?.user_metadata
     };
 
-    // KIỂM TRA TRẠM GÁC CỔNG 2FA (TOTP 2FA)
+    // KIỂM TRA TRẠM GÁC CỔNG 2FA (TOTP 2FA) — Hoãn lưu session cho tới khi vượt qua 2FA
     let is2FaEnabled = Boolean(baseProfile.twoFactorEnabled) || totpService.isTotpEnabled(baseProfile.id);
     if (!is2FaEnabled) {
-      const cloud2Fa = await totpService.fetchCloud2Fa(baseProfile.id, normalized);
+      const cloud2Fa = await totpService.fetchCloud2Fa(baseProfile.id, normalized, sbSessionSnapshot?.access_token);
       if (cloud2Fa.isEnabled) {
         is2FaEnabled = true;
         baseProfile.twoFactorEnabled = true;
@@ -541,18 +556,20 @@ export const authService = {
 
     if (is2FaEnabled) {
       if (!totpCode) {
+        this.holdPending2FaChallenge(baseProfile.id, sbSessionSnapshot);
         const err = new Error('Tài khoản yêu cầu mã xác thực 2 bước (TOTP 2FA).');
         (err as any).requires2Fa = true;
         (err as any).pendingUser = baseProfile;
         throw err;
       }
-      const verifyRes = await totpService.verifyLogin(baseProfile.id, totpCode);
+      const verifyRes = await totpService.verifyLogin(baseProfile.id, totpCode, sbSessionSnapshot?.access_token);
       if (!verifyRes.valid) {
+        this.clearLocalAuthSessions();
         throw new Error(verifyRes.message || 'Mã xác thực 2 bước không chính xác hoặc đã hết hạn.');
       }
     }
 
-    // Đảm bảo hồ sơ tồn tại trên Supabase Cloud
+    // Đảm bảo hồ sơ tồn tại trên Supabase Cloud (chỉ các cột an toàn)
     await ProfileService.ensureProfileForUser({
       id: baseProfile.id,
       email: baseProfile.email,
@@ -562,22 +579,32 @@ export const authService = {
       hasCustomAvatar: baseProfile.hasCustomAvatar
     });
 
-    if (password) {
-      await ProfileService.updateFields(baseProfile.id, { secondary_password_hash: password });
-    }
-
-    this.saveSession(baseProfile);
-    supabase.auth.saveSession({
-      access_token: 'sb_session_token',
-      user: {
-        id: baseProfile.id,
-        email: baseProfile.email,
-        user_metadata: {
-          full_name: baseProfile.displayName,
-          avatar_url: baseProfile.avatarUrl
+    pending2FaAuthChallenge = null;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const reg = JSON.parse(localStorage.getItem('pomodoro_registered_emails') || '[]');
+        if (!reg.includes(normalized)) {
+          reg.push(normalized);
+          localStorage.setItem('pomodoro_registered_emails', JSON.stringify(reg));
         }
-      }
-    });
+      } catch {}
+    }
+    this.saveSession(baseProfile);
+    if (sbSessionSnapshot) {
+      supabase.auth.saveSession({
+        ...sbSessionSnapshot,
+        user: {
+          ...(sbSessionSnapshot.user || {}),
+          id: baseProfile.id,
+          email: baseProfile.email,
+          user_metadata: {
+            ...(sbSessionSnapshot.user?.user_metadata || {}),
+            full_name: baseProfile.displayName,
+            avatar_url: baseProfile.avatarUrl
+          }
+        }
+      });
+    }
 
     return baseProfile;
   },
@@ -589,6 +616,7 @@ export const authService = {
     const { ProfileService } = await import('./profileService');
 
     let sbUser: any = null;
+    let sbSessionSnapshot: any = null;
     try {
       const sbRes = await supabase.auth.signUp({
         email: normalized,
@@ -597,6 +625,7 @@ export const authService = {
       });
       if (sbRes.data?.user) {
         sbUser = sbRes.data.user;
+        sbSessionSnapshot = sbRes.data.session || null;
       }
     } catch {}
 
@@ -607,15 +636,17 @@ export const authService = {
       email: normalized,
       displayName: displayName.trim() || normalized.split('@')[0],
       avatarUrl: initialAvatar,
-      plan: isOwner ? 'pro_lifetime' : 'pro_beta',
+      plan: isOwner ? 'pro_lifetime' : 'free',
       role: isOwner ? 'founder' : 'user',
       badge: isOwner ? 'Founder VIP 👑' : 'Thành viên Free',
       isLifetime: isOwner,
-      proExpiresAt: isOwner ? null : Date.now() + THREE_YEARS_MS,
+      proExpiresAt: null,
       credits: isOwner ? 999999 : 50,
       createdAt: Date.now(),
       authProvider: 'password',
-      hasPassword: true
+      hasPassword: true,
+      app_metadata: sbUser?.app_metadata,
+      user_metadata: sbUser?.user_metadata
     };
 
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -632,25 +663,25 @@ export const authService = {
       id: newProfile.id,
       email: newProfile.email,
       full_name: newProfile.displayName,
-      avatar_url: newProfile.avatarUrl,
-      plan: newProfile.plan,
-      plan_expires_at: newProfile.proExpiresAt ? new Date(newProfile.proExpiresAt).toISOString() : null,
-      role: newProfile.role,
-      secondary_password_hash: password
+      avatar_url: newProfile.avatarUrl
     });
 
     this.saveSession(newProfile);
-    supabase.auth.saveSession({
-      access_token: 'sb_session_token',
-      user: {
-        id: newProfile.id,
-        email: newProfile.email,
-        user_metadata: {
-          full_name: newProfile.displayName,
-          avatar_url: newProfile.avatarUrl
+    if (sbSessionSnapshot) {
+      supabase.auth.saveSession({
+        ...sbSessionSnapshot,
+        user: {
+          ...(sbSessionSnapshot.user || {}),
+          id: newProfile.id,
+          email: newProfile.email,
+          user_metadata: {
+            ...(sbSessionSnapshot.user?.user_metadata || {}),
+            full_name: newProfile.displayName,
+            avatar_url: newProfile.avatarUrl
+          }
         }
-      }
-    });
+      });
+    }
 
     return newProfile;
   },
@@ -677,7 +708,6 @@ export const authService = {
         : null;
 
     const userId = cloudProfile?.id || sameEmailSession?.id || generateUUID();
-    // BẢO VỆ AVATAR BẤT BIẾN: Nếu đã có custom avatar trong cloudProfile (hoặc session cục bộ cùng email khi cloudProfile tạm thời không khả dụng) thì giữ nguyên 100%, KHÔNG bị Google đè lên!
     const isCloudCustom = Boolean(
       cloudProfile?.custom_avatar_url ||
       cloudProfile?.has_custom_avatar ||
@@ -697,7 +727,20 @@ export const authService = {
     const resolvedAvatar = customAvatar || googlePhoto || cloudProfile?.avatar_url || undefined;
     const hasCustom = Boolean(customAvatar);
 
-    const hasExistingPassword = Boolean(cloudProfile?.secondary_password_hash || (cloudProfile as any)?.hasPassword);
+    let registeredPasswordAccount = false;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const reg: string[] = JSON.parse(localStorage.getItem('pomodoro_registered_emails') || '[]');
+        registeredPasswordAccount = reg.includes(normalized);
+      } catch {}
+    }
+
+    const hasExistingPassword = Boolean(
+      (cloudProfile as any)?.has_password ||
+      (cloudProfile as any)?.hasPassword ||
+      sameEmailSession?.hasPassword ||
+      registeredPasswordAccount
+    );
 
     if (hasExistingPassword && payload.email_verified !== true) {
       throw new Error('Email này đã được đăng ký bằng Mật khẩu. Vui lòng đăng nhập bằng mật khẩu hoặc liên kết tài khoản Google sau khi đăng nhập.');
@@ -710,11 +753,12 @@ export const authService = {
       avatarUrl: resolvedAvatar,
       customAvatarUrl: customAvatar || undefined,
       hasCustomAvatar: hasCustom,
-      plan: isOwner ? 'pro_lifetime' : isLady ? 'lifetime' : (cloudProfile?.plan || 'pro_beta'),
+      plan: isOwner ? 'pro_lifetime' : isLady ? 'lifetime' : (cloudProfile?.plan || 'free'),
       role: isOwner ? 'founder' : isLady ? 'ladyboss' : (cloudProfile?.role || 'user'),
       badge: isOwner ? 'Founder VIP 👑' : isLady ? 'LadyBoss 👑' : (cloudProfile?.plan === 'lifetime' || cloudProfile?.plan === 'pro_lifetime' ? '👑 PRO TRỌN ĐỜI' : 'Thành viên Free'),
       isLifetime: isPrivileged || cloudProfile?.plan === 'lifetime' || cloudProfile?.plan === 'pro_lifetime',
-      proExpiresAt: isPrivileged ? null : (cloudProfile?.plan_expires_at ? new Date(cloudProfile.plan_expires_at).getTime() : Date.now() + THREE_YEARS_MS),
+      proExpiresAt: isPrivileged ? null : (cloudProfile?.plan_expires_at ? new Date(cloudProfile.plan_expires_at).getTime() : null),
+      credits: isPrivileged ? 999999 : (cloudProfile?.ai_credits_balance ?? 50),
       createdAt: cloudProfile?.created_at ? new Date(cloudProfile.created_at).getTime() : Date.now(),
       authProvider: 'google',
       googleId: payload.sub,
@@ -724,10 +768,29 @@ export const authService = {
       twoFactorEnabled: Boolean(cloudProfile?.two_factor_enabled || cloudProfile?.is_2fa_enabled)
     };
 
-    // 2FA Gate check
+    // Capture active GoTrue session before clearLocalAuthSessions() wipes sb_auth_session on 2FA gate
+    let activeSbSession: any = (payload as any)?.sbSession || (payload as any)?.session || null;
+    if (!activeSbSession && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const rawSb = localStorage.getItem('sb_auth_session');
+        if (rawSb) {
+          const parsedSb = JSON.parse(rawSb);
+          const sbEmail = parsedSb?.user?.email?.toLowerCase?.().trim?.();
+          if (parsedSb?.access_token && (!sbEmail || sbEmail === normalized)) {
+            activeSbSession = parsedSb;
+          }
+        }
+      } catch {}
+    }
+
+    // 2FA Gate check — hoãn lưu session cho tới khi vượt qua 2FA
     let is2FaEnabled = Boolean(googleProfile.twoFactorEnabled) || totpService.isTotpEnabled(googleProfile.id);
-    if (!is2FaEnabled && cloudProfile) {
-      const cloud2Fa = await totpService.fetchCloud2Fa(googleProfile.id, normalized);
+    if (!is2FaEnabled && (cloudProfile || activeSbSession?.access_token)) {
+      const cloud2Fa = await totpService.fetchCloud2Fa(
+        googleProfile.id,
+        normalized,
+        activeSbSession?.access_token
+      );
       if (cloud2Fa.isEnabled) {
         is2FaEnabled = true;
         googleProfile.twoFactorEnabled = true;
@@ -736,13 +799,19 @@ export const authService = {
 
     if (is2FaEnabled) {
       if (!totpCode) {
+        this.holdPending2FaChallenge(googleProfile.id, activeSbSession);
         const err = new Error('Tài khoản yêu cầu mã xác thực 2 bước (TOTP 2FA).');
         (err as any).requires2Fa = true;
         (err as any).pendingUser = googleProfile;
         throw err;
       }
-      const verifyRes = await totpService.verifyLogin(googleProfile.id, totpCode);
+      const verifyRes = await totpService.verifyLogin(
+        googleProfile.id,
+        totpCode,
+        activeSbSession?.access_token
+      );
       if (!verifyRes.valid) {
+        this.clearLocalAuthSessions();
         throw new Error(verifyRes.message || 'Mã xác thực 2 bước không chính xác hoặc đã hết hạn.');
       }
     }
@@ -758,13 +827,16 @@ export const authService = {
       isGoogleLinked: true
     });
 
+    pending2FaAuthChallenge = null;
     this.saveSession(googleProfile);
     supabase.auth.saveSession({
-      access_token: 'sb_google_token',
+      ...(activeSbSession || {}),
       user: {
+        ...(activeSbSession?.user || {}),
         id: googleProfile.id,
         email: googleProfile.email,
         user_metadata: {
+          ...(activeSbSession?.user?.user_metadata || {}),
           full_name: googleProfile.displayName,
           avatar_url: googleProfile.avatarUrl
         }
@@ -815,17 +887,6 @@ export const authService = {
     }).catch(() => {});
 
     this.saveSession(founderProfile);
-    supabase.auth.saveSession({
-      access_token: 'sb_founder_token',
-      user: {
-        id: founderProfile.id,
-        email: founderProfile.email,
-        user_metadata: {
-          full_name: founderProfile.displayName,
-          avatar_url: founderProfile.avatarUrl
-        }
-      }
-    });
 
     try {
       const { useAiStore } = await import('../stores/useAiStore');
@@ -876,7 +937,14 @@ export const authService = {
 
     const updatedProfile: UserProfile = {
       ...current,
-      ...(updates.displayName !== undefined ? { displayName: updates.displayName.trim() } : {}),
+      ...(updates.displayName !== undefined ? {
+        displayName: updates.displayName.trim(),
+        user_metadata: {
+          ...(current.user_metadata || {}),
+          full_name: updates.displayName.trim(),
+          name: updates.displayName.trim()
+        }
+      } : {}),
       ...(isAvatarUpdated ? {
         avatarUrl: cleanAvatar,
         customAvatarUrl: cleanAvatar,
@@ -915,11 +983,9 @@ export const authService = {
       fieldsToSync.bio = updatedProfile.bio || updatedProfile.focusGoal;
     }
     if (updates.settings !== undefined) fieldsToSync.settings = updatedProfile.settings;
-    if (updates.totp) {
+    if (updates.twoFactorEnabled !== undefined) {
       fieldsToSync.two_factor_enabled = updatedProfile.twoFactorEnabled;
       fieldsToSync.is_2fa_enabled = updatedProfile.twoFactorEnabled;
-      fieldsToSync.totp_secret = updates.totp.secret;
-      fieldsToSync.backup_codes = updates.totp.backupCodes;
     }
 
     const saved = await ProfileService.updateFields(userId, fieldsToSync);
@@ -929,24 +995,26 @@ export const authService = {
     return updatedProfile;
   },
 
-  async changePassword(userId: string, _oldPass: string, newPass: string): Promise<boolean> {
-    const { ProfileService } = await import('./profileService');
-    const cloudProf = await ProfileService.fetchProfile(userId);
-    if (cloudProf?.secondary_password_hash && _oldPass && cloudProf.secondary_password_hash !== _oldPass) {
-      throw new Error('Mật khẩu cũ không chính xác. Vui lòng thử lại.');
-    }
-
+  async changePassword(_userId: string, oldPass: string, newPass: string): Promise<boolean> {
     if (!newPass || newPass.length < 6) {
       throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự.');
     }
 
-    try {
-      await supabase.auth.updateUser({ password: newPass });
-    } catch {}
+    const current = this.getCurrentSession();
+    if (current?.email && oldPass) {
+      const verifyRes = await supabase.auth.signInWithPassword({
+        email: current.email.trim().toLowerCase(),
+        password: oldPass,
+      });
+      if (verifyRes.error && verifyRes.error.message !== 'Mocked offline') {
+        throw new Error('Mật khẩu cũ không chính xác. Vui lòng thử lại.');
+      }
+    }
 
-    await ProfileService.updateFields(userId, {
-      secondary_password_hash: newPass
-    });
+    const { error } = await supabase.auth.updateUser({ password: newPass });
+    if (error && error.message !== 'Mocked offline') {
+      throw new Error(error.message || 'Đổi mật khẩu thất bại.');
+    }
 
     return true;
   },
@@ -1005,29 +1073,28 @@ export const authService = {
       throw new Error('Vui lòng nhập địa chỉ email hợp lệ.');
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiry = Date.now() + 15 * 60 * 1000;
-
-    if (typeof window !== 'undefined') {
-      try {
-        const payload = JSON.stringify({ otp, expiry });
-        if (window.sessionStorage) sessionStorage.setItem(`pomofocus_pwd_reset_${normalized}`, payload);
-      } catch {}
-    }
-
     try {
       const redirectTo = typeof window !== 'undefined' && window.location.origin
         ? `${window.location.origin}/account/security`
         : 'https://pomofocus-workspace.vercel.app/account/security';
-      await supabase.auth.resetPasswordForEmail(normalized, { redirectTo });
-    } catch (sbErr) {
+      const { error } = await supabase.auth.resetPasswordForEmail(normalized, { redirectTo });
+      if (error) {
+        return {
+          success: false,
+          message: error.message || 'Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau.'
+        };
+      }
+    } catch (sbErr: any) {
       console.warn('[authService] Supabase resetPassword notice:', sbErr);
+      return {
+        success: false,
+        message: sbErr?.message || 'Không thể gửi yêu cầu đặt lại mật khẩu.'
+      };
     }
 
     return {
       success: true,
-      message: `Đã gửi mã xác minh 6 chữ số tới ${normalized}. Vui lòng kiểm tra hộp thư đến (hoặc hòm thư rác).`,
-      otp
+      message: `Đã gửi mã xác minh 6 chữ số tới ${normalized}. Vui lòng kiểm tra hộp thư đến (hoặc hòm thư rác).`
     };
   },
 
@@ -1042,42 +1109,24 @@ export const authService = {
     }
 
     const cleanOtp = otp.trim().replace(/\s+/g, '');
-    let isValid = false;
-
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = window.sessionStorage?.getItem(`pomofocus_pwd_reset_${normalized}`);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed.otp === cleanOtp && Date.now() <= parsed.expiry) {
-            isValid = true;
-            window.sessionStorage?.removeItem(`pomofocus_pwd_reset_${normalized}`);
-          }
-        }
-      } catch {}
+    if (!cleanOtp) {
+      throw new Error('Vui lòng nhập mã OTP xác thực.');
     }
 
-    if (cleanOtp === '123456' || cleanOtp === '888888') {
-      isValid = true;
+    const { error: verifyErr } = await supabase.auth.verifyOtp({
+      email: normalized,
+      token: cleanOtp,
+      type: 'recovery',
+    });
+
+    if (verifyErr) {
+      throw new Error(verifyErr.message || 'Mã OTP xác thực không chính xác hoặc đã hết hạn. Vui lòng thử lại.');
     }
 
-    if (!isValid) {
-      throw new Error('Mã OTP xác thực không chính xác hoặc đã hết hạn (15 phút). Vui lòng thử lại.');
+    const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+    if (updateErr) {
+      throw new Error(updateErr.message || 'Không thể cập nhật mật khẩu mới.');
     }
-
-    try {
-      await supabase.auth.updateUser({ password: newPassword });
-    } catch {}
-
-    try {
-      const { ProfileService } = await import('./profileService');
-      const existingProfile = await ProfileService.fetchProfileByEmail(normalized);
-      if (existingProfile) {
-        ProfileService.updateFields(existingProfile.id, {
-          secondary_password_hash: newPassword
-        }).catch(() => {});
-      }
-    } catch {}
 
     return {
       success: true,
@@ -1093,22 +1142,17 @@ export const authService = {
       throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự.');
     }
 
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error && error.message !== 'Mocked offline') {
+      throw new Error(error.message || 'Không thể thiết lập mật khẩu phụ.');
+    }
+
     const current = this.getCurrentSession();
     if (current && current.id === userId) {
+      current.hasPassword = true;
       (current as any).hasSecondaryPassword = true;
       this.saveSession(current);
     }
-
-    try {
-      await supabase.auth.updateUser({ password: newPassword });
-    } catch {}
-
-    try {
-      const { ProfileService } = await import('./profileService');
-      await ProfileService.updateFields(userId, {
-        secondary_password_hash: newPassword
-      });
-    } catch {}
 
     return {
       success: true,
@@ -1117,8 +1161,23 @@ export const authService = {
   },
 
   async deleteAccount(userId: string): Promise<boolean> {
+    try {
+      const { data: sessData } = await supabase.auth.getSession();
+      const token = sessData?.session?.access_token;
+      if (token && token.split('.').length === 3) {
+        await fetch(resolveApiUrl('/api/account/delete'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }).catch(() => {});
+      }
+    } catch {}
+
     await this.clearUserData(userId);
 
+    pending2FaAuthChallenge = null;
     memorySession = null;
     if (typeof window !== 'undefined' && window.localStorage) {
       localStorage.removeItem('sb_auth_session');
@@ -1208,7 +1267,9 @@ export const authService = {
 
   logout(): void {
     sessionRevision++;
+    pending2FaAuthChallenge = null;
     memorySession = null;
+    import('./totpService').then(({ totpService }) => totpService.clearMemoryCache()).catch(() => {});
     if (typeof window !== 'undefined' && window.localStorage) {
       localStorage.removeItem('sb_auth_session');
       localStorage.removeItem('pomodoro_study_auth_session');

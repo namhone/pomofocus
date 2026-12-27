@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useRouter } from '../services/router';
 import { PlatformHeader } from './PlatformHeader';
 import { SharedFooter } from './SharedFooter';
+import { PRICING_PLANS } from '../config/pricing';
 import {
   Clock,
   Volume2,
@@ -17,6 +18,10 @@ export const LandingPage: React.FC = () => {
   const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
+  const monthlyPriceLabel = `${(PRICING_PLANS.monthly.priceVnd / 1000).toFixed(0)}k`;
+  const yearlyPriceLabel = `${(PRICING_PLANS.yearly.priceVnd / 1000).toFixed(0)}k`;
+  const yearlyMonthlyEquivLabel = `${((PRICING_PLANS.yearly.equivalentMonthlyVnd || 39000) / 1000).toFixed(0)}k`;
+
   const faqs = [
     {
       q: 'PomoFocus hoạt động như thế nào?',
@@ -24,11 +29,11 @@ export const LandingPage: React.FC = () => {
     },
     {
       q: 'Dữ liệu cá nhân của tôi được lưu trữ ở đâu?',
-      a: 'Ứng dụng theo triết lý Lưu trữ an toàn: toàn bộ danh sách công việc, ghi chú và lịch sử phiên học được lưu an toàn trực tiếp trên thiết bị của bạn. Bạn có thể sử dụng hoàn toàn ẩn danh mà không cần đăng nhập. Khi đăng ký tài khoản, dữ liệu sẽ được sao lưu an toàn lên đám mây.'
+      a: 'Ứng dụng lưu toàn bộ danh sách công việc, ghi chú và lịch sử phiên học trực tiếp trên thiết bị của bạn để dùng ngoại tuyến. Khi đăng nhập tài khoản, dữ liệu sẽ được đồng bộ an toàn lên đám mây Supabase để truy cập xuyên suốt giữa máy tính và điện thoại.'
     },
     {
-      q: 'Chương trình Demo Beta (Tặng 3 Năm PRO) áp dụng như thế nào?',
-      a: 'Trong giai đoạn Demo Beta hiện tại, hệ thống tuyệt đối không thu tiền thật. Mọi tài khoản mới khi đăng ký (qua Email hoặc Google) đều được hệ thống tự động kích hoạt 3 năm gói PRO hoàn toàn miễn phí.'
+      q: 'Tôi có cần trả phí để sử dụng PomoFocus không?',
+      a: `Không. Mọi tài khoản mới đều bắt đầu miễn phí trọn đời với gói Free (đồng hồ Pomodoro, âm thanh nền chuẩn, ghi chú, 50⚡ AI Credits và phòng học công khai). Nếu cần không gian 4K, phòng họp riêng không giới hạn và nhiều AI Credits hơn, bạn có thể nâng cấp gói PRO (${yearlyMonthlyEquivLabel}/tháng theo năm ${yearlyPriceLabel}/năm hoặc ${monthlyPriceLabel}/tháng) qua VietQR SePay.`
     },
     {
       q: 'Âm thanh có bị ngắt khi tôi ẩn widget hoặc chuyển tab không?',
@@ -356,7 +361,7 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 6. Bảng Giá & Đặc Quyền Demo Beta */}
+      {/* 6. Bảng Giá Minh Bạch */}
       <section className="py-14 sm:py-20 px-4 sm:px-6 max-w-4xl mx-auto border-t border-[#2A303C]">
         <div className="text-center mb-10 sm:mb-12">
           <span className="text-xs font-mono text-[#A1A9B8] block mb-2">
@@ -416,11 +421,11 @@ export const LandingPage: React.FC = () => {
                 Gói chuyên nghiệp
               </div>
               <div className="text-3xl font-bold text-[#ECEFF4] mb-1 tabular-nums flex items-baseline gap-1.5">
-                <span className="whitespace-nowrap">39.000 vnđ</span>
+                <span className="whitespace-nowrap">{(PRICING_PLANS.yearly.equivalentMonthlyVnd || 39000).toLocaleString('vi-VN')} vnđ</span>
                 <span className="text-xs font-normal text-[#A1A9B8]">/ tháng</span>
               </div>
               <div className="text-[11px] font-mono text-[#A1A9B8] mb-4 text-pretty tabular-nums">
-                Thanh toán 468.000&nbsp;vnđ&nbsp;/&nbsp;năm (tiết kiệm 240.000&nbsp;vnđ ~33,9%) hoặc 59.000&nbsp;vnđ&nbsp;/&nbsp;tháng
+                Thanh toán {PRICING_PLANS.yearly.priceVnd.toLocaleString('vi-VN')}&nbsp;vnđ&nbsp;/&nbsp;năm (tiết kiệm ~34%) hoặc {PRICING_PLANS.monthly.priceVnd.toLocaleString('vi-VN')}&nbsp;vnđ&nbsp;/&nbsp;tháng
               </div>
               <p className="text-xs text-[#A1A9B8] mb-6 font-normal text-pretty">
                 Dành cho người học chuyên sâu, ôn thi đại học, chứng chỉ hoặc học nhóm trực&nbsp;tuyến.
@@ -456,20 +461,19 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Demo Beta 3-Year Banner */}
+        {/* Thanh toán minh bạch & Bắt đầu miễn phí */}
         <div className="mt-8 p-5 sm:p-6 rounded-2xl border border-[#2A303C] bg-[#171A21] text-center flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="text-left w-full">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[#ECEFF4] text-xs font-bold mb-1.5">
               <span className="text-balance">
-                Đặc quyền dành cho{' '}
-                <span className="inline-block whitespace-nowrap">Người dùng mới</span>
+                Bắt đầu miễn phí, nâng cấp khi bạn cần
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-[#1D2B44] border border-[#60A5FA]/40 text-[#93C5FD] text-[10px] font-medium whitespace-nowrap shrink-0">
-                Demo Beta
+                VietQR SePay
               </span>
             </div>
             <p className="text-xs text-[#A1A9B8] leading-relaxed text-pretty">
-              Mọi tài khoản tạo mới trong giai đoạn Demo Beta đều được <strong className="text-[#ECEFF4]">tự động kích hoạt 3&nbsp;năm gói PRO miễn&nbsp;phí</strong> (trị giá 1.404.000&nbsp;vnđ). Hệ thống không thu tiền&nbsp;thật.
+              Tài khoản mới khởi tạo với gói <strong className="text-[#ECEFF4]">Free miễn phí + 50⚡ AI Credits</strong>. Thanh toán nâng cấp PRO ({yearlyPriceLabel}/năm • {monthlyPriceLabel}/tháng • 799k trọn đời) được đối soát tự động qua VietQR SePay.
             </p>
           </div>
           <button
@@ -477,7 +481,7 @@ export const LandingPage: React.FC = () => {
             onClick={() => router.navigate('/signup')}
             className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border-[1.5px] border-[#5F697A] bg-transparent hover:bg-[#29303D] text-[#ECEFF4] font-semibold text-xs tracking-wide transition shrink-0 cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
-            Đăng ký nhận 3 năm PRO
+            Tạo tài khoản miễn phí
           </button>
         </div>
       </section>
@@ -526,7 +530,7 @@ export const LandingPage: React.FC = () => {
           Sẵn sàng nâng cao năng suất của bạn?
         </h2>
         <p className="text-xs sm:text-sm text-[#A1A9B8] max-w-xl mx-auto mb-8 text-pretty">
-          Tham gia cùng hàng ngàn học viên rèn luyện thói quen học tập sâu mỗi ngày cùng PomoFocus.
+          Bắt đầu rèn luyện thói quen học tập sâu mỗi ngày với không gian tĩnh lặng trên PomoFocus.
         </p>
         <button
           type="button"

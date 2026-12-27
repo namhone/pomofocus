@@ -25,7 +25,8 @@ import { useAuthStore } from '../../../stores/useAuthStore';
 import { useAiStore } from '../../../stores/useAiStore';
 import { ALARM_CHIMES } from '../../../data/alarmSounds';
 import { ChimeSoundType } from '../../../types/audio';
-import { hasVipAccess, isOwnerEmail } from '../../../services/authService';
+import { hasVipAccess, isOwnerEmail, isAdminUser } from '../../../config/roles';
+import { userSettingsService } from '../../../services/userSettingsService';
 import { UserAvatar } from '../../common/UserAvatar';
 import { soundEffects } from '../../../services/soundEffects';
 
@@ -70,19 +71,42 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
   const planLabel = useAuthStore((s) => s.planLabel);
+  const isAdminStore = useAuthStore((s) => s.isAdmin);
+  const isOwnerStore = useAuthStore((s) => s.isOwner);
 
   // AI Store
   const aiCreditsBalance = useAiStore((s) => s.aiCreditsBalance);
   const openTopupModal = useAiStore((s) => s.openTopupModal);
 
-  // VIP / Owner check
-  const isVip = useMemo(() => {
-    return hasVipAccess(user) || (user?.email ? isOwnerEmail(user.email) : false) || role === 'founder';
-  }, [user, role]);
-
+  // VIP / Owner check (strictly via src/config/roles.ts)
   const isOwner = useMemo(() => {
-    return (user?.email ? isOwnerEmail(user.email) : false) || role === 'founder' || user?.role === 'founder';
-  }, [user, role]);
+    return Boolean(
+      user &&
+        (isOwnerEmail(user.email) ||
+          isAdminStore ||
+          isOwnerStore ||
+          isAdminUser(user) ||
+          role === 'founder')
+    );
+  }, [user, role, isAdminStore, isOwnerStore]);
+
+  const isVip = useMemo(() => {
+    return Boolean(hasVipAccess(user) || isOwner);
+  }, [user, isOwner]);
+
+  const syncSettingsToCloud = (partial?: {
+    volume?: number;
+    pomodoro_custom_times?: {
+      pomodoroMinutes: number;
+      shortBreakMinutes: number;
+      longBreakMinutes: number;
+      roundsBeforeLongBreak: number;
+    };
+  }) => {
+    if (user?.id && user.id !== 'guest') {
+      userSettingsService.saveSettings(user.id, partial).catch(() => {});
+    }
+  };
 
   const creditsBalance = useMemo(() => {
     if (typeof aiCreditsBalance === 'number') return aiCreditsBalance;
@@ -114,6 +138,12 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
         },
       });
     }
+    syncSettingsToCloud({
+      pomodoro_custom_times: {
+        ...useTimerStore.getState().settings,
+        pomodoroMinutes: clamped,
+      },
+    });
   };
 
   const handleShortBreakChange = (val: number) => {
@@ -130,6 +160,12 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
         },
       });
     }
+    syncSettingsToCloud({
+      pomodoro_custom_times: {
+        ...useTimerStore.getState().settings,
+        shortBreakMinutes: clamped,
+      },
+    });
   };
 
   const handleLongBreakChange = (val: number) => {
@@ -146,6 +182,12 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
         },
       });
     }
+    syncSettingsToCloud({
+      pomodoro_custom_times: {
+        ...useTimerStore.getState().settings,
+        longBreakMinutes: clamped,
+      },
+    });
   };
 
   const handleToggleAutoTransition = (checked: boolean) => {
@@ -159,6 +201,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
         },
       });
     }
+    syncSettingsToCloud();
   };
 
   const [isPreviewingChime, setIsPreviewingChime] = useState(false);
@@ -272,7 +315,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
             <span className="text-xs text-zinc-400 whitespace-nowrap">Số dư AI:</span>
             <span className="text-sm font-bold text-zinc-100 tabular-nums font-mono flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 stroke-[1.5] text-zinc-300 inline" />
-              <span>{creditsBalance}</span>
+              <span>{isOwner ? '∞' : creditsBalance}</span>
             </span>
             <button
               type="button"
@@ -427,7 +470,11 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
               min="0"
               max="100"
               value={Math.round(masterVolume * 100)}
-              onChange={(e) => setMasterVolume(Number(e.target.value) / 100)}
+              onChange={(e) => {
+                const nextVol = Number(e.target.value) / 100;
+                setMasterVolume(nextVol);
+                syncSettingsToCloud({ volume: nextVol });
+              }}
               className="w-full accent-zinc-500 bg-zinc-800 rounded-lg h-2 cursor-pointer touch-manipulation"
               aria-label="Âm lượng chính"
             />
@@ -476,6 +523,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
                 setIsPreviewingChime(false);
                 useAudioStore.getState().stopChime();
                 setSelectedChime(e.target.value as ChimeSoundType);
+                syncSettingsToCloud();
               }}
               className="w-full bg-zinc-800/90 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-zinc-200 outline-none focus:border-zinc-400/50 transition-all cursor-pointer"
             >
@@ -517,6 +565,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
             onChange={(checked) => {
               soundEffects.playClick();
               setEcoMode(checked);
+              syncSettingsToCloud();
             }}
           />
         </div>

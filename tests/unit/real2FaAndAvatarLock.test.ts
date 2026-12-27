@@ -70,19 +70,21 @@ describe('Real 2FA Security Gate, Avatar Precedence & Settings Persistence', () 
   });
 
   describe('2. Real 2FA Security Gate (Trạm Gác Cổng TOTP & Backup Codes)', () => {
-    it('Chặn đăng nhập và phát cờ requires2Fa khi tài khoản đã bật 2FA', async () => {
+    it('Chặn đăng nhập và phát cờ requires2Fa khi tài khoản đã bật 2FA (không lưu secret vào localStorage)', async () => {
       // Tạo user và kích hoạt 2FA
       const user = await authService.login('secure.user@example.com', 'secret123');
       const setup = totpService.startSetup(user.email);
       const code = await calculateTotpCode(setup.secret);
 
-      // Kích hoạt 2FA
+      // Kích hoạt 2FA qua RPC
       const enableRes = await totpService.confirmAndEnable(user.id, setup.secret, code, setup.backupCodes);
       expect(enableRes.success).toBe(true);
       expect(totpService.isTotpEnabled(user.id)).toBe(true);
+      expect(localStorage.getItem(`pomofocus_totp_secret_${user.id}`)).toBeNull();
+      expect(localStorage.getItem(`pomofocus_backup_codes_${user.id}`)).toBeNull();
 
       // Đăng xuất (xóa session)
-      localStorage.removeItem('pomodoro_study_auth_session');
+      authService.logout();
 
       // Cố gắng đăng nhập chỉ với Email & Password (chưa có OTP)
       let thrownErr: any = null;
@@ -92,12 +94,13 @@ describe('Real 2FA Security Gate, Avatar Precedence & Settings Persistence', () 
         thrownErr = err;
       }
 
-      // BẮT BUỘC BỊ CHẶN: Có requires2Fa = true, pendingUser và không cấp session
+      // BẮT BUỘC BỊ CHẶN: Có requires2Fa = true, pendingUser và KHÔNG ghi session vào localStorage
       expect(thrownErr).not.toBeNull();
       expect(thrownErr.requires2Fa).toBe(true);
       expect(thrownErr.pendingUser).toBeDefined();
       expect(thrownErr.pendingUser.email).toBe('secure.user@example.com');
       expect(localStorage.getItem('pomodoro_study_auth_session')).toBeNull();
+      expect(localStorage.getItem('sb_auth_session')).toBeNull();
     });
 
     it('Từ chối mã 2FA sai và cho phép đăng nhập thành công khi nhập đúng OTP', async () => {
@@ -107,7 +110,7 @@ describe('Real 2FA Security Gate, Avatar Precedence & Settings Persistence', () 
       await totpService.confirmAndEnable(user.id, setup.secret, validCode, setup.backupCodes);
 
       // Đăng xuất
-      localStorage.removeItem('pomodoro_study_auth_session');
+      authService.logout();
 
       // 1. Thử đăng nhập với mã OTP sai ('000000')
       let wrongCodeErr: any = null;
@@ -119,6 +122,7 @@ describe('Real 2FA Security Gate, Avatar Precedence & Settings Persistence', () 
       expect(wrongCodeErr).not.toBeNull();
       expect(wrongCodeErr.message).toMatch(/không chính xác/);
       expect(localStorage.getItem('pomodoro_study_auth_session')).toBeNull();
+      expect(localStorage.getItem('sb_auth_session')).toBeNull();
 
       // 2. Đăng nhập với mã OTP chuẩn xác
       const successUser = await authService.login('otp.user@example.com', 'secret123', validCode);
@@ -134,7 +138,7 @@ describe('Real 2FA Security Gate, Avatar Precedence & Settings Persistence', () 
       await totpService.confirmAndEnable(user.id, setup.secret, validCode, setup.backupCodes);
 
       // Đăng xuất
-      localStorage.removeItem('pomodoro_study_auth_session');
+      authService.logout();
 
       const backupCodeToUse = setup.backupCodes[0];
       const successUser = await authService.login('backup.user@example.com', 'secret123', backupCodeToUse);
@@ -142,10 +146,9 @@ describe('Real 2FA Security Gate, Avatar Precedence & Settings Persistence', () 
       expect(successUser).toBeDefined();
       expect(successUser.email).toBe('backup.user@example.com');
 
-      // Mã dự phòng đã dùng phải bị loại bỏ khỏi kho
-      const remainingCodes = totpService.getBackupCodes(user.id);
-      expect(remainingCodes).not.toContain(backupCodeToUse);
-      expect(remainingCodes.length).toBe(setup.backupCodes.length - 1);
+      // Dùng lại mã dự phòng đã tiêu thụ phải bị từ chối ở lần đăng nhập tiếp theo
+      authService.logout();
+      await expect(authService.login('backup.user@example.com', 'secret123', backupCodeToUse)).rejects.toThrow();
     });
   });
 

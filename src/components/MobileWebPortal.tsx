@@ -1,10 +1,15 @@
 import React, { useEffect, useRef } from 'react';
-import { ArrowRight, Download, Monitor, Smartphone, UserRound } from 'lucide-react';
+import { ArrowRight, Download, Home, LogIn, Monitor, Smartphone, UserRound } from 'lucide-react';
 import { Link } from '../services/router';
+import { useAuthStore } from '../stores/useAuthStore';
 import { PlatformHeader } from './PlatformHeader';
 
 export const MobileWebPortal: React.FC = () => {
   const heading = useRef<HTMLHeadingElement>(null);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
+  const isGuest = !isAuthenticated || !user;
+
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 
   const action = 'min-h-[48px] min-w-[44px] px-4 py-3 rounded-xl inline-flex items-center justify-center gap-2 text-sm font-semibold touch-manipulation transition active:scale-[0.98]';
@@ -26,13 +31,26 @@ export const MobileWebPortal: React.FC = () => {
                 Không gian tập trung và phòng học nhóm đầy đủ dành cho trình duyệt máy tính hoặc ứng dụng Android.
               </p>
               <p className="text-sm leading-relaxed text-[#7A8291]">
-                Trên trình duyệt điện thoại, bạn vẫn có thể đăng nhập, quản lý hồ sơ, mua gói và nạp điểm AI.
+                Trên trình duyệt điện thoại, bạn vẫn có thể vào bản web đầy đủ, đăng nhập, quản lý hồ sơ, mua gói và nạp AI Credits.
               </p>
             </section>
             <nav aria-label="Chọn trải nghiệm PomoFocus" className="grid gap-3 pt-2">
               <Link href="/download" className={`${action} bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold shadow-[0_8px_24px_rgba(96,165,250,0.22)]`}>
                 <Download size={18} strokeWidth={1.75} aria-hidden="true" />Tải APK cho Android
               </Link>
+              <Link href="/app?desktop=1" data-testid="mobile-portal-desktop-link" className={`${action} border-[1.5px] border-[#5F697A] bg-white/[0.04] hover:bg-[#29303D] text-[#ECEFF4]`}>
+                <Monitor size={18} strokeWidth={1.5} aria-hidden="true" />Dùng bản web đầy đủ
+              </Link>
+              <div className={`grid gap-3 ${isGuest ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                <Link href="/" data-testid="mobile-portal-home-link" className={`${action} border-[1.5px] border-[#5F697A] bg-transparent hover:bg-[#29303D] text-[#ECEFF4]`}>
+                  <Home size={18} strokeWidth={1.5} aria-hidden="true" />Trang chủ
+                </Link>
+                {isGuest && (
+                  <Link href="/login" data-testid="mobile-portal-login-link" className={`${action} bg-white hover:bg-zinc-200 text-zinc-950 font-bold`}>
+                    <LogIn size={18} strokeWidth={1.5} aria-hidden="true" />Đăng nhập
+                  </Link>
+                )}
+              </div>
               <Link href="/profile" className={`${action} border-[1.5px] border-[#5F697A] bg-transparent hover:bg-[#29303D] text-[#ECEFF4]`}>
                 <UserRound size={18} strokeWidth={1.5} aria-hidden="true" />Quản lý tài khoản
               </Link>

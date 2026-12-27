@@ -27,6 +27,7 @@ import { useTimerStore } from '../stores/useTimerStore';
 import { useRouter } from '../services/router';
 import { UserAvatar } from './common/UserAvatar';
 import { DockPosition } from '../types/layout';
+import { isAdminUser, isOwnerEmail } from '../config/roles';
 
 export const SettingsWidget: React.FC = () => {
   const router = useRouter();
@@ -58,6 +59,10 @@ export const SettingsWidget: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isOwner = useAuthStore((s) => s.isOwner);
+  const isAdmin = useAuthStore((s) => s.isAdmin);
+  const isOwnerOrAdmin = Boolean(
+    user && (isOwner || isAdmin || isAdminUser(user) || isOwnerEmail(user.email))
+  );
   const effectiveBadge = useAuthStore((s) => s.effectiveBadge);
   const aiCreditsBalance = useAiStore((s) => s.aiCreditsBalance);
 
@@ -98,7 +103,7 @@ export const SettingsWidget: React.FC = () => {
                 </span>
               </div>
               <p className="text-[10px] text-zinc-400 truncate">
-                {user.email} • {isOwner ? 'Credits ∞' : `${aiCreditsBalance.toLocaleString('vi-VN')} Credits`}
+                {user.email} • {isOwnerOrAdmin ? 'Credits ∞' : `${aiCreditsBalance.toLocaleString('vi-VN')} Credits`}
               </p>
             </div>
           </div>

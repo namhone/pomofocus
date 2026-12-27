@@ -60,7 +60,7 @@ describe('Challenger 2: Adversarial Stress Test Suite for Milestone 3 (Mobile Sh
   // VECTOR 1: Karpathy Desktop Preservation Invariant & Dynamic Transitions
   // =========================================================================
   describe('Vector 1: Karpathy Desktop Preservation Invariant', () => {
-    it('1.1 Desktop (> 768px + desktop UA): renders 100% desktop layout with pt-2 pb-28 intact', () => {
+    it('1.1 Desktop (> 768px + desktop UA): renders 100% desktop layout with dynamic pt-3 pb-28 flow', () => {
       window.history.pushState({}, '', '/app');
 
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -90,10 +90,10 @@ describe('Challenger 2: Adversarial Stress Test Suite for Milestone 3 (Mobile Sh
       const workspaceRoot = screen.getByTestId('workspace-root');
       expect(workspaceRoot).toBeDefined();
 
-      // Verify pt-2 pb-28 desktop container
+      // Verify dynamic pt-3 pb-28 desktop container (when header collapsed)
       const mainElement = container.querySelector('main');
       expect(mainElement).not.toBeNull();
-      expect(mainElement?.className).toContain('pt-2 pb-28');
+      expect(mainElement?.className).toContain('pt-3 pb-28');
       expect(mainElement?.className).toContain('fixed inset-0 pointer-events-none w-screen h-screen z-10');
 
       // Verify mobile shell is completely absent

@@ -1,7 +1,8 @@
 import '../styles/satellitePages.css';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from '../services/router';
 import { MobileSubViewLayout } from './mobile/MobileSubViewLayout';
+import release from '../config/apkRelease.json';
 import {
   FileText,
   Shield,
@@ -19,6 +20,18 @@ interface LegalViewsProps {
 export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) => {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'terms' | 'privacy' | 'about'>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const handleSelectTab = (tab: 'terms' | 'privacy' | 'about') => {
+    setActiveTab(tab);
+    const path = tab === 'terms' ? '/terms' : tab === 'privacy' ? '/privacy' : '/about';
+    if (router.currentRoute.path !== path) {
+      router.navigate(path);
+    }
+  };
 
   const pageTitle =
     activeTab === 'terms'
@@ -40,7 +53,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
           <div className="flex flex-wrap min-w-0 items-center gap-1.5 p-1 bg-zinc-900/80 rounded-xl border border-zinc-800 text-xs">
             <button
               type="button"
-              onClick={() => setActiveTab('terms')}
+              onClick={() => handleSelectTab('terms')}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'terms'
                   ? 'bg-white/15 text-white font-medium shadow-sm'
@@ -51,7 +64,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('privacy')}
+              onClick={() => handleSelectTab('privacy')}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'privacy'
                   ? 'bg-white/15 text-white font-medium shadow-sm'
@@ -62,7 +75,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('about')}
+              onClick={() => handleSelectTab('about')}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'about'
                   ? 'bg-white/15 text-white font-medium shadow-sm'
@@ -117,7 +130,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
               </p>
               <ul className="list-disc pl-5 space-y-1 text-zinc-400">
                 <li><strong className="text-zinc-200">Niêm yết giá:</strong> Toàn bộ giá gói cước (tháng, năm, trọn đời Founder) và gói nạp AI Credits được niêm yết rõ ràng bằng Việt Nam đồng (VNĐ), đã bao gồm toàn bộ phí dịch vụ và thuế áp dụng.</li>
-                <li><strong className="text-zinc-200">Phương thức thanh toán:</strong> Người dùng thanh toán qua cổng điện tử hợp pháp (chuyển khoản QR ngân hàng VietQR/SePay theo phương thức hiển thị tại bước thanh toán). Hệ thống kích hoạt gói hoặc cộng Credits tự động sau khi đối soát thành công.</li>
+                <li><strong className="text-zinc-200">Phương thức thanh toán:</strong> Người dùng thanh toán qua cổng chuyển khoản ngân hàng tự động <strong>VietQR SePay (VPBank)</strong> hiển thị tại bước thanh toán. Hệ thống kích hoạt gói hoặc cộng AI Credits tự động sau khi đối soát webhook SePay thành công.</li>
                 <li><strong className="text-zinc-200">Chính sách hoàn tiền (Refund Policy):</strong> Khách hàng được quyền yêu cầu hoàn tiền 100% trong vòng <strong>07 ngày</strong> kể từ thời điểm giao dịch nếu xảy ra lỗi kỹ thuật từ phía hệ thống khiến tài khoản không nhận được dịch vụ hoặc AI Credits như cam kết. Yêu cầu gửi về email <code className="text-zinc-300">support@pomofocus.vn</code> kèm mã đơn hàng.</li>
               </ul>
             </section>
@@ -231,7 +244,7 @@ export const LegalViews: React.FC<LegalViewsProps> = ({ initialTab = 'terms' }) 
                 <Info size={20} className="text-white shrink-0" />
                 <span>Về dự án PomoFocus</span>
               </h1>
-              <p className="text-[11px] text-zinc-400 font-mono">Phiên bản v8.1.5 — không gian học tập tối giản</p>
+              <p className="text-[11px] text-zinc-400 font-mono">Phiên bản v{release.version} — không gian học tập tối giản</p>
             </div>
 
             <section className="space-y-3">
