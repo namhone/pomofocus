@@ -1,8 +1,13 @@
-/* Satellite pages only; never changes the shared header/footer or workspace. */
-.satellite-content :is(button, a[href]) { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+/* Satellite pages only; keep 44x44px touch targets strictly on mobile/touch, sleek proportions on desktop. */
+.satellite-content :is(button, a[href]) { touch-action: manipulation; }
+@media (max-width: 767px), (pointer: coarse) {
+  .satellite-content :is(button, a[href]) { min-height: 44px; min-width: 44px; }
+  .satellite-content :is(input:not([type="range"]):not([type="checkbox"]):not([type="file"]), textarea, select) {
+    min-height: 44px;
+  }
+}
 .satellite-content h1 { color: #ECEFF4; }
 .satellite-content :is(input:not([type="range"]):not([type="checkbox"]):not([type="file"]), textarea, select) {
-  min-height: 44px;
   min-width: 0;
   color: #ECEFF4;
   border-color: #5F697A;

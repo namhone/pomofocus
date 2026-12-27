@@ -397,7 +397,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           <button
             type="button"
             onClick={() => handleNavigate('/')}
-            className="min-h-[44px] flex items-center gap-1.5 sm:gap-2 text-[#ECEFF4] hover:opacity-90 transition cursor-pointer"
+            className="min-h-[44px] md:min-h-0 md:h-9 flex items-center gap-1.5 sm:gap-2 text-[#ECEFF4] hover:opacity-90 transition cursor-pointer"
             title="Về trang chủ PomoFocus"
           >
             <PomoFocusLogo size={isWorkspace ? 18 : 24} showWordmark={true} wordmarkClassName="inline-block text-xs font-bold text-white tracking-tight" />
@@ -440,10 +440,10 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 type="button"
                 data-testid={item.testId}
                 onClick={() => handleNavigate(item.path)}
-                className={`flex items-center gap-1.5 px-2 xl:px-2.5 py-1 rounded-full transition cursor-pointer shrink-0 whitespace-nowrap text-[11px] ${
+                className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg transition cursor-pointer shrink-0 whitespace-nowrap text-[11px] ${
                   isActive
-                    ? 'bg-zinc-800/80 text-white font-medium shadow-sm border border-zinc-700/50'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5 border border-transparent'
+                    ? 'bg-white/[0.09] text-white font-medium border border-white/[0.10]'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
                 }`}
               >
                 <Icon size={13} />
@@ -461,10 +461,10 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               type="button"
               data-testid="header-pin-btn"
               onClick={togglePinHeader}
-              className={`h-8 w-8 flex items-center justify-center rounded-full border transition cursor-pointer shrink-0 ${
+              className={`h-9 w-9 flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${
                 isHeaderPinned
-                  ? 'bg-zinc-700/20 text-zinc-300 border-zinc-500/40 ring-1 ring-zinc-500/30'
-                  : 'bg-zinc-900/80 text-zinc-400 hover:text-white border-white/10'
+                  ? 'bg-white/[0.10] text-white border-white/[0.16]'
+                  : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08] border-white/[0.08]'
               }`}
               title={isHeaderPinned ? 'Bỏ ghim Header (Bật tự động ẩn)' : 'Ghim cố định Header'}
               aria-label="Ghim Header"
@@ -478,7 +478,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               type="button"
               data-testid="header-collapse-btn"
               onClick={() => setHeaderExpanded(false)}
-              className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/15 text-[11px] font-medium transition cursor-pointer active:scale-95 shrink-0 shadow-sm"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 hover:text-white border border-white/[0.08] text-[11px] font-medium transition cursor-pointer active:scale-95 shrink-0"
               title="Thu gọn header thành viên nang"
               aria-label="Thu gọn header"
             >
@@ -506,7 +506,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 useAiStore.getState().openTopupModal();
               }
             }}
-            className="flex items-center gap-1.5 min-h-[44px] h-11 px-3 rounded-full bg-[#1F242D] hover:bg-[#29303D] text-[#ECEFF4] font-semibold text-[11px] border border-[#2A303C] transition active:scale-95 cursor-pointer shadow-none shrink-0 whitespace-nowrap"
+            className="flex items-center gap-1.5 min-h-[44px] h-11 md:min-h-0 md:h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] text-[#ECEFF4] font-medium text-xs border border-white/[0.09] transition active:scale-95 cursor-pointer shadow-none shrink-0 whitespace-nowrap"
             title={
               isVipOrOwner
                 ? 'Đặc quyền Chủ sở hữu: ⚡ ∞ / Vô Hạn'
@@ -526,7 +526,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               type="button"
               data-testid="header-enter-workspace-btn"
               onClick={() => handleNavigate('/app')}
-              className="hidden md:flex items-center gap-1.5 min-h-[44px] h-11 px-4 rounded-full bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-semibold text-xs transition active:scale-95 cursor-pointer shadow-sm shrink-0 whitespace-nowrap"
+              className="hidden md:flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-semibold text-xs transition active:scale-95 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Layout size={13} className="shrink-0" />
               <span className="inline">Mở Workspace</span>
@@ -541,10 +541,10 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 type="button"
                 data-testid="header-user-avatar-btn"
                 onClick={handleAvatarClick}
-                className={`min-h-[44px] h-11 flex items-center gap-1.5 px-2.5 rounded-full transition cursor-pointer shrink-0 border text-[11px] ${
+                className={`min-h-[44px] h-11 md:min-h-0 md:h-9 flex items-center gap-2 pl-1.5 pr-2.5 rounded-lg transition cursor-pointer shrink-0 border text-xs ${
                   isUserDropdownOpen
-                    ? 'bg-[#29303D] border-[#687385] text-[#ECEFF4]'
-                    : 'bg-[#1F242D] hover:bg-[#29303D] border-[#2A303C] text-[#ECEFF4]'
+                    ? 'bg-white/[0.12] border-white/[0.20] text-[#ECEFF4]'
+                    : 'bg-white/[0.05] hover:bg-white/[0.10] border-white/[0.09] text-[#ECEFF4]'
                 }`}
                 title="Tài khoản & cài đặt"
                 aria-label="Tài khoản và menu"
@@ -710,7 +710,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               id="header-login-btn"
               data-testid="header-login-btn"
               onClick={handleHeaderLoginClick}
-              className="min-h-[44px] h-11 flex items-center gap-1.5 px-3 sm:px-4 rounded-full bg-transparent hover:bg-[#29303D] text-[#ECEFF4] text-xs font-semibold transition cursor-pointer whitespace-nowrap border-[1.5px] border-[#5F697A] active:scale-95"
+              className="min-h-[44px] h-11 md:min-h-0 md:h-9 flex items-center gap-1.5 px-3.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] text-[#ECEFF4] text-xs font-medium transition cursor-pointer whitespace-nowrap border border-white/[0.14] active:scale-95"
               title="Đăng nhập tài khoản hoặc mở menu tiện ích"
             >
               <User size={13} className="text-[#A1A9B8] shrink-0" />
@@ -724,7 +724,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             id="header-mobile-menu-btn"
             data-testid="header-mobile-menu-btn"
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-            className="xl:hidden w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 hover:text-white border border-white/15 border-t-white/25 backdrop-blur-xl transition cursor-pointer shrink-0 active:scale-95"
+            className="xl:hidden w-11 h-11 min-w-[44px] min-h-[44px] md:w-9 md:h-9 md:min-w-0 md:min-h-0 flex items-center justify-center rounded-lg bg-white/[0.05] hover:bg-white/[0.10] text-zinc-200 hover:text-white border border-white/[0.09] transition cursor-pointer shrink-0 active:scale-95"
             title="Menu điều hướng"
             aria-label="Menu điều hướng"
             aria-expanded={isMobileMenuOpen}
