@@ -331,7 +331,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             type="button"
             data-testid="capsule-home-btn"
             onClick={() => handleNavigate('/')}
-            className="relative z-10 p-1.5 rounded-full hover:bg-white/12 text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 p-1.5 rounded-full hover:bg-white/[0.12] text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
             title="Về trang chủ"
             aria-label="Về trang chủ"
           >
@@ -352,7 +352,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 }, 50);
               }
             }}
-            className="relative z-10 p-1.5 rounded-full hover:bg-white/12 text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 p-1.5 rounded-full hover:bg-white/[0.12] text-zinc-300 hover:text-white transition cursor-pointer shrink-0 active:scale-95"
             title="Mở cài đặt hệ thống ()"
             aria-label="Cài đặt"
           >
@@ -364,7 +364,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             type="button"
             data-testid="capsule-expand-btn"
             onClick={() => setHeaderExpanded(true)}
-            className="relative z-10 flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-full hover:bg-white/12 text-zinc-300 hover:text-white text-[11px] font-medium transition cursor-pointer shrink-0 active:scale-95"
+            className="relative z-10 flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-full hover:bg-white/[0.12] text-zinc-300 hover:text-white text-[11px] font-medium transition cursor-pointer shrink-0 active:scale-95"
             title="Mở thanh header đầy đủ"
             aria-label="Mở menu"
           >
@@ -383,14 +383,14 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} ${
           isWorkspace
             ? `fixed top-0 left-0 right-0 w-full min-h-14 h-auto pt-safe z-50 ${
-                isEcoMode ? 'bg-[#171A21]' : 'bg-[#111520]/72 backdrop-blur-2xl backdrop-saturate-[165%]'
+                isEcoMode ? 'bg-[#171A21]' : 'bg-[#111520]/[0.72] backdrop-blur-2xl backdrop-saturate-[165%]'
               } border-b border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.28),inset_0_-1px_0_rgba(255,255,255,0.06)] px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 select-none text-xs transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isHeaderExpanded
                   ? 'translate-y-0 opacity-100 pointer-events-auto'
                   : '-translate-y-full opacity-0 pointer-events-none invisible'
               } ${isFocusDimmed && isHeaderExpanded ? 'opacity-30 hover:opacity-100' : ''}`
             : `sticky top-0 left-0 right-0 z-50 min-h-14 h-auto pt-safe w-full border-b border-white/[0.09] ${
-                isEcoMode ? 'bg-[#171A21]' : 'bg-[#111520]/78 backdrop-blur-2xl backdrop-saturate-[160%]'
+                isEcoMode ? 'bg-[#171A21]' : 'bg-[#111520]/[0.78] backdrop-blur-2xl backdrop-saturate-[160%]'
               } px-3 sm:px-4 xl:px-5 flex items-center justify-between gap-2 select-none text-xs`
         }`}
       >
@@ -575,7 +575,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               {isUserDropdownOpen && (
                 <div
                   data-testid="header-user-dropdown"
-                  className="absolute right-0 top-full mt-2 w-56 rounded-xl border border-white/[0.12] bg-zinc-950/92 backdrop-blur-2xl p-1.5 shadow-2xl z-[60] animate-in fade-in zoom-in-95 duration-150"
+                  className="absolute right-0 top-full mt-2 w-60 rounded-xl border border-white/[0.12] bg-[#0c0e13]/95 backdrop-blur-2xl p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.72)] z-[70] animate-in fade-in zoom-in-95 duration-150"
                 >
                   {/* Mini Profile Header */}
                   <div className="px-2.5 py-2 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center gap-2.5 mb-1">
@@ -749,7 +749,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         aria-modal="true"
         aria-hidden={!isMobileMenuOpen}
         aria-label="Menu điều hướng"
-        className={`xl:hidden fixed top-16 right-3 sm:right-6 w-56 max-h-[calc(100dvh-76px)] overflow-y-auto z-[60] bg-zinc-950/92 backdrop-blur-2xl border border-white/[0.12] rounded-xl shadow-2xl p-1.5 flex flex-col gap-0.5 transition-all duration-200 ease-out origin-top select-none ${
+        className={`xl:hidden fixed top-16 right-3 sm:right-6 w-56 max-h-[calc(100dvh-76px)] overflow-y-auto z-[70] bg-[#0c0e13]/95 backdrop-blur-2xl border border-white/[0.12] rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.72)] p-1.5 flex flex-col gap-0.5 transition-all duration-200 ease-out origin-top select-none ${
           isMobileMenuOpen
             ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 scale-95 -translate-y-2 pointer-events-none invisible'
@@ -1011,7 +1011,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           data-testid="logout-success-toast"
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-80 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-zinc-500/30 text-zinc-300 text-xs shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className="fixed bottom-5 right-5 z-[80] flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-zinc-500/30 text-zinc-300 text-xs shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-200"
         >
           <CheckCircle2 size={15} className="text-zinc-300 shrink-0" />
           <span className="font-medium text-white">Đã đăng xuất thành công.</span>
