@@ -1,4 +1,3 @@
-import { UiSymbol } from './common/UiSymbol';
 import React, { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -30,32 +29,32 @@ export const AiCodeBlock: React.FC<{ language?: string; codeString: string }> = 
   };
 
   return (
-    <div className="relative my-2.5 rounded-xl overflow-hidden border border-zinc-800 bg-zinc-950/90 shadow-md">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-zinc-900/90 border-b border-zinc-800/80 text-[11px] text-zinc-400 font-mono">
-        <span className="normal-case text-[10px] font-bold text-zinc-300 tracking-wider">
+    <div className="relative my-3 rounded-xl overflow-hidden border border-white/[0.08] bg-black/40">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-white/[0.03] border-b border-white/[0.06] text-[10.5px] text-zinc-400 font-mono">
+        <span className="normal-case text-[10.5px] font-medium text-zinc-300 tracking-wide">
           {language || 'code'}
         </span>
         <button
           type="button"
           data-testid="ai-copy-code-btn"
           onClick={handleCopyCode}
-          className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 hover:text-white border border-white/5 text-zinc-300 text-[10px] transition cursor-pointer select-none"
-          title="Sao chép toàn bộ khối code này"
+          className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-white/[0.08] text-zinc-400 hover:text-zinc-100 text-[10.5px] transition cursor-pointer select-none"
+          title="Sao chép đoạn mã này"
         >
           {copied ? (
             <>
-              <Check size={11} className="text-zinc-300" />
-              <span className="text-zinc-300 font-sans">Đã chép</span>
+              <Check size={11} className="text-zinc-200" />
+              <span className="text-zinc-200 font-sans">Đã chép</span>
             </>
           ) : (
             <>
               <Copy size={11} />
-              <span className="font-sans"><UiSymbol name="📋" /> Sao chép code</span>
+              <span className="font-sans">Sao chép code</span>
             </>
           )}
         </button>
       </div>
-      <pre className="p-3 overflow-x-auto text-xs font-mono text-zinc-300 leading-relaxed scrollbar-thin">
+      <pre className="p-3 overflow-x-auto text-[12px] font-mono text-zinc-200 leading-relaxed scrollbar-thin">
         <code>{codeString}</code>
       </pre>
     </div>
@@ -67,27 +66,27 @@ export const AiCodeBlock: React.FC<{ language?: string; codeString: string }> = 
  */
 export const FormattedAiMessage: React.FC<{ content: string }> = ({ content }) => {
   return (
-    <div className="prose prose-invert max-w-none text-xs leading-relaxed select-text font-sans break-words">
+    <div className="prose prose-invert max-w-none text-[13px] leading-[1.65] select-text font-sans break-words">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
         components={{
-          p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed text-zinc-200">{children}</p>,
+          p: ({ children }) => <p className="mb-2.5 last:mb-0 leading-[1.65] text-zinc-200">{children}</p>,
           strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
-          ul: ({ children }) => <ul className="list-disc pl-5 mb-2 space-y-1 text-zinc-200">{children}</ul>,
-          ol: ({ children }) => <ol className="list-decimal pl-5 mb-2 space-y-1 text-zinc-200">{children}</ol>,
-          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-          h1: ({ children }) => <h3 className="text-sm font-bold text-zinc-300 mt-2.5 mb-1">{children}</h3>,
-          h2: ({ children }) => <h3 className="text-sm font-bold text-zinc-300 mt-2 mb-1">{children}</h3>,
-          h3: ({ children }) => <h3 className="text-xs font-bold text-zinc-300 mt-2 mb-1">{children}</h3>,
-          h4: ({ children }) => <h4 className="text-xs font-semibold text-zinc-200 mt-1.5 mb-1">{children}</h4>,
-          hr: () => <hr className="border-zinc-800 my-2" />,
+          ul: ({ children }) => <ul className="list-disc pl-5 mb-2.5 space-y-1 text-zinc-200">{children}</ul>,
+          ol: ({ children }) => <ol className="list-decimal pl-5 mb-2.5 space-y-1 text-zinc-200">{children}</ol>,
+          li: ({ children }) => <li className="leading-[1.6]">{children}</li>,
+          h1: ({ children }) => <h3 className="text-[14px] font-semibold text-white mt-3.5 mb-1.5 tracking-tight">{children}</h3>,
+          h2: ({ children }) => <h3 className="text-[13.5px] font-semibold text-white mt-3 mb-1.5 tracking-tight">{children}</h3>,
+          h3: ({ children }) => <h3 className="text-[13px] font-semibold text-zinc-100 mt-3 mb-1 tracking-tight">{children}</h3>,
+          h4: ({ children }) => <h4 className="text-[12.5px] font-semibold text-zinc-200 mt-2 mb-1">{children}</h4>,
+          hr: () => <hr className="border-white/[0.08] my-3" />,
           a: ({ href, children, ...props }: any) => (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-zinc-300 underline hover:text-zinc-300 font-medium break-all"
+              className="text-zinc-100 underline decoration-white/30 underline-offset-2 hover:decoration-white/80 font-medium break-all"
               {...props}
             >
               {children}
@@ -100,7 +99,7 @@ export const FormattedAiMessage: React.FC<{ content: string }> = ({ content }) =
             return isBlock ? (
               <AiCodeBlock language={lang} codeString={String(children).replace(/\n$/, '')} />
             ) : (
-              <code className="bg-zinc-800/80 px-1.5 py-0.5 rounded text-[11px] font-mono text-zinc-300 border border-zinc-700/50" {...props}>
+              <code className="bg-white/[0.07] px-1.5 py-0.5 rounded-md text-[11.5px] font-mono text-zinc-300" {...props}>
                 {children}
               </code>
             );
@@ -108,7 +107,7 @@ export const FormattedAiMessage: React.FC<{ content: string }> = ({ content }) =
           span: ({ className, children, ...props }: any) => {
             if (className?.includes('katex-display')) {
               return (
-                <div data-testid="ai-latex-block" className="my-2 p-2 rounded-xl bg-zinc-950/80 border border-zinc-500/30 overflow-x-auto text-center shadow-inner select-all">
+                <div data-testid="ai-latex-block" className="my-2.5 px-3 py-2.5 rounded-xl bg-white/[0.03] overflow-x-auto text-center select-all">
                   <span className={className} {...props}>{children}</span>
                 </div>
               );

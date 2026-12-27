@@ -1,7 +1,6 @@
 import { UiSymbol } from './common/UiSymbol';
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Sparkles,
   Send,
   Zap,
   Copy,
@@ -9,8 +8,11 @@ import {
   RotateCcw,
   X,
   AlertTriangle,
-  Bot,
-  User,
+  AlertCircle,
+  WifiOff,
+  Clock,
+  RefreshCw,
+  Square,
   Paperclip,
   FileCheck,
   Play,
@@ -59,7 +61,9 @@ export const AiCompanionWidget: React.FC = () => {
     messages,
     isLoading,
     isStreaming,
+    statusPhase,
     abortActiveStream,
+    retryMessage,
     error,
     sendMessage,
     continueGenerating,
@@ -82,6 +86,10 @@ export const AiCompanionWidget: React.FC = () => {
   const [showHistoryDropdown, setShowHistoryDropdown] = useState(false);
   const [expandedThoughts, setExpandedThoughts] = useState<Record<string, boolean>>({});
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  );
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [pendingConfirmation, setPendingConfirmation] = useState<{
     prompt: string;
     actionType: AiActionType;
@@ -120,6 +128,53 @@ export const AiCompanionWidget: React.FC = () => {
       return () => clearTimeout(focusTimer);
     }
   }, [isOpen]);
+
+  // Theo dõi trạng thái mạng trực tiếp để báo ngoại tuyến tức thì
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Bộ đếm giây khi AI đang suy nghĩ / tìm nguồn / phản hồi
+  useEffect(() => {
+    if (!isLoading && !isStreaming) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isLoading, isStreaming]);
+
+  const formatElapsed = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const getThinkingLabel = () => {
+    if (statusPhase === 'searching') return 'Đang tìm nguồn web';
+    if (thinkingMode === 'deep') return 'Đang suy luận sâu';
+    return 'Đang suy nghĩ';
+  };
+
+  const isEmptyWelcomeState =
+    messages.length === 1 && messages[0].role === 'assistant' && messages[0].id === 'welcome-1';
+  const lastMessage = messages[messages.length - 1];
+  const hasInlineErrorCard = Boolean(
+    lastMessage &&
+      lastMessage.role === 'assistant' &&
+      (lastMessage.errorKind || (!lastMessage.isStopped && lastMessage.content.startsWith('⚠️')))
+  );
 
   // Tự động dãn nở chiều cao textarea theo nội dung (tối đa 140px)
   useEffect(() => {
@@ -325,20 +380,12 @@ export const AiCompanionWidget: React.FC = () => {
             <p className="text-xs text-zinc-400">Hỗ trợ ảnh (PNG/JPG/WebP), PDF, DOCX, TXT, MD, CSV, code (tối đa 3 tệp)</p>
           </div>
         )}
-      {/* 1. Header 1 Hàng Ngang Tinh Gọn (Tránh chèn ép, đảm bảo khoảng cách thông thoáng) */}
-      <div className="h-14 px-3 sm:px-4 flex items-center justify-between border-b border-zinc-800/80 bg-[#101319] shrink-0 gap-2.5">
+      {/* 1. Header tối giản (bỏ ô vuông lấp lánh, chấm xám trang trí và pill lặp) */}
+      <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] bg-[#101319] shrink-0 gap-2.5">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-          <div className="relative shrink-0">
-            <div className="w-7 h-7 rounded-xl bg-zinc-800 border border-zinc-700/80 flex items-center justify-center text-white shadow-sm">
-              <Sparkles size={14} className="text-zinc-200 stroke-[1.5]" />
-            </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-zinc-700 border border-zinc-950 rounded-full" />
-          </div>
-          <div className="min-w-0 flex-1 overflow-hidden">
-            <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate" title="AI Study Companion">
-              Trợ lý học tập AI
-            </h2>
-          </div>
+          <h2 className="text-[14px] font-semibold text-zinc-100 tracking-tight truncate" title="AI Study Companion">
+            Trợ lý học tập
+          </h2>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -481,49 +528,181 @@ export const AiCompanionWidget: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Vùng Cuộn Tin Nhắn (Scrollable Messages Area) */}
-      <div className="flex-1 overflow-y-auto min-h-0 p-3 sm:p-4 space-y-3.5">
-        {messages.map((msg) => {
+      {/* Banner mất mạng nhẹ nhàng khi thiết bị ngoại tuyến */}
+      {!isOnline && (
+        <div
+          data-testid="ai-offline-banner"
+          className="px-4 py-2 bg-white/[0.04] border-b border-white/[0.06] flex items-center gap-2 text-[11px] text-zinc-300 shrink-0"
+        >
+          <WifiOff size={12} className="text-zinc-400 shrink-0" />
+          <span>Mất kết nối mạng. Kiểm tra Wi-Fi hoặc dữ liệu di động để tiếp tục gửi câu hỏi.</span>
+        </div>
+      )}
+
+      {/* 2. Vùng Cuộn Tin Nhắn (Open Canvas — bớt viền hộp lồng hộp) */}
+      <div className="flex-1 overflow-y-auto min-h-0 px-4 py-5 space-y-6">
+        {isEmptyWelcomeState ? (
+          <div className="h-full flex flex-col justify-center items-start max-w-[340px] mx-auto py-8 gap-5">
+            <div className="space-y-1.5">
+              <h3 className="text-[19px] font-semibold tracking-tight text-white">
+                Cần gỡ rối phần nào?
+              </h3>
+              <p className="text-[13px] leading-relaxed text-zinc-400">
+                Hỏi bài, dán ảnh chụp đề hoặc thả tài liệu PDF, DOCX, mã nguồn để phân tích từng bước.
+              </p>
+            </div>
+
+            <div className="flex flex-col w-full gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setInputPrompt('Giải bài tập: ');
+                  inputRef.current?.focus();
+                }}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 hover:text-white text-[12.5px] transition cursor-pointer flex items-center gap-2.5"
+              >
+                <BookOpen size={14} className="stroke-[1.5] text-zinc-400 shrink-0" />
+                <span>Giải bài tập từng bước</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputPrompt('Tóm tắt bài học: ');
+                  inputRef.current?.focus();
+                }}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 hover:text-white text-[12.5px] transition cursor-pointer flex items-center gap-2.5"
+              >
+                <FileText size={14} className="stroke-[1.5] text-zinc-400 shrink-0" />
+                <span>Tóm tắt ghi chú đang mở</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputPrompt('Tạo 5 câu trắc nghiệm: ');
+                  inputRef.current?.focus();
+                }}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 hover:text-white text-[12.5px] transition cursor-pointer flex items-center gap-2.5"
+              >
+                <HelpCircle size={14} className="stroke-[1.5] text-zinc-400 shrink-0" />
+                <span>Tạo bộ câu hỏi ôn tập</span>
+              </button>
+            </div>
+          </div>
+        ) : messages.map((msg) => {
+          // Ẩn tin nhắn chào mặc định sau khi người dùng đã bắt đầu hỏi để tránh lặp thừa
+          if (msg.id === 'welcome-1') return null;
           const isUser = msg.role === 'user';
           if (isUser) {
             return (
-              <div key={msg.id} className="flex gap-2.5 justify-end">
-                <div className="max-w-[85%] rounded-2xl p-3.5 bg-zinc-800/80 border border-zinc-700/50 text-zinc-100 text-xs leading-relaxed shadow-sm">
+              <div key={msg.id} className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl px-3.5 py-2.5 bg-white/[0.08] text-zinc-100 text-[13px] leading-[1.55]">
                   {/* File đính kèm nếu có */}
                   {(msg.attachmentNames && msg.attachmentNames.length > 0 ? msg.attachmentNames : msg.attachmentName ? [msg.attachmentName] : []).map((name, idx) => (
-                    <div key={`${name}-${idx}`} className="mb-1.5 bg-zinc-900/80 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 text-zinc-300">
-                      <FileCheck size={13} className="text-zinc-300 shrink-0" />
+                    <div key={`${name}-${idx}`} className="mb-1.5 bg-black/25 px-2.5 py-1.5 rounded-lg text-[11.5px] flex items-center gap-2 text-zinc-200">
+                      <FileCheck size={12} className="text-zinc-400 shrink-0" />
                       <span className="font-medium truncate max-w-[200px]">{name}</span>
-                      <span className="text-[10px] text-zinc-400 ml-auto shrink-0">Đính kèm</span>
                     </div>
                   ))}
 
                   <div className="whitespace-pre-wrap select-text">{msg.content}</div>
                 </div>
+              </div>
+            );
+          }
 
-                <div className="w-6 h-6 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center shrink-0 mt-0.5">
-                  <User size={13} />
+          // AI Error Card (1 thẻ duy nhất, đúng loại lỗi, nút Thử lại giữ nguyên câu hỏi & tệp)
+          const isErrorMsg = Boolean(
+            msg.errorKind || (!msg.isStopped && msg.content.startsWith('⚠️'))
+          );
+          if (isErrorMsg) {
+            const cleanText = msg.content.replace(/^⚠️\s*/, '');
+            const ErrorIcon =
+              msg.errorKind === 'offline'
+                ? WifiOff
+                : msg.errorKind === 'timeout'
+                ? Clock
+                : AlertCircle;
+            const errorTitle =
+              msg.errorKind === 'offline'
+                ? 'Đang ngoại tuyến'
+                : msg.errorKind === 'timeout'
+                ? 'Hết thời gian chờ'
+                : msg.errorKind === 'rate_limit'
+                ? 'Hệ thống đang bận'
+                : msg.errorKind === 'interrupted'
+                ? 'Mất kết nối giữa chừng'
+                : 'Chưa thể phản hồi';
+
+            return (
+              <div key={msg.id} data-testid="ai-error-card" className="w-full">
+                <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <ErrorIcon size={15} className="text-zinc-300 shrink-0 mt-0.5" />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[12.5px] font-medium text-zinc-100">{errorTitle}</div>
+                      <p className="text-[12px] leading-relaxed text-zinc-400">{cleanText}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pl-[25px]">
+                    <span className="text-[10.5px] text-zinc-500">Không trừ tín dụng</span>
+                    <button
+                      type="button"
+                      data-testid="ai-retry-btn"
+                      onClick={() => retryMessage(msg.id)}
+                      disabled={isLoading || isStreaming}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.09] hover:bg-white/[0.15] text-[11.5px] font-medium text-zinc-100 transition cursor-pointer disabled:opacity-40"
+                    >
+                      <RefreshCw size={11} />
+                      <span>Thử lại</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           }
 
-          // AI Message
-          const isThinking = !msg.content;
+          // AI Thinking / Live Streaming Thoughts state
+          const isThinking = !msg.content && !msg.isStopped;
+          const isLastAssistantMsg = msg.id === lastMessage?.id;
+          const isStoppedEmpty = Boolean(msg.isStopped && !msg.content);
+
+          if (isStoppedEmpty) {
+            return (
+              <div key={msg.id} className="flex items-center justify-between gap-2 text-[11.5px] text-zinc-500 py-1">
+                <span>{msg.statusNote || 'Đã dừng trước khi phản hồi.'}</span>
+                <button
+                  type="button"
+                  data-testid="ai-retry-btn"
+                  onClick={() => retryMessage(msg.id)}
+                  disabled={isLoading || isStreaming}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-white/[0.07] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                >
+                  <RefreshCw size={10} />
+                  <span>Gửi lại</span>
+                </button>
+              </div>
+            );
+          }
 
           return (
-            <div key={msg.id} className="flex gap-2.5 justify-start">
-              <div className="w-6 h-6 rounded-full bg-zinc-950/80 border border-zinc-500/30 text-zinc-300 flex items-center justify-center shrink-0 mt-0.5">
-                <Bot size={13} />
-              </div>
-
-              <div className="max-w-[85%] rounded-2xl p-3.5 bg-zinc-900/40 border border-zinc-800/50 text-zinc-200 text-xs leading-relaxed shadow-xs">
+            <div key={msg.id} className="w-full min-w-0">
+              <div className="w-full text-zinc-200 text-[13px] leading-[1.65]">
                 {isThinking ? (
-                  <div className="flex items-center gap-1.5 text-zinc-400 text-xs py-1">
-                    <span className="animate-pulse">●</span>
-                    <span className="animate-pulse delay-100">●</span>
-                    <span className="animate-pulse delay-200">●</span>
-                    <span className="ml-1 text-zinc-400">Gia sư đang phân tích...</span>
+                  <div className="space-y-2 py-1" data-testid="ai-thinking-indicator">
+                    <div className="flex items-center gap-2 text-[12.5px] text-zinc-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-200 animate-pulse shrink-0" />
+                      <span className="font-medium">{getThinkingLabel()}</span>
+                      {isLastAssistantMsg && elapsedSeconds > 0 && (
+                        <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                          {formatElapsed(elapsedSeconds)}
+                        </span>
+                      )}
+                    </div>
+                    {msg.thoughts && (
+                      <div className="pl-3.5 border-l border-white/[0.1] text-[11.5px] leading-relaxed text-zinc-400 whitespace-pre-wrap max-h-36 overflow-y-auto">
+                        {msg.thoughts}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -536,9 +715,9 @@ export const AiCompanionWidget: React.FC = () => {
                           onClick={() =>
                             setExpandedThoughts((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))
                           }
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.11] text-[10.5px] font-medium text-zinc-300 transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg hover:bg-white/[0.06] text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
                         >
-                          <Brain size={11} className="text-zinc-300 shrink-0" />
+                          <Brain size={12} className="shrink-0" />
                           <span>Quá trình tư duy</span>
                           <ChevronDown
                             size={11}
@@ -546,7 +725,7 @@ export const AiCompanionWidget: React.FC = () => {
                           />
                         </button>
                         {expandedThoughts[msg.id] && (
-                          <div className="mt-1.5 p-2.5 rounded-xl bg-black/30 border border-white/[0.06] text-[11px] leading-relaxed text-zinc-400 whitespace-pre-wrap max-h-48 overflow-y-auto">
+                          <div className="mt-1.5 pl-3 border-l border-white/[0.12] text-[11.5px] leading-relaxed text-zinc-400 whitespace-pre-wrap max-h-48 overflow-y-auto">
                             {msg.thoughts}
                           </div>
                         )}
@@ -555,10 +734,16 @@ export const AiCompanionWidget: React.FC = () => {
 
                     <FormattedAiMessage content={msg.content} />
 
+                    {msg.isStopped && (
+                      <div className="mt-2 text-[11px] text-zinc-500">
+                        {msg.statusNote || 'Đã dừng phản hồi'}
+                      </div>
+                    )}
+
                     {/* Nguồn tham khảo từ Google Search Grounding (chỉ URL thật từ Gemini) */}
                     {msg.sources && msg.sources.length > 0 && (
-                      <div data-testid="ai-sources-list" className="mt-2.5 pt-2 border-t border-white/[0.06] space-y-1.5">
-                        <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-400">
+                      <div data-testid="ai-sources-list" className="mt-3 pt-2.5 border-t border-white/[0.06] space-y-1.5">
+                        <div className="flex items-center gap-1 text-[10.5px] font-medium text-zinc-400">
                           <Globe size={10} className="shrink-0" />
                           <span>Nguồn tham khảo ({msg.sources.length})</span>
                         </div>
@@ -569,11 +754,11 @@ export const AiCompanionWidget: React.FC = () => {
                               href={src.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-zinc-300 hover:text-white transition truncate"
+                              className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full bg-white/[0.05] hover:bg-white/[0.11] text-[10.5px] text-zinc-300 hover:text-white transition truncate"
                               title={src.url}
                             >
                               <span className="truncate max-w-[180px]">{src.title}</span>
-                              <ExternalLink size={9} className="shrink-0 opacity-70" />
+                              <ExternalLink size={9} className="shrink-0 opacity-60" />
                             </a>
                           ))}
                         </div>
@@ -582,59 +767,59 @@ export const AiCompanionWidget: React.FC = () => {
 
                     {/* Nút Viết Tiếp... Nếu chạm trần Tokens */}
                     {msg.isTruncated && (
-                      <div className="pt-2 mt-2 border-t border-zinc-800/80">
+                      <div className="pt-2.5 mt-2.5 border-t border-white/[0.06]">
                         <button
                           type="button"
                           data-testid="ai-continue-btn"
                           onClick={continueGenerating}
                           disabled={isLoading}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-semibold transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-zinc-100 text-[11.5px] font-medium transition cursor-pointer"
                         >
-                          <Play size={12} className="stroke-[1.5]" />
-                          Viết tiếp câu trả lời...
+                          <Play size={11} className="stroke-[1.5]" />
+                          Viết tiếp
                         </button>
                       </div>
                     )}
 
                     {/* Chân phản hồi AI: tách dòng nút hành động và minh bạch pháp lý để không bó chữ */}
                     <div className="flex flex-col gap-1.5 pt-2.5 mt-2.5 border-t border-white/[0.06] text-[11px] text-zinc-400">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1">
                         {/* Nút Sao chép */}
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.id, msg.content)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer whitespace-nowrap shrink-0"
+                          className="flex items-center gap-1 px-2 py-0.5 -ml-2 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer whitespace-nowrap shrink-0"
                           title="Sao chép câu trả lời"
                           aria-label="Sao chép vào bộ nhớ tạm"
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check size={11} className="text-zinc-300 shrink-0" />
-                              <span className="text-[10px] text-zinc-300">Đã chép</span>
+                              <Check size={11} className="text-zinc-200 shrink-0" />
+                              <span className="text-[10.5px] text-zinc-200">Đã chép</span>
                             </>
                           ) : (
                             <>
                               <Copy size={11} className="shrink-0" />
-                              <span className="text-[10px]">Sao chép</span>
+                              <span className="text-[10.5px]">Sao chép</span>
                             </>
                           )}
                         </button>
 
-                        {/* Nút 📌 Chèn vào Ghi chú */}
+                        {/* Nút Chèn vào Ghi chú */}
                         <button
                           type="button"
                           data-testid="ai-insert-note-btn"
                           onClick={() => handleInsertToNote(msg.content, msg.id)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition cursor-pointer whitespace-nowrap shrink-0"
+                          className="flex items-center gap-1 px-2 py-0.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer whitespace-nowrap shrink-0"
                           title="Chèn nội dung giải đáp này vào ghi chú đang mở"
                         >
                           {insertedNoteId === msg.id ? (
                             <>
-                              <Check size={11} className="text-zinc-300 shrink-0" />
-                              <span className="text-[10px] text-zinc-300">Đã chèn vào ghi chú</span>
+                              <Check size={11} className="text-zinc-200 shrink-0" />
+                              <span className="text-[10.5px] text-zinc-200">Đã chèn</span>
                             </>
                           ) : (
-                            <span className="text-[10px] flex items-center gap-1">
+                            <span className="text-[10.5px] flex items-center gap-1">
                               <Pin size={10} className="stroke-[1.5] shrink-0" />
                               Chèn vào ghi chú
                             </span>
@@ -644,21 +829,18 @@ export const AiCompanionWidget: React.FC = () => {
 
                       {/* Minh bạch AI (Luật 134/2025/QH15 Điều 11 & NĐ 142/2026/NĐ-CP) */}
                       {msg.role === 'assistant' && (
-                        <div className="flex items-center gap-x-2 gap-y-0.5 text-[10px] text-zinc-400 font-sans flex-wrap pl-1">
-                          <span className="inline-flex items-center gap-1 text-zinc-400">
-                            <Sparkles size={10} className="text-zinc-400 stroke-[1.5] shrink-0" />
-                            Nội dung do AI tạo (Luật 134/2025/QH15)
-                          </span>
+                        <div className="flex items-center gap-x-1.5 gap-y-0.5 text-[10px] text-zinc-500 font-sans flex-wrap">
+                          <span>Nội dung do AI tạo (Luật 134/2025/QH15)</span>
                           {msg.modelUsed && (
                             <>
-                              <span>•</span>
-                              <span className="font-mono text-[9.5px] text-zinc-400">{msg.modelUsed}</span>
+                              <span>·</span>
+                              <span className="font-mono text-[9.5px] text-zinc-500">{msg.modelUsed}</span>
                             </>
                           )}
                           {msg.grounded && (
                             <>
-                              <span>•</span>
-                              <span className="inline-flex items-center gap-0.5 text-zinc-300">
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-0.5 text-zinc-400">
                                 <Globe size={9} />
                                 Web
                               </span>
@@ -666,8 +848,8 @@ export const AiCompanionWidget: React.FC = () => {
                           )}
                           {typeof msg.creditsUsed === 'number' && msg.creditsUsed > 0 && (
                             <>
-                              <span>•</span>
-                              <span>Đã dùng -{msg.creditsUsed} Credits</span>
+                              <span>·</span>
+                              <span>-{msg.creditsUsed}⚡</span>
                             </>
                           )}
                         </div>
@@ -680,64 +862,19 @@ export const AiCompanionWidget: React.FC = () => {
           );
         })}
 
-        {/* 3 Quick Suggestion Chips khi mới bắt đầu cuộc trò chuyện */}
-        {messages.length <= 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 pl-8">
-            <button
-              type="button"
-              onClick={() => {
-                setInputPrompt('Giải bài tập: ');
-                inputRef.current?.focus();
-              }}
-              className="px-2.5 py-1 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-white text-[11px] transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
-            >
-              <BookOpen size={11} className="stroke-[1.5] text-zinc-400" />
-              <span>Giải bài tập</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInputPrompt('Tóm tắt bài học: ');
-                inputRef.current?.focus();
-              }}
-              className="px-2.5 py-1 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-white text-[11px] transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
-            >
-              <FileText size={11} className="stroke-[1.5] text-zinc-400" />
-              <span>Tóm tắt</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInputPrompt('Tạo 5 câu trắc nghiệm: ');
-                inputRef.current?.focus();
-              }}
-              className="px-2.5 py-1 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 hover:text-white text-[11px] transition cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
-            >
-              <HelpCircle size={11} className="stroke-[1.5] text-zinc-400" />
-              <span>Tạo trắc nghiệm</span>
-            </button>
-          </div>
-        )}
-
         {/* Loading fallback nếu isLoading mà chưa có assistant message trong danh sách */}
         {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
-          <div className="flex gap-2.5 justify-start">
-            <div className="w-6 h-6 rounded-full bg-zinc-950/80 border border-zinc-500/30 text-zinc-300 flex items-center justify-center shrink-0 mt-0.5">
-              <Bot size={13} />
-            </div>
-            <div className="max-w-[85%] rounded-2xl p-3.5 bg-zinc-900/40 border border-zinc-800/50 text-zinc-200 text-xs leading-relaxed shadow-xs">
-              <div className="flex items-center gap-1.5 text-zinc-400 text-xs py-1">
-                <span className="animate-pulse">●</span>
-                <span className="animate-pulse delay-100">●</span>
-                <span className="animate-pulse delay-200">●</span>
-                <span className="ml-1 text-zinc-400">Gia sư đang phân tích...</span>
-              </div>
-            </div>
+          <div className="flex items-center gap-2 text-[12.5px] text-zinc-300 py-1" data-testid="ai-thinking-indicator">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-200 animate-pulse shrink-0" />
+            <span className="font-medium">{getThinkingLabel()}</span>
+            {elapsedSeconds > 0 && (
+              <span className="font-mono text-[11px] text-zinc-500 tabular-nums">{formatElapsed(elapsedSeconds)}</span>
+            )}
           </div>
         )}
 
-        {/* Error Alert */}
-        {error && (
+        {/* Error Alert (chỉ hiện cho lỗi trước khi gửi như hết credits — tránh nhân đôi với thẻ lỗi trong luồng chat) */}
+        {error && !hasInlineErrorCard && (
           <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
             <div className="space-y-1">
@@ -912,16 +1049,16 @@ export const AiCompanionWidget: React.FC = () => {
           onChange={handleFileSelect}
         />
 
-        {/* Nút Dừng streaming khi AI đang trả lời */}
-        {isStreaming && (
+        {/* Nút Dừng khi AI đang suy nghĩ hoặc stream (thay vì nút Gửi) */}
+        {(isStreaming || isLoading) && (
           <div className="flex justify-center mb-2">
             <button
               type="button"
               data-testid="ai-stop-streaming-btn"
               onClick={() => abortActiveStream()}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900 border border-rose-500/30 text-rose-300 text-xs font-medium hover:bg-rose-500/10 active:scale-95 transition cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-zinc-200 text-[11.5px] font-medium active:scale-95 transition cursor-pointer"
             >
-              <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+              <Square size={10} className="fill-current" />
               <span>Dừng tạo câu trả lời</span>
             </button>
           </div>
@@ -994,18 +1131,21 @@ export const AiCompanionWidget: React.FC = () => {
           </button>
         </form>
 
-        {/* Chân Trang: Thông tin năng lượng & Khuyến cáo học tập chuẩn Zen */}
+        {/* Chân Trang: trạng thái thật thay vì chấm xám giả "Phản hồi tức thì" */}
         <div className="space-y-1 mt-2 px-1">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+          <div className="flex items-center justify-between text-[10.5px] font-mono text-zinc-500">
             <span className="flex items-center gap-1">
-              {isOwner ? 'Đặc quyền Founder VIP · Credits ∞' : <>1 <Zap size={10} className="stroke-[1.5] text-zinc-400" /> / câu hỏi</>}
+              {isOwner ? 'Founder · ∞' : <>1 <Zap size={10} className="stroke-[1.5] text-zinc-500" /> / lượt</>}
             </span>
-            <span className="flex items-center gap-1 text-zinc-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse"></span>
-              Phản hồi tức thì
+            <span className="flex items-center gap-1.5 text-zinc-400 font-sans text-[10.5px]">
+              {!isOnline
+                ? 'Ngoại tuyến'
+                : isLoading || isStreaming
+                ? `${getThinkingLabel()} · ${formatElapsed(elapsedSeconds)}`
+                : 'Sẵn sàng'}
             </span>
           </div>
-          <p className="text-[9.5px] text-zinc-400/80 text-center font-sans">
+          <p className="text-[9.5px] text-zinc-500 text-center font-sans">
             Phản hồi AI mang tính tham khảo học tập (Luật 134/2025/QH15), vui lòng đối chiếu giáo trình chính thống.
           </p>
         </div>

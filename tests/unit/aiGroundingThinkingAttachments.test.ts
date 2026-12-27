@@ -14,6 +14,7 @@ import {
   inferAttachmentMime,
   truncateExtractedText,
 } from '../../src/utils/aiAttachmentUtils';
+import { useAiStore } from '../../src/stores/useAiStore';
 
 function createMockRes() {
   const res: any = {
@@ -400,5 +401,134 @@ describe('api/ai/companion handler upgrades', () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toBe('TOO_MANY_ATTACHMENTS');
+  });
+});
+
+describe('useAiStore offline/error/abort/retry state machine', () => {
+  const originalFetch = globalThis.fetch;
+  const originalOnLine = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+
+  beforeEach(() => {
+    useAiStore.setState({
+      aiCreditsBalance: 50,
+      freeCredits: 50,
+      purchasedCredits: 0,
+      aiPlan: 'free',
+      error: null,
+      isLoading: false,
+      isStreaming: false,
+      statusPhase: 'idle',
+      activeAbortController: null,
+      messages: [
+        {
+          id: 'welcome-1',
+          role: 'assistant',
+          content: 'Chào bạn. Tôi có thể giúp gì cho buổi học hôm nay?',
+          timestamp: Date.now(),
+        },
+      ],
+      sessions: [],
+    });
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    if (originalOnLine) {
+      Object.defineProperty(navigator, 'onLine', originalOnLine);
+    }
+    vi.restoreAllMocks();
+  });
+
+  it('returns an honest offline error card with 0 credit deduction instead of fake summarize/quiz slop', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+
+    await useAiStore.getState().sendMessage('Tóm tắt chương Nhiệt động lực học', 'summarize');
+
+    const state = useAiStore.getState();
+    const last = state.messages[state.messages.length - 1];
+    expect(last.errorKind).toBe('offline');
+    expect(last.creditsUsed).toBe(0);
+    expect(last.retryPayload?.prompt).toBe('Tóm tắt chương Nhiệt động lực học');
+    expect(last.content).not.toContain('\\Delta S');
+    expect(state.aiCreditsBalance).toBe(50);
+    expect(state.error).toBeNull();
+  });
+
+  it('handles SSE finishReason=ERROR mid-stream without charging credits and allows clean retry without duplicating user bubble', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+
+    const errorStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            `data: ${JSON.stringify({ text: 'Kết nối dịch vụ Gemini đang gián đoạn.', finishReason: 'ERROR', creditsDeducted: 0 })}\n\ndata: [DONE]\n\n`
+          )
+        );
+        controller.close();
+      },
+    });
+    const okStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            `data: ${JSON.stringify({ text: 'Câu trả lời đã khôi phục thành công.', modelUsed: 'gemini-2.5-flash' })}\n\ndata: [DONE]\n\n`
+          )
+        );
+        controller.close();
+      },
+    });
+
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(errorStream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+      )
+      .mockResolvedValueOnce(
+        new Response(okStream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+      );
+
+    await useAiStore.getState().sendMessage('Giải thích hiệu ứng Doppler', 'chat');
+
+    let state = useAiStore.getState();
+    const failedMsg = state.messages[state.messages.length - 1];
+    expect(failedMsg.errorKind).toBe('server');
+    expect(failedMsg.creditsUsed).toBe(0);
+    expect(state.aiCreditsBalance).toBe(50);
+
+    await useAiStore.getState().retryMessage(failedMsg.id);
+    state = useAiStore.getState();
+    const userMsgs = state.messages.filter((m) => m.role === 'user');
+    const lastAfterRetry = state.messages[state.messages.length - 1];
+    expect(userMsgs).toHaveLength(1);
+    expect(lastAfterRetry.errorKind).toBeUndefined();
+    expect(lastAfterRetry.content).toContain('khôi phục thành công');
+    expect(state.aiCreditsBalance).toBe(49);
+  });
+
+  it('distinguishes manual Stop abort from timeout and never labels it as timeout', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+
+    globalThis.fetch = vi.fn((_url, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const err = new Error('Aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    });
+
+    const sendPromise = useAiStore.getState().sendMessage('Phân tích đề dài', 'chat');
+    // Wait a tick for fetch to start and register AbortController
+    await new Promise((r) => setTimeout(r, 15));
+    useAiStore.getState().abortActiveStream();
+    await sendPromise;
+
+    const last = useAiStore.getState().messages[useAiStore.getState().messages.length - 1];
+    expect(last.isStopped).toBe(true);
+    expect(last.errorKind).toBeUndefined();
+    expect(last.statusNote).toContain('Đã dừng');
+    expect(last.creditsUsed).toBe(0);
+    expect(useAiStore.getState().aiCreditsBalance).toBe(50);
   });
 });
