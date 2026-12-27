@@ -153,6 +153,7 @@ export const SpacesWidget: React.FC = () => {
     brightnessLevel,
     overlayOpacity,
     ambientEffect,
+    videoQuality,
     hasError,
     useStaticFallback,
     selectPreset,
@@ -161,6 +162,7 @@ export const SpacesWidget: React.FC = () => {
     setBrightness,
     setOverlayOpacity,
     setAmbientEffect,
+    setVideoQuality,
     resetBackground
   } = useBackgroundStore();
 
@@ -187,6 +189,27 @@ export const SpacesWidget: React.FC = () => {
   const visibleCatalogItems = useMemo(
     () => filteredCatalogItems.slice(0, catalogLimit),
     [filteredCatalogItems, catalogLimit]
+  );
+  const catalogVideoItems = useMemo(
+    () => {
+      const presetIds = new Set(BACKGROUND_PRESETS.map((p) => p.id));
+      const q = searchQuery.trim().toLowerCase();
+      return catalogItems.filter(
+        (item) =>
+          item.category === 'video' &&
+          !presetIds.has(item.id) &&
+          (!q ||
+            item.title.toLowerCase().includes(q) ||
+            item.author.toLowerCase().includes(q) ||
+            (item.tags || []).some((t) => t.toLowerCase().includes(q)))
+      );
+    },
+    [catalogItems, searchQuery]
+  );
+  const [videoLimit, setVideoLimit] = useState(24);
+  const visibleCatalogVideos = useMemo(
+    () => catalogVideoItems.slice(0, videoLimit),
+    [catalogVideoItems, videoLimit]
   );
 
   // Tùy chỉnh tải lên & Dán URL
@@ -604,6 +627,41 @@ export const SpacesWidget: React.FC = () => {
               </div>
             )}
             {/* 1. Nhóm Video Presets khi filter === 'video' hoặc 'all' (chỉ khi không tìm kiếm) */}
+            {selectedTags.length === 0 && selectedCategory === 'video' && (
+              <div className="flex items-center justify-between gap-2 pb-1.5 px-0.5">
+                <span className="text-[10.5px] text-zinc-400">
+                  {BACKGROUND_PRESETS.filter((p) => p.category === 'video').length + catalogVideoItems.length} video loop HD
+                </span>
+                <div
+                  role="group"
+                  aria-label="Chất lượng video nền"
+                  className="inline-flex items-center p-0.5 rounded-full bg-white/[0.06] gap-0.5"
+                >
+                  {(
+                    [
+                      { id: 'auto', label: 'Tự động' },
+                      { id: 'hd', label: 'HD' },
+                      { id: 'saver', label: 'Nhẹ' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`video-quality-${opt.id}`}
+                      aria-pressed={videoQuality === opt.id}
+                      onClick={() => setVideoQuality(opt.id)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition cursor-pointer ${
+                        videoQuality === opt.id
+                          ? 'bg-white/[0.18] text-white'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {selectedTags.length === 0 && (selectedCategory === 'video' || (selectedCategory === 'all' && !searchQuery.trim())) && (
               <div data-testid="presets-grid" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))] gap-2">
                 {BACKGROUND_PRESETS.filter((p) =>
@@ -664,6 +722,76 @@ export const SpacesWidget: React.FC = () => {
                     </button>
                   );
                 })}
+              </div>
+            )}
+
+            {/* 1B. Toàn bộ 142 video loop HD từ spaces-catalog.json khi mở tab Video */}
+            {selectedTags.length === 0 && selectedCategory === 'video' && catalogVideoItems.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <div data-testid="catalog-videos-grid" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))] gap-2">
+                  {visibleCatalogVideos.map((item) => {
+                    const isLocked = item.isPro && !isPro;
+                    const isSelected = activePresetId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-testid={`preset-card-${item.id}`}
+                        style={{ contentVisibility: 'auto', containIntrinsicSize: '120px' }}
+                        onClick={() => {
+                          if (isLocked) {
+                            router.navigate('/billing');
+                          } else {
+                            cleanupPrevBlobUrl();
+                            handleSelectPreset(item.id);
+                          }
+                        }}
+                        className={`group relative rounded-xl overflow-hidden border text-left transition-all p-1.5 flex flex-col justify-between cursor-pointer ${
+                          isSelected
+                            ? 'border-white/40 bg-white/[0.08] ring-1 ring-white/25'
+                            : 'border-white/[0.08] bg-black/30 hover:bg-black/50 hover:border-white/20'
+                        }`}
+                      >
+                        <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-neutral-900 mb-1 border border-white/5">
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={item.title}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] font-medium bg-black/75 text-zinc-200 flex items-center gap-1">
+                            <Video size={8} />
+                            {videoQuality === 'saver' ? 'Nhẹ' : item.sizeMB ? `${item.sizeMB} MB` : 'HD'}
+                          </span>
+                          {isLocked && (
+                            <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-zinc-900/90 text-amber-300 font-bold text-[8px] border border-amber-400/30">
+                              PRO
+                            </span>
+                          )}
+                          {isSelected && !isLocked && (
+                            <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow">
+                              <Check size={11} strokeWidth={2} />
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-[11px] font-medium text-neutral-200 truncate">{item.title}</h4>
+                        <p className="text-[9px] text-zinc-400 truncate">{item.author}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+                {catalogVideoItems.length > visibleCatalogVideos.length && (
+                  <button
+                    type="button"
+                    data-testid="catalog-videos-load-more"
+                    onClick={() => setVideoLimit((prev) => prev + 24)}
+                    className="w-full py-2 rounded-lg bg-white/[0.05] border border-white/10 text-xs text-zinc-200 hover:bg-white/[0.1] cursor-pointer"
+                  >
+                    Tải thêm video loop (còn {catalogVideoItems.length - visibleCatalogVideos.length})
+                  </button>
+                )}
               </div>
             )}
 

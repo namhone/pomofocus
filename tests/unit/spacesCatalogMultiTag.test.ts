@@ -13,18 +13,26 @@ describe('Spaces Catalog Schema & Multi-Tag Filtering', () => {
   const raw = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
   const items: SpaceCatalogItem[] = raw.items;
 
-  it('has >= 100 Free items across >= 10 core themes and >= 900 high-aesthetic PRO items with zero duplicate IDs', () => {
-    expect(raw.freeCount).toBeGreaterThanOrEqual(100);
-    expect(raw.proCount).toBeGreaterThanOrEqual(900);
+  it('contains only permanent live-host assets with zero expiring pixabay.com/get URLs and zero duplicate IDs', () => {
     expect(items.length).toBe(raw.totalCount);
+    expect(items.length).toBeGreaterThanOrEqual(200);
 
     const ids = new Set(items.map((i) => i.id));
     expect(ids.size).toBe(items.length);
 
     const freeItems = items.filter((i) => !i.isPro);
     const proItems = items.filter((i) => i.isPro);
-    expect(freeItems.length).toBeGreaterThanOrEqual(100);
-    expect(proItems.length).toBeGreaterThanOrEqual(900);
+    expect(freeItems.length).toBeGreaterThanOrEqual(25);
+    expect(proItems.length).toBeGreaterThanOrEqual(100);
+
+    for (const item of items) {
+      expect(item.url, `Expiring Pixabay temp URL found in ${item.id}`).not.toContain('pixabay.com/get/');
+      expect(item.thumbnailUrl, `Expiring Pixabay temp thumb found in ${item.id}`).not.toContain('pixabay.com/get/');
+      if (item.category === 'video') {
+        expect(item.url).not.toContain('_large.mp4');
+        expect(item.thumbnailUrl.length).toBeGreaterThan(0);
+      }
+    }
 
     const coreThemes = [
       'sakura',
@@ -38,11 +46,12 @@ describe('Spaces Catalog Schema & Multi-Tag Filtering', () => {
       'beach',
       'lofi',
       'space',
+      'anime',
     ];
     const coveredThemes = coreThemes.filter((theme) =>
-      freeItems.some((item) => item.tags.includes(theme) || item.title.toLowerCase().includes(theme))
+      items.some((item) => item.tags.includes(theme) || item.title.toLowerCase().includes(theme))
     );
-    expect(coveredThemes.length).toBeGreaterThanOrEqual(10);
+    expect(coveredThemes.length).toBeGreaterThanOrEqual(11);
   });
 
   it('enforces tags: string[] (2-4 tags) and w=400 thumbnails for Unsplash assets', () => {

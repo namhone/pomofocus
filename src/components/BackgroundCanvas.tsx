@@ -4,6 +4,16 @@ import { FALLBACK_GRADIENTS } from '../data/backgroundPresets';
 import { PRO_SPACES_COLLECTION } from '../data/proSpaces';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { backgroundScrimOpacity, imageLuminance } from '../utils/backgroundContrast';
+import { VideoQualityMode } from '../types/background';
+
+function shouldUseSaverStream(mode: VideoQualityMode): boolean {
+  if (mode === 'saver') return true;
+  if (mode === 'hd') return false;
+  if (typeof navigator === 'undefined') return false;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (!conn) return false;
+  return Boolean(conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g' || conn.effectiveType === '3g');
+}
 
 export const BackgroundCanvas: React.FC = () => {
   const isEcoMode = useLayoutStore((s) => s.isEcoMode);
@@ -16,6 +26,7 @@ export const BackgroundCanvas: React.FC = () => {
     blurLevel,
     brightnessLevel,
     overlayOpacity,
+    videoQuality,
     useStaticFallback,
     hasError,
     setLoading,
@@ -42,8 +53,19 @@ export const BackgroundCanvas: React.FC = () => {
         catalogItems.find((p) => p.id === activePresetId) ||
         presets[0];
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
   const [sample, setSample] = useState<{ url: string; luminance: number } | null>(null);
   const sampleUrl = preset?.category === 'video' ? preset.fallbackUrl : preset?.url;
+  const resolvedVideoUrl =
+    preset?.category === 'video'
+      ? (shouldUseSaverStream(videoQuality) && (preset as { urlSaver?: string }).urlSaver
+          ? (preset as { urlSaver?: string }).urlSaver!
+          : preset.url)
+      : '';
+
+  useEffect(() => {
+    setVideoReady(false);
+  }, [resolvedVideoUrl]);
 
   useEffect(() => {
     if (!sampleUrl || (!sampleUrl.startsWith('http') && !sampleUrl.startsWith('/'))) return;
@@ -98,7 +120,8 @@ export const BackgroundCanvas: React.FC = () => {
           const playPromise = video.play?.();
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {
-              setError(true, 'Không thể phát video nền, tự động chuyển sang nền tĩnh dự phòng');
+              // Giữ nguyên ảnh poster tĩnh mượt mà nếu trình duyệt tạm chặn autoplay (không khóa cứng lỗi video)
+              setVideoReady(false);
             });
           }
         } catch {
@@ -183,11 +206,11 @@ export const BackgroundCanvas: React.FC = () => {
         }}
       />
 
-      {/* 2. Nền động Video */}
-      {isVideo && (
+      {/* 2. Nền động Video (chất lượng thích ứng HD / Tiết kiệm + crossfade mượt trên poster) */}
+      {isVideo && resolvedVideoUrl && (
         <video
           ref={videoRef}
-          key={`video-${preset.url}`}
+          key={`video-${resolvedVideoUrl}`}
           poster={preset.fallbackUrl?.startsWith('http') ? preset.fallbackUrl : undefined}
           autoPlay
           loop
@@ -195,14 +218,20 @@ export const BackgroundCanvas: React.FC = () => {
           playsInline
           preload="metadata"
           data-testid="background-video-element"
-          onLoadedData={() => setLoading(false)}
+          onLoadedData={() => {
+            setLoading(false);
+            setVideoReady(true);
+          }}
           onError={() => {
+            setVideoReady(false);
             setError(true, 'Video nền lỗi, tự động chuyển sang nền tĩnh dự phòng');
           }}
-          className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700"
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ${
+            videoReady ? 'opacity-100' : 'opacity-0'
+          }`}
           style={filterStyle}
         >
-          <source src={preset.url} type="video/mp4" />
+          <source src={resolvedVideoUrl} type="video/mp4" />
         </video>
       )}
 

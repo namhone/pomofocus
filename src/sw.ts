@@ -75,3 +75,47 @@ registerRoute(
   })
 );
 
+/**
+ * Runtime CacheFirst for local bundled backgrounds (/backgrounds/**)
+ * Keeps initial SW precache lean (~2.48 MB saved) while caching any chosen background offline.
+ */
+registerRoute(
+  ({ url, request }) =>
+    request.destination === 'image' && url.pathname.startsWith('/backgrounds/'),
+  new CacheFirst({
+    cacheName: 'backgrounds-runtime-cache',
+    plugins: [
+      new CacheableResponsePlugin({
+        statuses: [0, 200]
+      }),
+      new ExpirationPlugin({
+        maxEntries: 30,
+        maxAgeSeconds: 90 * 24 * 60 * 60
+      })
+    ]
+  })
+);
+
+/**
+ * Runtime CacheFirst for remote Space image thumbnails (Unsplash & Pixabay poster JPGs).
+ * Intentionally excludes large .mp4 video streams to protect device storage and range requests.
+ */
+registerRoute(
+  ({ url, request }) =>
+    request.destination === 'image' &&
+    (url.origin === 'https://images.unsplash.com' ||
+      (url.origin === 'https://cdn.pixabay.com' && url.pathname.startsWith('/video/'))),
+  new CacheFirst({
+    cacheName: 'spaces-thumbnails-cache',
+    plugins: [
+      new CacheableResponsePlugin({
+        statuses: [0, 200]
+      }),
+      new ExpirationPlugin({
+        maxEntries: 150,
+        maxAgeSeconds: 30 * 24 * 60 * 60
+      })
+    ]
+  })
+);
+

@@ -9,6 +9,8 @@ export interface SpaceCatalogItem {
   category: 'image' | 'video' | 'solid' | 'gradient';
   thumbnailUrl: string;
   url: string;
+  urlSaver?: string;
+  sizeMB?: number;
   fallbackUrl: string;
   tags: string[];
   isPro: boolean;

@@ -132,7 +132,7 @@ export default defineConfig({
       injectManifest: {
         maximumFileSizeToCacheInBytes: 3145728, // 3 MiB
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2,ttf}'],
-        globIgnores: ['downloads/**', 'version.json']
+        globIgnores: ['downloads/**', 'version.json', 'backgrounds/**']
       },
       workbox: {
         navigateFallbackDenylist: [/^\/downloads\/.*/, /^\/version\.json$/]

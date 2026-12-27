@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { BACKGROUND_PRESETS } from '../data/backgroundPresets';
 import { PRO_SPACES_COLLECTION } from '../data/proSpaces';
 import { loadSpacesCatalog, SpaceCatalogItem } from '../services/spacesCatalogService';
-import { BackgroundPreset, BackgroundStorageData, AmbientEffectType } from '../types/background';
+import { BackgroundPreset, BackgroundStorageData, AmbientEffectType, VideoQualityMode } from '../types/background';
 
 export const BACKGROUND_STORAGE_KEY = 'pomodoro_workspace_background_v1';
 export const pure_zen_black = 'pure_zen_black';
@@ -14,7 +14,8 @@ export const DEFAULT_BACKGROUND_STATE = {
   overlayOpacity: 30,
   customUrl: null as string | null,
   customType: null as 'image' | 'video' | null,
-  ambientEffect: 'none' as AmbientEffectType
+  ambientEffect: 'none' as AmbientEffectType,
+  videoQuality: 'auto' as VideoQualityMode
 };
 
 function loadStoredBackground(): typeof DEFAULT_BACKGROUND_STATE {
@@ -46,7 +47,10 @@ function loadStoredBackground(): typeof DEFAULT_BACKGROUND_STATE {
       customType: data.customType === 'video' || data.customType === 'image' ? data.customType : null,
       ambientEffect: (['none', 'rain', 'snow', 'sakura', 'fireflies'].includes(data.ambientEffect || '')
         ? data.ambientEffect
-        : 'none') as AmbientEffectType
+        : 'none') as AmbientEffectType,
+      videoQuality: (['auto', 'hd', 'saver'].includes(data.videoQuality || '')
+        ? data.videoQuality
+        : 'auto') as VideoQualityMode
     };
   } catch (err) {
     console.warn('Lỗi đọc background từ localStorage:', err);
@@ -65,7 +69,8 @@ function persistBackground(state: typeof DEFAULT_BACKGROUND_STATE): void {
       overlayOpacity: state.overlayOpacity,
       customUrl: state.customUrl,
       customType: state.customType,
-      ambientEffect: state.ambientEffect
+      ambientEffect: state.ambientEffect,
+      videoQuality: state.videoQuality
     };
     window.localStorage.setItem(BACKGROUND_STORAGE_KEY, JSON.stringify(data));
   } catch (err) {
@@ -85,6 +90,7 @@ export interface BackgroundStoreState {
   customUrl: string | null;
   customType: 'image' | 'video' | null;
   ambientEffect: AmbientEffectType;
+  videoQuality: VideoQualityMode;
 
   isLoading: boolean;
   hasError: boolean;
@@ -101,6 +107,7 @@ export interface BackgroundStoreState {
   setBrightness: (level: number) => void;
   setOverlayOpacity: (level: number) => void;
   setAmbientEffect: (effect: AmbientEffectType) => void;
+  setVideoQuality: (quality: VideoQualityMode) => void;
   setLoading: (loading: boolean) => void;
   setError: (hasError: boolean, message?: string) => void;
   setStaticFallback: (enabled: boolean) => void;
@@ -126,6 +133,7 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
   customUrl: initial.customUrl,
   customType: initial.customType,
   ambientEffect: initial.ambientEffect,
+  videoQuality: initial.videoQuality,
 
   isLoading: false,
   hasError: false,
@@ -159,7 +167,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: get().overlayOpacity,
       customUrl: null,
       customType: null,
-      ambientEffect: get().ambientEffect
+      ambientEffect: get().ambientEffect,
+      videoQuality: get().videoQuality
     });
   },
 
@@ -186,7 +195,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: 0,
       customUrl: null,
       customType: null,
-      ambientEffect: 'none'
+      ambientEffect: 'none',
+      videoQuality: get().videoQuality
     });
   },
 
@@ -210,7 +220,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: get().overlayOpacity,
       customUrl: trimmed,
       customType: type,
-      ambientEffect: get().ambientEffect
+      ambientEffect: get().ambientEffect,
+      videoQuality: get().videoQuality
     });
   },
 
@@ -224,7 +235,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: get().overlayOpacity,
       customUrl: get().customUrl,
       customType: get().customType,
-      ambientEffect: get().ambientEffect
+      ambientEffect: get().ambientEffect,
+      videoQuality: get().videoQuality
     });
   },
 
@@ -238,7 +250,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: get().overlayOpacity,
       customUrl: get().customUrl,
       customType: get().customType,
-      ambientEffect: get().ambientEffect
+      ambientEffect: get().ambientEffect,
+      videoQuality: get().videoQuality
     });
   },
 
@@ -252,7 +265,8 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: clamped,
       customUrl: get().customUrl,
       customType: get().customType,
-      ambientEffect: get().ambientEffect
+      ambientEffect: get().ambientEffect,
+      videoQuality: get().videoQuality
     });
   },
 
@@ -265,7 +279,22 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
       overlayOpacity: get().overlayOpacity,
       customUrl: get().customUrl,
       customType: get().customType,
-      ambientEffect: effect
+      ambientEffect: effect,
+      videoQuality: get().videoQuality
+    });
+  },
+
+  setVideoQuality: (quality: VideoQualityMode) => {
+    set({ videoQuality: quality });
+    persistBackground({
+      activePresetId: get().activePresetId,
+      blurLevel: get().blurLevel,
+      brightnessLevel: get().brightnessLevel,
+      overlayOpacity: get().overlayOpacity,
+      customUrl: get().customUrl,
+      customType: get().customType,
+      ambientEffect: get().ambientEffect,
+      videoQuality: quality
     });
   },
 
@@ -292,7 +321,7 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
   },
 
   getActivePreset: () => {
-    const { activePresetId, presets, customUrl, customType } = get();
+    const { activePresetId, presets, catalogItems, customUrl, customType } = get();
     if (activePresetId === 'custom' && customUrl) {
       return {
         id: 'custom',
@@ -307,7 +336,12 @@ export const useBackgroundStore = create<BackgroundStoreState>((set, get) => ({
         tags: ['custom']
       };
     }
-    return presets.find((p) => p.id === activePresetId) || presets[0];
+    return (
+      presets.find((p) => p.id === activePresetId) ||
+      PRO_SPACES_COLLECTION.find((p) => p.id === activePresetId) ||
+      catalogItems.find((p) => p.id === activePresetId) as BackgroundPreset | undefined ||
+      presets[0]
+    );
   }
 }));
 
