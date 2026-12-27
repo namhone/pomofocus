@@ -3641,8 +3641,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 {/* Mini badge alias for whiteboard tests */}
                 <div data-testid="room-timer-mini-sync-badge" className="hidden">Đồng bộ nhóm <UiSymbol name="⏱️" /></div>
 
-                {/* Phase Selectors on Desktop */}
-                <div className="hidden sm:flex items-center gap-0.5 bg-black/40 p-0.5 rounded-lg border border-white/5 text-[10px]">
+                {/* Phase Selectors on Desktop (>=1280px to keep 1024px header single-line) */}
+                <div className="hidden xl:flex items-center gap-0.5 bg-black/40 p-0.5 rounded-lg border border-white/5 text-[10px]">
                   <button
                     type="button"
                     data-testid="room-timer-phase-work"
@@ -3730,7 +3730,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 title="Sao chép link mời bạn học"
               >
                 {copiedLink ? <Check size={14} className="text-zinc-300" /> : <Copy size={14} />}
-                <span>{copiedLink ? 'Đã chép link!' : 'Mời'}</span>
+                <span className="hidden xl:inline">{copiedLink ? 'Đã chép link!' : 'Mời'}</span>
               </button>
               <button
                 type="button"

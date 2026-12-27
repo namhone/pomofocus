@@ -1682,7 +1682,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
           title="Tải lên tài liệu PDF, word (.docx) hoặc ảnh đề thi để cùng giải"
         >
           <FileUp size={14} className="text-zinc-300 shrink-0" />
-          <span className="hidden sm:inline whitespace-nowrap">Tài liệu</span>
+          <span className="hidden xl:inline whitespace-nowrap">Tài liệu</span>
         </button>
 
         <span className="w-px h-5 bg-white/10 shrink-0" />
@@ -1865,7 +1865,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
                 className="w-3.5 h-3.5 rounded-full border border-white/40 block shadow-xs"
                 style={{ backgroundColor: currentColor }}
               />
-              <span className="hidden sm:inline text-xs font-medium">Nét & màu</span>
+              <span className="hidden xl:inline text-xs font-medium">Nét & màu</span>
               <Sliders size={12} className="opacity-75" />
             </button>
 
@@ -1977,7 +1977,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
             title="Lưu ảnh bài học về máy"
           >
             <Download size={13} className="shrink-0" />
-            <span className="hidden sm:inline whitespace-nowrap">Lưu ảnh</span>
+            <span className="hidden xl:inline whitespace-nowrap">Lưu ảnh</span>
           </button>
         </div>
       </div>
