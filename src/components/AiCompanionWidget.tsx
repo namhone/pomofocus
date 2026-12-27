@@ -20,9 +20,15 @@ import {
   Pin,
   BookOpen,
   FileText,
-  HelpCircle
+  HelpCircle,
+  Globe,
+  Brain,
+  ChevronDown,
+  ExternalLink,
+  Upload
 } from 'lucide-react';
-import { useAiStore, AiActionType, AI_CREDIT_COSTS, isOwnerAiUser } from '../stores/useAiStore';
+import { useAiStore, AiActionType, AiThinkingMode, AI_CREDIT_COSTS, isOwnerAiUser } from '../stores/useAiStore';
+import { MAX_ATTACHMENTS_PER_MESSAGE } from '../utils/aiAttachmentUtils';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useNoteStore } from '../stores/useNoteStore';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -63,24 +69,30 @@ export const AiCompanionWidget: React.FC = () => {
     createNewSession,
     loadSession,
     deleteSession,
-    openTopupModal
+    openTopupModal,
+    thinkingMode,
+    useGrounding,
+    setThinkingMode,
+    setUseGrounding
   } = useAiStore();
 
   const [inputPrompt, setInputPrompt] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [insertedNoteId, setInsertedNoteId] = useState<string | null>(null);
   const [showHistoryDropdown, setShowHistoryDropdown] = useState(false);
+  const [expandedThoughts, setExpandedThoughts] = useState<Record<string, boolean>>({});
+  const [isDragOver, setIsDragOver] = useState(false);
   const [pendingConfirmation, setPendingConfirmation] = useState<{
     prompt: string;
     actionType: AiActionType;
     cost: number;
   } | null>(null);
 
-  // Attachment state
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [attachmentInfo, setAttachmentInfo] = useState<AiAttachmentInfo | null>(null);
+  // Multi-attachment state (up to 3 files per message)
+  const [attachments, setAttachments] = useState<AiAttachmentInfo[]>([]);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const hasSelectedFile = attachments.length > 0;
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -152,37 +164,69 @@ export const AiCompanionWidget: React.FC = () => {
     }
   };
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processIncomingFiles = async (files: File[]) => {
+    if (!files.length) return;
     setFileError(null);
+    const remainingSlots = MAX_ATTACHMENTS_PER_MESSAGE - attachments.length;
+    if (remainingSlots <= 0) {
+      setFileError(`Tối đa ${MAX_ATTACHMENTS_PER_MESSAGE} tệp đính kèm cho mỗi câu hỏi.`);
+      return;
+    }
+    const queue = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      setFileError(`Chỉ thêm ${remainingSlots} tệp đầu tiên (tối đa ${MAX_ATTACHMENTS_PER_MESSAGE} tệp/lượt).`);
+    }
     setIsProcessingFile(true);
     try {
-      const processed = await AiChatService.processAttachment(file, user?.id || 'guest');
-      setSelectedFile(file);
-      setAttachmentInfo(processed);
+      const processedList: AiAttachmentInfo[] = [];
+      for (const file of queue) {
+        const processed = await AiChatService.processAttachment(file, user?.id || 'guest');
+        processedList.push(processed);
+      }
+      setAttachments((prev) => [...prev, ...processedList].slice(0, MAX_ATTACHMENTS_PER_MESSAGE));
     } catch (err: any) {
       setFileError(err.message || 'Lỗi xử lý file đính kèm.');
-      setSelectedFile(null);
-      setAttachmentInfo(null);
     } finally {
       setIsProcessingFile(false);
-      // Reset input value để chọn lại file cũ được
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const handleRemoveFile = () => {
-    setSelectedFile(null);
-    setAttachmentInfo(null);
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    await processIncomingFiles(files);
+  };
+
+  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      await processIncomingFiles(files);
+    }
+  };
+
+  const handleRemoveFile = (index?: number) => {
+    if (typeof index === 'number') {
+      setAttachments((prev) => prev.filter((_, idx) => idx !== index));
+    } else {
+      setAttachments([]);
+    }
     setFileError(null);
   };
 
   const executeSendMessage = async (
     textToSend: string,
     effectiveAction: AiActionType,
-    attachmentPayload?: AiAttachmentInfo
+    attachmentPayload?: AiAttachmentInfo[]
   ) => {
     const cost = isOwner ? 0 : (AI_CREDIT_COSTS[effectiveAction] || 1);
     if (!isOwner && aiCreditsBalance < cost) {
@@ -191,7 +235,8 @@ export const AiCompanionWidget: React.FC = () => {
     }
 
     setInputPrompt('');
-    handleRemoveFile();
+    setAttachments([]);
+    setFileError(null);
 
     try {
       await sendMessage(textToSend, effectiveAction, attachmentPayload);
@@ -202,9 +247,9 @@ export const AiCompanionWidget: React.FC = () => {
 
   const handleSend = async (action: AiActionType = 'chat', customText?: string) => {
     const textToSend = customText !== undefined ? customText : inputPrompt;
-    if (!textToSend.trim() && !attachmentInfo) return;
+    if (!textToSend.trim() && attachments.length === 0) return;
 
-    const effectiveAction = attachmentInfo ? 'multimodal' : action;
+    const effectiveAction = attachments.length > 0 ? 'multimodal' : action;
     const lower = textToSend.toLowerCase();
     const isHighCost =
       effectiveAction === 'summarize' ||
@@ -214,7 +259,7 @@ export const AiCompanionWidget: React.FC = () => {
       lower.includes('quiz') ||
       lower.includes('đề thi');
 
-    if (isHighCost && !customText && !attachmentInfo && !isOwner) {
+    if (isHighCost && !customText && attachments.length === 0 && !isOwner) {
       const determinedAction: AiActionType =
         lower.includes('trắc nghiệm') || lower.includes('quiz') ? 'quiz' : 'summarize';
       const cost = AI_CREDIT_COSTS[determinedAction];
@@ -226,7 +271,7 @@ export const AiCompanionWidget: React.FC = () => {
       return;
     }
 
-    await executeSendMessage(textToSend, effectiveAction, attachmentInfo || undefined);
+    await executeSendMessage(textToSend, effectiveAction, attachments.length > 0 ? attachments : undefined);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -253,12 +298,33 @@ export const AiCompanionWidget: React.FC = () => {
       <div
         data-testid="ai-companion-drawer"
         aria-hidden={!isOpen}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isDragOver) setIsDragOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          setIsDragOver(false);
+        }}
+        onDrop={async (e) => {
+          e.preventDefault();
+          setIsDragOver(false);
+          const dropped = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+          await processIncomingFiles(dropped);
+        }}
         className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-40 w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full bg-[#101319]/[0.97] border-l border-zinc-800 shadow-[-20px_0_50px_rgba(0,0,0,0.6)] flex flex-col will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           isOpen
             ? 'translate-x-0 opacity-100 pointer-events-auto'
             : 'translate-x-full opacity-0 pointer-events-none invisible'
         }`}
       >
+        {isDragOver && (
+          <div className="pointer-events-none absolute inset-2 z-[60] rounded-2xl border-2 border-dashed border-white/40 bg-[#101319]/90 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center p-6">
+            <Upload size={28} className="text-zinc-200" />
+            <p className="text-sm font-semibold text-white">Thả tệp vào đây để AI phân tích</p>
+            <p className="text-xs text-zinc-400">Hỗ trợ ảnh (PNG/JPG/WebP), PDF, DOCX, TXT, MD, CSV, code (tối đa 3 tệp)</p>
+          </div>
+        )}
       {/* 1. Header 1 Hàng Ngang Tinh Gọn (Tránh chèn ép, đảm bảo khoảng cách thông thoáng) */}
       <div className="h-14 px-3 sm:px-4 flex items-center justify-between border-b border-zinc-800/80 bg-[#101319] shrink-0 gap-2.5">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
@@ -424,13 +490,13 @@ export const AiCompanionWidget: React.FC = () => {
               <div key={msg.id} className="flex gap-2.5 justify-end">
                 <div className="max-w-[85%] rounded-2xl p-3.5 bg-zinc-800/80 border border-zinc-700/50 text-zinc-100 text-xs leading-relaxed shadow-sm">
                   {/* File đính kèm nếu có */}
-                  {msg.attachmentName && (
-                    <div className="mb-2 bg-zinc-900/80 border border-zinc-500/30 px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 text-zinc-300">
+                  {(msg.attachmentNames && msg.attachmentNames.length > 0 ? msg.attachmentNames : msg.attachmentName ? [msg.attachmentName] : []).map((name, idx) => (
+                    <div key={`${name}-${idx}`} className="mb-1.5 bg-zinc-900/80 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 text-zinc-300">
                       <FileCheck size={13} className="text-zinc-300 shrink-0" />
-                      <span className="font-medium truncate max-w-[200px]">{msg.attachmentName}</span>
-                      <span className="text-[10px] text-zinc-400 ml-auto">Đề cương đính kèm</span>
+                      <span className="font-medium truncate max-w-[200px]">{name}</span>
+                      <span className="text-[10px] text-zinc-400 ml-auto shrink-0">Đính kèm</span>
                     </div>
-                  )}
+                  ))}
 
                   <div className="whitespace-pre-wrap select-text">{msg.content}</div>
                 </div>
@@ -461,7 +527,58 @@ export const AiCompanionWidget: React.FC = () => {
                   </div>
                 ) : (
                   <>
+                    {/* Quá trình tư duy (thu gọn mặc định để câu trả lời luôn thoáng) */}
+                    {msg.thoughts && (
+                      <div className="mb-2.5">
+                        <button
+                          type="button"
+                          data-testid={`ai-thoughts-toggle-${msg.id}`}
+                          onClick={() =>
+                            setExpandedThoughts((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.11] text-[10.5px] font-medium text-zinc-300 transition cursor-pointer"
+                        >
+                          <Brain size={11} className="text-zinc-300 shrink-0" />
+                          <span>Quá trình tư duy</span>
+                          <ChevronDown
+                            size={11}
+                            className={`transition-transform duration-150 ${expandedThoughts[msg.id] ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                        {expandedThoughts[msg.id] && (
+                          <div className="mt-1.5 p-2.5 rounded-xl bg-black/30 border border-white/[0.06] text-[11px] leading-relaxed text-zinc-400 whitespace-pre-wrap max-h-48 overflow-y-auto">
+                            {msg.thoughts}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <FormattedAiMessage content={msg.content} />
+
+                    {/* Nguồn tham khảo từ Google Search Grounding (chỉ URL thật từ Gemini) */}
+                    {msg.sources && msg.sources.length > 0 && (
+                      <div data-testid="ai-sources-list" className="mt-2.5 pt-2 border-t border-white/[0.06] space-y-1.5">
+                        <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-400">
+                          <Globe size={10} className="shrink-0" />
+                          <span>Nguồn tham khảo ({msg.sources.length})</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {msg.sources.map((src) => (
+                            <a
+                              key={src.url}
+                              href={src.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-zinc-300 hover:text-white transition truncate"
+                              title={src.url}
+                            >
+                              <span className="truncate max-w-[180px]">{src.title}</span>
+                              <ExternalLink size={9} className="shrink-0 opacity-70" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Nút Viết Tiếp... Nếu chạm trần Tokens */}
                     {msg.isTruncated && (
@@ -532,6 +649,21 @@ export const AiCompanionWidget: React.FC = () => {
                             <Sparkles size={10} className="text-zinc-400 stroke-[1.5] shrink-0" />
                             Nội dung do AI tạo (Luật 134/2025/QH15)
                           </span>
+                          {msg.modelUsed && (
+                            <>
+                              <span>•</span>
+                              <span className="font-mono text-[9.5px] text-zinc-400">{msg.modelUsed}</span>
+                            </>
+                          )}
+                          {msg.grounded && (
+                            <>
+                              <span>•</span>
+                              <span className="inline-flex items-center gap-0.5 text-zinc-300">
+                                <Globe size={9} />
+                                Web
+                              </span>
+                            </>
+                          )}
                           {typeof msg.creditsUsed === 'number' && msg.creditsUsed > 0 && (
                             <>
                               <span>•</span>
@@ -672,28 +804,47 @@ export const AiCompanionWidget: React.FC = () => {
 
       {/* 4. Khung Nhập Liệu & Đính Kèm File (Liquid Glass Unified Capsule) */}
       <div className="relative z-10 p-3 pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] bg-[#171A21] border-t border-white/5 shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
-        {/* File Preview Pill nếu có file được chọn */}
-        {selectedFile && (
-          <div className="mb-2 p-2 rounded-xl bg-zinc-900 border border-zinc-500/40 flex items-center justify-between text-xs text-zinc-200">
-            <div className="flex items-center gap-2 truncate max-w-[340px]">
-              <Paperclip size={14} className="text-zinc-300 shrink-0" />
-              <span className="font-medium truncate">{selectedFile.name}</span>
-              <span className="text-[10px] text-zinc-400">
-                ({(selectedFile.size / 1024).toFixed(0)} KB)
-              </span>
-              <span className="px-1.5 py-0.2 rounded bg-white/10 text-zinc-200 text-[10px] font-bold">
-                {isOwner ? 'Miễn phí' : '-5 Credits'}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleRemoveFile}
-              className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer"
-              title="Xóa file đính kèm"
-              aria-label="Xóa file đính kèm"
-            >
-              <X size={14} />
-            </button>
+        {/* Multi-file Attachment Preview Chips (tối đa 3 tệp) */}
+        {attachments.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="ai-attachment-preview-list">
+            {attachments.map((att, idx) => (
+              <div
+                key={`${att.fileName}-${idx}`}
+                className="flex items-center gap-2 rounded-xl bg-white/[0.06] border border-white/10 pl-1.5 pr-1 py-1 text-xs text-zinc-200 max-w-full"
+              >
+                {att.previewDataUrl ? (
+                  <img
+                    src={att.previewDataUrl}
+                    alt={att.fileName}
+                    className="w-7 h-7 rounded-lg object-cover shrink-0 border border-white/10"
+                  />
+                ) : (
+                  <span className="w-7 h-7 rounded-lg bg-white/[0.08] flex items-center justify-center shrink-0">
+                    <FileCheck size={13} className="text-zinc-300" />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <div className="font-medium truncate max-w-[160px] text-[11px]">{att.fileName}</div>
+                  <div className="text-[9.5px] text-zinc-400">
+                    {att.extractedChars
+                      ? `${att.kind?.toUpperCase() || 'DOC'} · ${att.extractedChars.toLocaleString('vi-VN')} ký tự`
+                      : `${att.kind === 'image' ? 'Ảnh đã nén' : 'PDF'} · ${(att.fileSize / 1024).toFixed(0)} KB`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveFile(idx)}
+                  className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                  title="Xóa file đính kèm"
+                  aria-label="Xóa file đính kèm"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            ))}
+            {isProcessingFile && (
+              <span className="inline-flex items-center px-2 py-1 text-[10px] text-zinc-400">Đang xử lý tệp...</span>
+            )}
           </div>
         )}
 
@@ -703,11 +854,60 @@ export const AiCompanionWidget: React.FC = () => {
           </div>
         )}
 
-        {/* Input ẩn để chọn file */}
+        {/* Thinking Depth + Web Grounding Bar (Apple monochrome micro-controls) */}
+        <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+          <div
+            role="group"
+            aria-label="Mức độ tư duy AI"
+            className="inline-flex items-center p-0.5 rounded-full bg-white/[0.06] gap-0.5"
+          >
+            {(
+              [
+                { id: 'fast', label: 'Nhanh' },
+                { id: 'balanced', label: 'Chuẩn' },
+                { id: 'deep', label: 'Sâu' }
+              ] as Array<{ id: AiThinkingMode; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`ai-thinking-${opt.id}`}
+                aria-pressed={thinkingMode === opt.id}
+                onClick={() => setThinkingMode(opt.id)}
+                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium transition cursor-pointer ${
+                  thinkingMode === opt.id
+                    ? 'bg-white/[0.16] text-white shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            data-testid="ai-grounding-toggle"
+            aria-pressed={useGrounding}
+            onClick={() => setUseGrounding(!useGrounding)}
+            title="Tìm kiếm nguồn tham khảo Web trực tiếp (Google Search Grounding)"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition cursor-pointer ${
+              useGrounding
+                ? 'bg-white/[0.16] text-white shadow-sm'
+                : 'bg-white/[0.05] text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Globe size={11} className="shrink-0" />
+            <span>Nguồn Web</span>
+          </button>
+        </div>
+
+        {/* Input ẩn để chọn file (đã bỏ .doc cũ không hỗ trợ, thêm .md/.csv/.json/code) */}
         <input
           ref={fileInputRef}
           type="file"
-          accept=".docx,.doc,.jpg,.jpeg,.png,.webp,.pdf,text/*"
+          multiple
+          accept=".docx,.pdf,.jpg,.jpeg,.png,.webp,.gif,.txt,.md,.csv,.json,.js,.ts,.tsx,.py,.html,.css,.sql,.xml,text/*"
           className="hidden"
           onChange={handleFileSelect}
         />
@@ -745,18 +945,18 @@ export const AiCompanionWidget: React.FC = () => {
             data-testid="ai-attach-file-btn"
             onClick={() => fileInputRef.current?.click()}
             disabled={isLoading || isProcessingFile}
-            title="Đính kèm đề cương / tài liệu ôn tập (.docx, .pdf, ảnh tối đa 10mb)"
+            title="Đính kèm tài liệu (ảnh, PDF, DOCX, TXT/MD/code — tối đa 3 tệp)"
             aria-label="Đính kèm đề cương / tài liệu ôn tập"
             className={`w-7 h-7 rounded-xl flex items-center justify-center transition active:scale-95 shrink-0 cursor-pointer ${
-              selectedFile
-                ? 'bg-zinc-700/20 text-zinc-300 border border-zinc-500/40'
+              hasSelectedFile
+                ? 'bg-white/[0.14] text-white'
                 : 'text-zinc-400 hover:text-white hover:bg-white/10'
             }`}
           >
             <Paperclip size={15} />
           </button>
 
-          {/* Ô Nhập Câu Hỏi Liền Mạch Tự Dãn Nở Đa Dòng (Shift+Enter để xuống dòng) */}
+          {/* Ô Nhập Câu Hỏi Liền Mạch Tự Dãn Nở Đa Dòng (Shift+Enter để xuống dòng, Ctrl+V dán ảnh) */}
           <textarea
             ref={inputRef}
             rows={1}
@@ -766,12 +966,13 @@ export const AiCompanionWidget: React.FC = () => {
             value={inputPrompt}
             onChange={(e) => setInputPrompt(e.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={
               !isOwner && aiCreditsBalance < 1
                 ? 'Hết AI Credits. Bấm để nạp thêm...'
-                : selectedFile
-                ? `Yêu cầu phân tích "${selectedFile.name}"... (Shift+Enter xuống dòng)`
-                : 'Nhập câu hỏi bài tập, khái niệm cần giải thích... (Shift+Enter để xuống dòng)'
+                : hasSelectedFile
+                ? `Hỏi về ${attachments.length} tệp đính kèm... (Shift+Enter xuống dòng)`
+                : 'Hỏi bài, dán ảnh, kéo thả tệp... (Shift+Enter xuống dòng)'
             }
             className="no-focus-ring flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 text-xs md:text-sm text-zinc-100 placeholder-zinc-400 py-1.5 px-1 leading-relaxed resize-none max-h-36 overflow-y-auto scrollbar-none"
           />
@@ -780,11 +981,11 @@ export const AiCompanionWidget: React.FC = () => {
           <button
             type="submit"
             data-testid="ai-submit-btn"
-            disabled={(!inputPrompt.trim() && !selectedFile) || isLoading || isProcessingFile}
+            disabled={(!inputPrompt.trim() && !hasSelectedFile) || isLoading || isProcessingFile}
             title="Gửi câu hỏi (Enter)"
             aria-label="Gửi câu hỏi"
             className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-95 shrink-0 ${
-              (inputPrompt.trim() || selectedFile) && !isLoading && !isProcessingFile
+              (inputPrompt.trim() || hasSelectedFile) && !isLoading && !isProcessingFile
                 ? 'bg-white text-zinc-950 font-bold hover:bg-zinc-200 shadow-md cursor-pointer'
                 : 'text-zinc-400 bg-transparent cursor-not-allowed'
             }`}

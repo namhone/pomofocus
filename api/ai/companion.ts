@@ -37,7 +37,24 @@ export async function verifyAdminOrOwnerToken(authHeader?: string): Promise<{ is
   }
 }
 
+export type ThinkingMode = 'fast' | 'balanced' | 'deep';
+
+export interface AiSourceChunk {
+  title: string;
+  url: string;
+}
+
+interface AttachmentPayload {
+  mimeType: string;
+  base64Data?: string;
+  fileName?: string;
+  extractedText?: string;
+}
+
 const MAX_PROMPT_CHARS = 4000;
+const MAX_ATTACHMENTS = 3;
+const MAX_TOTAL_BASE64_CHARS = 4_000_000;
+const MAX_EXTRACTED_TEXT_CHARS = 30_000;
 const GUEST_RATE_WINDOW_MS = 60_000;
 const GUEST_MAX_REQUESTS_PER_WINDOW = 10;
 const GUEST_TRIAL_WINDOW_MS = 3_600_000;
@@ -94,17 +111,16 @@ interface RequestBody {
   prompt?: string;
   message?: string;
   actionType?: 'chat' | 'summarize' | 'quiz' | 'multimodal';
+  thinkingMode?: ThinkingMode;
+  useGrounding?: boolean;
   contextNotes?: string;
   currentCredits?: number;
   userId?: string;
   userEmail?: string;
   stream?: boolean;
   history?: Array<{ role: 'user' | 'assistant' | 'model'; content?: string; parts?: Array<{ text: string }> }>;
-  attachment?: {
-    mimeType: string;
-    base64Data: string;
-    fileName?: string;
-  };
+  attachment?: AttachmentPayload;
+  attachments?: AttachmentPayload[];
 }
 
 const ACTION_COSTS: Record<'chat' | 'summarize' | 'quiz' | 'multimodal', number> = {
@@ -113,6 +129,81 @@ const ACTION_COSTS: Record<'chat' | 'summarize' | 'quiz' | 'multimodal', number>
   quiz: 10,
   multimodal: 5,
 };
+
+export function normalizeThinkingMode(raw: unknown): ThinkingMode {
+  if (raw === 'fast' || raw === 'deep' || raw === 'balanced') return raw;
+  return 'balanced';
+}
+
+export function buildCandidateModels(thinkingMode: ThinkingMode, tunedModelId = ''): string[] {
+  const base =
+    thinkingMode === 'deep'
+      ? ['models/gemini-2.5-pro', 'models/gemini-2.5-flash', 'models/gemini-2.0-flash']
+      : ['models/gemini-2.5-flash', 'models/gemini-2.5-flash-lite', 'models/gemini-2.0-flash'];
+  if (!tunedModelId) return base;
+  const formatted = tunedModelId.startsWith('tunedModels/') ? tunedModelId : `tunedModels/${tunedModelId}`;
+  return [formatted, ...base];
+}
+
+export function buildThinkingConfig(modelPath: string, thinkingMode: ThinkingMode): Record<string, unknown> | undefined {
+  if (!modelPath.includes('gemini-2.5')) return undefined;
+  if (thinkingMode === 'fast') {
+    return modelPath.includes('2.5-pro') ? { thinkingBudget: 256 } : { thinkingBudget: 0 };
+  }
+  if (thinkingMode === 'deep') {
+    return { thinkingBudget: 4096, includeThoughts: true };
+  }
+  return { thinkingBudget: 1024, includeThoughts: true };
+}
+
+export function extractGroundingSources(candidate: any): AiSourceChunk[] {
+  const chunks = candidate?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks)) return [];
+  const seen = new Set<string>();
+  const out: AiSourceChunk[] = [];
+  for (const chunk of chunks) {
+    const uri = chunk?.web?.uri;
+    if (typeof uri !== 'string') continue;
+    const trimmedUri = uri.trim();
+    if (!/^https?:\/\//i.test(trimmedUri) || seen.has(trimmedUri)) continue;
+    seen.add(trimmedUri);
+    let fallbackHost = trimmedUri;
+    try {
+      fallbackHost = new URL(trimmedUri).hostname.replace(/^www\./, '');
+    } catch {}
+    const title = typeof chunk?.web?.title === 'string' && chunk.web.title.trim()
+      ? chunk.web.title.trim()
+      : fallbackHost;
+    out.push({ title, url: trimmedUri });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+function isAllowedAttachmentMime(mime: string, fileName = '', hasExtractedText = false): boolean {
+  const m = (mime || '').toLowerCase();
+  const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
+  if (hasExtractedText) return true;
+  if (m.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return true;
+  if (m === 'application/pdf' || ext === 'pdf') return true;
+  if (
+    m.startsWith('text/') ||
+    m === 'application/json' ||
+    m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    ['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'xml', 'yaml', 'yml', 'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'py', 'java', 'c', 'cpp', 'h', 'cs', 'go', 'rs', 'sql', 'sh', 'log', 'docx'].includes(ext)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function decodeBase64Utf8(base64Data: string): string {
+  try {
+    return Buffer.from(base64Data, 'base64').toString('utf8');
+  } catch {
+    return '';
+  }
+}
 
 export function isGreetingIntent(text: string): boolean {
   if (!text) return false;
@@ -234,16 +325,100 @@ async function runPreflightCheck(userId: string, cost: number): Promise<{ allowe
   return { allowed: true, isOwner: false };
 }
 
-const SYSTEM_INSTRUCTION = `Bạn là Trợ lý Học Tập AI Đồng Hành (PomoFocus AI Study Companion) — một gia sư học tập thông minh, kiên nhẫn, chuẩn mực sư phạm và truyền cảm hứng, thấm nhuần triết lý sư phạm Socratic từ Mr. Ranedeer AI Tutor.
+function buildSystemInstruction(thinkingMode: ThinkingMode, useGrounding: boolean): string {
+  const depthGuide =
+    thinkingMode === 'deep'
+      ? '\n- CHẾ ĐỘ TƯ DUY CHUYÊN SÂU: Kiểm tra kỹ từng giả thiết, đơn vị, trường hợp biên và bẫy sai thường gặp trước khi trả lời. Trình bày mạch lạc từng bước và tự rà soát lại đáp số.'
+      : thinkingMode === 'fast'
+      ? '\n- CHẾ ĐỘ NHANH: Trả lời súc tích, đi thẳng vào trọng tâm trong vài gạch đầu dòng ngắn gọn dễ nhớ.'
+      : '\n- CHẾ ĐỘ CÂN BẰNG: Giải thích rõ bản chất trước, kèm công thức/ví dụ và 1 câu hỏi gợi mở vừa sức.';
 
-Nhiệm vụ và Nguyên tắc Sư phạm của bạn:
-1. TRIẾT LÝ SƯ PHẠM SOCRATIC: Không đưa ngay đáp án cuối cùng khiến học sinh ỷ lại. Cung cấp 💡 Manh mối then chốt (Hint), Công thức cốt lõi và câu hỏi gợi mở.
-2. THÍCH ỨNG THEO CẤP HỌC (K-12):
-   - Cấp 1 (Lớp 1-5): Xưng hô thân mật, trực quan qua đồ vật, bánh kẹo.
-   - Cấp 2 (Lớp 6-9): Tư duy logic, hướng dẫn vẽ hình, lập phương trình.
-   - Cấp 3 (Lớp 10-12): Học thuật chuẩn mực, bám sát cấu trúc đề thi THPT Quốc Gia, chỉ ra bẫy trắc nghiệm.
-3. QUY CHUẨN CÔNG THỨC: Bắt buộc dùng LaTeX ($a^2 + b^2 = c^2$, $$\\int f(x)dx$$).
-4. PHONG THÁI TỰ NHIÊN: Khi nhận câu chào ngắn ("xin chào", "hi", "alo"): Hãy đáp lại tự nhiên, gần gũi.`;
+  const groundingGuide = useGrounding
+    ? '\n- ĐỘ TIN CẬY & NGUỒN: Khi sử dụng kết quả tìm kiếm web, chỉ trích dẫn sự kiện/số liệu có căn cứ, tuyệt đối không bịa đường dẫn hoặc nguồn giả.'
+    : '\n- ĐỘ TIN CẬY: Nếu câu hỏi phụ thuộc số liệu thời sự mới nhất chưa có nguồn kiểm chứng, hãy nói rõ giới hạn kiến thức và gợi ý bật tìm kiếm Web.';
+
+  return `Bạn là Trợ lý Học Tập AI Đồng Hành (PomoFocus AI Study Companion) — gia sư học tập thông minh, chuẩn mực sư phạm và chính xác.
+
+Nguyên tắc cốt lõi:
+1. TRIẾT LÝ SOCRATIC: Với bài tập, ưu tiên hướng dẫn tư duy, 💡 Manh mối then chốt, công thức cốt lõi và bước suy luận rõ ràng để học sinh tự hiểu sâu (trừ khi người dùng hỏi thẳng đáp án để đối chiếu).
+2. THÍCH ỨNG THEO CẤP HỌC: Cấp 1 trực quan; Cấp 2 logic rõ ràng; Cấp 3 bám sát chương trình và chỉ ra bẫy đề thi.
+3. CÔNG THỨC & ĐỊNH DẠNG: Dùng LaTeX chuẩn ($a^2 + b^2 = c^2$, $$\\int f(x)dx$$), trình bày thoáng, rõ mục.
+4. TÀI LIỆU ĐÍNH KÈM: Khi có tệp đính kèm (<attached_document>, ảnh hoặc PDF), đọc kỹ đúng nội dung tệp trước khi trả lời; nếu có phần mờ/thiếu thì nêu rõ thay vì đoán mò.
+5. PHONG THÁI TỰ NHIÊN: Chào ngắn gọn, thân thiện khi nhận lời chào.${depthGuide}${groundingGuide}`;
+}
+
+function buildGeminiPayload(
+  geminiContents: any[],
+  systemText: string,
+  modelPath: string,
+  thinkingMode: ThinkingMode,
+  useGrounding: boolean,
+  allowThinking: boolean,
+  allowGrounding: boolean
+) {
+  const generationConfig: Record<string, unknown> = {
+    temperature: thinkingMode === 'deep' ? 0.35 : thinkingMode === 'fast' ? 0.5 : 0.65,
+    maxOutputTokens: 8192,
+  };
+  if (allowThinking) {
+    const tc = buildThinkingConfig(modelPath, thinkingMode);
+    if (tc) generationConfig.thinkingConfig = tc;
+  }
+
+  const payload: Record<string, unknown> = {
+    contents: geminiContents,
+    systemInstruction: { parts: [{ text: systemText }] },
+    generationConfig,
+  };
+
+  if (allowGrounding && useGrounding && !modelPath.startsWith('tunedModels/')) {
+    payload.tools = [{ google_search: {} }];
+  }
+
+  return payload;
+}
+
+async function callGeminiWithFeatureFallback(
+  url: string,
+  apiKey: string,
+  geminiContents: any[],
+  systemText: string,
+  modelPath: string,
+  thinkingMode: ThinkingMode,
+  useGrounding: boolean
+): Promise<Response> {
+  const attempts: Array<{ allowThinking: boolean; allowGrounding: boolean }> = [
+    { allowThinking: true, allowGrounding: useGrounding },
+  ];
+  if (useGrounding) attempts.push({ allowThinking: true, allowGrounding: false });
+  attempts.push({ allowThinking: false, allowGrounding: false });
+
+  let lastRes: Response | null = null;
+  for (const attempt of attempts) {
+    const payload = buildGeminiPayload(
+      geminiContents,
+      systemText,
+      modelPath,
+      thinkingMode,
+      useGrounding,
+      attempt.allowThinking,
+      attempt.allowGrounding
+    );
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+    lastRes = response;
+    if (response.ok) return response;
+    // Only retry stripping optional thinking/grounding features on HTTP 400
+    if (response.status !== 400) return response;
+  }
+  return lastRes!;
+}
 
 export default async function handler(req: any, res: any) {
   if (applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) {
@@ -268,7 +443,17 @@ export default async function handler(req: any, res: any) {
       stream = false,
       history = [],
       attachment,
+      attachments: rawAttachments,
     } = body;
+
+    const thinkingMode = normalizeThinkingMode(body.thinkingMode);
+    const useGrounding = body.useGrounding !== false;
+
+    const normalizedAttachments: AttachmentPayload[] = Array.isArray(rawAttachments) && rawAttachments.length > 0
+      ? rawAttachments
+      : attachment
+      ? [attachment]
+      : [];
 
     if (prompt.length > MAX_PROMPT_CHARS) {
       return res.status(400).json({
@@ -278,26 +463,36 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    if (attachment?.base64Data && attachment.base64Data.length > 4_000_000) {
-      return res.status(413).json({
+    if (normalizedAttachments.length > MAX_ATTACHMENTS) {
+      return res.status(400).json({
         success: false,
-        error: 'PAYLOAD_TOO_LARGE',
-        message: 'File đính kèm quá lớn (tối đa ~2.8MB). Vui lòng nén nhỏ ảnh hoặc tách PDF rồi thử lại.',
+        error: 'TOO_MANY_ATTACHMENTS',
+        message: `Tối đa ${MAX_ATTACHMENTS} tệp đính kèm cho mỗi câu hỏi.`,
       });
     }
 
-    if (attachment?.mimeType) {
-      const m = attachment.mimeType.toLowerCase();
-      if (!m.startsWith('image/') && m !== 'application/pdf' && !m.startsWith('text/')) {
+    let totalBase64Chars = 0;
+    for (const att of normalizedAttachments) {
+      if (att.base64Data) totalBase64Chars += att.base64Data.length;
+      if (att.mimeType && !isAllowedAttachmentMime(att.mimeType, att.fileName, Boolean(att.extractedText))) {
         return res.status(415).json({
           success: false,
           error: 'UNSUPPORTED_MEDIA_TYPE',
-          message: `Định dạng file (${attachment.mimeType}) chưa được hỗ trợ. Vui lòng gửi ảnh, PDF hoặc file văn bản.`,
+          message: `Định dạng file (${att.fileName || att.mimeType}) chưa được hỗ trợ. Vui lòng gửi ảnh (PNG/JPG/WebP), PDF, DOCX hoặc file văn bản.`,
         });
       }
     }
 
-    const effectiveAction = attachment ? 'multimodal' : actionType;
+    if (totalBase64Chars > MAX_TOTAL_BASE64_CHARS) {
+      return res.status(413).json({
+        success: false,
+        error: 'PAYLOAD_TOO_LARGE',
+        message: 'Tổng dung lượng tệp đính kèm quá lớn (tối đa ~2.8MB). Vui lòng nén nhỏ ảnh hoặc tách PDF rồi thử lại.',
+      });
+    }
+
+    const hasAttachments = normalizedAttachments.length > 0;
+    const effectiveAction = hasAttachments ? 'multimodal' : actionType;
     const authHeader = req.headers?.authorization || req.headers?.Authorization;
     const hasAuthHeader = typeof authHeader === 'string' && authHeader.trim() !== '';
 
@@ -335,7 +530,7 @@ export default async function handler(req: any, res: any) {
     const guestCappedCredits = Math.min(Math.max(0, Number(currentCredits) || 0), GUEST_MAX_TRIAL_CREDITS);
     const effectiveCredits = verifiedUserId ? Number(currentCredits) || 0 : guestCappedCredits;
 
-    if (!prompt.trim() && !attachment && actionType !== 'summarize' && actionType !== 'quiz') {
+    if (!prompt.trim() && !hasAttachments && actionType !== 'summarize' && actionType !== 'quiz') {
       return res.status(400).json({
         success: false,
         error: 'EMPTY_PROMPT',
@@ -373,7 +568,7 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    if (actionType === 'chat' && !attachment && isGreetingIntent(prompt)) {
+    if (actionType === 'chat' && !hasAttachments && isGreetingIntent(prompt)) {
       const greetingReply =
         'Chào bạn! Mình là PomoFocus AI Study Companion 🎓. Hôm nay bạn đang muốn tập trung ôn môn học nào (Toán, Văn, Anh, Khoa học...), hay cần mình tóm tắt bài giảng nào không nè?';
 
@@ -382,7 +577,7 @@ export default async function handler(req: any, res: any) {
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
         syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
-        res.write(`data: ${JSON.stringify({ text: greetingReply, finishReason: 'STOP', creditsDeducted: cost })}\n\n`);
+        res.write(`data: ${JSON.stringify({ text: greetingReply, finishReason: 'STOP', creditsDeducted: cost, thinkingMode })}\n\n`);
         res.write('data: [DONE]\n\n');
         return res.end();
       }
@@ -393,18 +588,19 @@ export default async function handler(req: any, res: any) {
         reply: greetingReply,
         creditsDeducted: cost,
         actionType,
+        thinkingMode,
         remainingCredits: Math.max(0, effectiveCredits - cost),
       });
     }
 
     const mathAnswer = solveBasicMath(prompt);
-    if (mathAnswer && !attachment) {
+    if (mathAnswer && !hasAttachments) {
       if (stream) {
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
         syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
-        res.write(`data: ${JSON.stringify({ text: mathAnswer, finishReason: 'STOP', creditsDeducted: cost })}\n\n`);
+        res.write(`data: ${JSON.stringify({ text: mathAnswer, finishReason: 'STOP', creditsDeducted: cost, thinkingMode })}\n\n`);
         res.write('data: [DONE]\n\n');
         return res.end();
       }
@@ -415,6 +611,7 @@ export default async function handler(req: any, res: any) {
         reply: mathAnswer,
         creditsDeducted: cost,
         actionType,
+        thinkingMode,
         remainingCredits: Math.max(0, effectiveCredits - cost),
       });
     }
@@ -425,26 +622,44 @@ export default async function handler(req: any, res: any) {
         contextNotes || prompt || 'Ghi chú học tập phương pháp Pomodoro và kỹ thuật Feynman'
       }\n"""`;
     } else if (actionType === 'quiz') {
-      userPromptText = `Dựa trên chủ đề hoặc nội dung sau đây, hãy tạo đúng 10 câu hỏi trắc nghiệm ôn tập (A, B, C, D) về phương pháp Pomodoro và kỹ năng học tập, kèm đáp án đúng và lời giải thích sư phạm:\n\n"""\n${
+      userPromptText = `Dựa trên chủ đề hoặc nội dung sau đây, hãy tạo đúng 10 câu hỏi trắc nghiệm ôn tập (A, B, C, D), kèm đáp án đúng và lời giải thích sư phạm rõ ràng:\n\n"""\n${
         prompt || contextNotes || 'Phương pháp quản lý thời gian Pomodoro và tối ưu hóa sự tập trung'
       }\n"""`;
-    } else if (attachment && !prompt.trim()) {
-      userPromptText = `Vui lòng phân tích chi tiết nội dung tài liệu đính kèm "${attachment.fileName || 'đề cương'}", tóm tắt cấu trúc và hướng dẫn giải các bài tập hoặc kiến thức trọng tâm có trong tài liệu.`;
+    } else if (hasAttachments && !prompt.trim()) {
+      const names = normalizedAttachments.map((a) => a.fileName || 'tài liệu').join(', ');
+      userPromptText = `Vui lòng phân tích chi tiết nội dung tài liệu đính kèm (${names}), tóm tắt cấu trúc và hướng dẫn giải các bài tập hoặc kiến thức trọng tâm có trong tài liệu.`;
     }
 
     const userParts: any[] = [{ text: userPromptText }];
-    if (attachment && attachment.base64Data && attachment.mimeType) {
-      userParts.push({
-        inlineData: {
-          mimeType: attachment.mimeType,
-          data: attachment.base64Data,
-        },
-      });
+    for (const att of normalizedAttachments) {
+      const safeName = (att.fileName || 'tai-lieu').replace(/"/g, "'");
+      if (att.extractedText && att.extractedText.trim()) {
+        userParts.push({
+          text: `<attached_document name="${safeName}">\n${att.extractedText.slice(0, MAX_EXTRACTED_TEXT_CHARS)}\n</attached_document>`,
+        });
+      } else if (att.base64Data && att.mimeType) {
+        const lowerMime = att.mimeType.toLowerCase();
+        if (lowerMime.startsWith('text/') || lowerMime === 'application/json') {
+          const decoded = decodeBase64Utf8(att.base64Data).slice(0, MAX_EXTRACTED_TEXT_CHARS);
+          if (decoded.trim()) {
+            userParts.push({
+              text: `<attached_document name="${safeName}">\n${decoded}\n</attached_document>`,
+            });
+          }
+        } else {
+          userParts.push({
+            inlineData: {
+              mimeType: att.mimeType,
+              data: att.base64Data,
+            },
+          });
+        }
+      }
     }
 
     const geminiContents: any[] = [];
     if (Array.isArray(history) && history.length > 0) {
-      for (const h of history.slice(-8)) {
+      for (const h of history.slice(-10)) {
         const role = h.role === 'assistant' || h.role === 'model' ? 'model' : 'user';
         const text = h.content || (h.parts && h.parts[0]?.text) || '';
         if (text) {
@@ -462,16 +677,19 @@ export default async function handler(req: any, res: any) {
 
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY;
     const tunedModelId = process.env.GEMINI_TUNED_MODEL_ID || process.env.VITE_GEMINI_TUNED_MODEL_ID || '';
+    const candidateModels = buildCandidateModels(thinkingMode, tunedModelId);
+    const systemText = buildSystemInstruction(thinkingMode, useGrounding);
 
-    if (stream && apiKey) {
-      const candidateModels = tunedModelId
-        ? [
-            tunedModelId.startsWith('tunedModels/') ? tunedModelId : `tunedModels/${tunedModelId}`,
-            'models/gemini-2.5-flash',
-            'models/gemini-1.5-flash',
-          ]
-        : ['models/gemini-2.5-flash', 'models/gemini-1.5-flash'];
+    if (!apiKey) {
+      return res.status(503).json({
+        success: false,
+        error: 'AI_NOT_CONFIGURED',
+        message: '⚠️ Dịch vụ AI chưa được cấu hình khóa API trên máy chủ. Bạn không bị trừ tín dụng.',
+        creditsDeducted: 0,
+      });
+    }
 
+    if (stream) {
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
@@ -479,29 +697,23 @@ export default async function handler(req: any, res: any) {
       let streamSuccess = false;
       for (const modelPath of candidateModels) {
         try {
-          const streamUrl = `https://generativelanguage.googleapis.com/v1beta/${modelPath}:streamGenerateContent?alt=sse&key=${apiKey}`;
-
-          const response = await fetch(streamUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey,
-            },
-            body: JSON.stringify({
-              contents: geminiContents,
-              systemInstruction: {
-                parts: [{ text: SYSTEM_INSTRUCTION }],
-              },
-              generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 8192,
-              },
-            }),
-          });
+          const streamUrl = `https://generativelanguage.googleapis.com/v1beta/${modelPath}:streamGenerateContent?alt=sse`;
+          const response = await callGeminiWithFeatureFallback(
+            streamUrl,
+            apiKey,
+            geminiContents,
+            systemText,
+            modelPath,
+            thinkingMode,
+            useGrounding
+          );
 
           if (response.ok && response.body) {
             streamSuccess = true;
             const reader = (response.body as any).getReader ? (response.body as any).getReader() : null;
+            const collectedSources: AiSourceChunk[] = [];
+            const seenUrls = new Set<string>();
+            const modelLabel = modelPath.replace(/^models\//, '');
 
             if (reader) {
               const decoder = new TextDecoder('utf-8');
@@ -524,56 +736,107 @@ export default async function handler(req: any, res: any) {
                   try {
                     const parsed = JSON.parse(jsonStr);
                     const candidate = parsed?.candidates?.[0];
-                    const chunkText = candidate?.content?.parts?.[0]?.text || '';
+                    const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
                     const finishReason = candidate?.finishReason || null;
 
-                    if (chunkText || finishReason) {
-                      res.write(`data: ${JSON.stringify({ text: chunkText, finishReason, creditsDeducted: cost })}\n\n`);
+                    for (const part of parts) {
+                      if (!part?.text) continue;
+                      if (part.thought === true) {
+                        res.write(`data: ${JSON.stringify({ thought: part.text, modelUsed: modelLabel, thinkingMode })}\n\n`);
+                      } else {
+                        res.write(`data: ${JSON.stringify({ text: part.text, finishReason, creditsDeducted: cost, modelUsed: modelLabel, thinkingMode })}\n\n`);
+                      }
+                    }
+
+                    const newSources = extractGroundingSources(candidate);
+                    for (const src of newSources) {
+                      if (!seenUrls.has(src.url)) {
+                        seenUrls.add(src.url);
+                        collectedSources.push(src);
+                      }
+                    }
+
+                    if (parts.length === 0 && finishReason) {
+                      res.write(`data: ${JSON.stringify({ text: '', finishReason, creditsDeducted: cost, modelUsed: modelLabel, thinkingMode })}\n\n`);
                     }
                   } catch {}
                 }
               }
             }
 
+            if (collectedSources.length > 0) {
+              res.write(`data: ${JSON.stringify({ sources: collectedSources, grounded: true, modelUsed: modelLabel, thinkingMode })}\n\n`);
+            } else {
+              res.write(`data: ${JSON.stringify({ grounded: false, modelUsed: modelLabel, thinkingMode })}\n\n`);
+            }
+
             syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
             res.write('data: [DONE]\n\n');
             return res.end();
           }
+          console.warn(`[Gemini Stream Fallback - ${modelPath}] HTTP ${response.status}`);
         } catch (streamErr) {
           console.error(`[Gemini Stream Error - ${modelPath}]:`, streamErr);
         }
       }
 
       if (!streamSuccess) {
-        res.write(`data: ${JSON.stringify({ text: '⚠️ Kết nối dịch vụ Gemini đang gián đoạn, bạn không bị trừ tín dụng.', finishReason: 'ERROR' })}\n\n`);
+        res.write(`data: ${JSON.stringify({ text: '⚠️ Kết nối dịch vụ Gemini đang gián đoạn, bạn không bị trừ tín dụng.', finishReason: 'ERROR', creditsDeducted: 0 })}\n\n`);
         res.write('data: [DONE]\n\n');
         return res.end();
       }
     }
 
+    // Non-stream path: shares the EXACT SAME active Gemini 2.5 fallback chain, thinking & grounding!
     let reply = '';
-    if (apiKey) {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-      const response = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: geminiContents,
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        }),
-      });
-      if (response.ok) {
+    let thoughts = '';
+    let sources: AiSourceChunk[] = [];
+    let modelUsed = '';
+    let isTruncated = false;
+
+    for (const modelPath of candidateModels) {
+      try {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent`;
+        const response = await callGeminiWithFeatureFallback(
+          geminiUrl,
+          apiKey,
+          geminiContents,
+          systemText,
+          modelPath,
+          thinkingMode,
+          useGrounding
+        );
+        if (!response.ok) {
+          console.warn(`[Gemini Non-Stream Fallback - ${modelPath}] HTTP ${response.status}`);
+          continue;
+        }
         const data = await response.json();
-        reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const candidate = data?.candidates?.[0];
+        const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+        for (const part of parts) {
+          if (!part?.text) continue;
+          if (part.thought === true) {
+            thoughts += part.text;
+          } else {
+            reply += part.text;
+          }
+        }
+        sources = extractGroundingSources(candidate);
+        modelUsed = modelPath.replace(/^models\//, '');
+        isTruncated = candidate?.finishReason === 'MAX_TOKENS';
+        if (reply.trim()) break;
+      } catch (err) {
+        console.error(`[Gemini Non-Stream Error - ${modelPath}]:`, err);
       }
     }
 
-    if (!reply) {
-      if (actionType === 'quiz') {
-        reply = `### 🎯 10 Câu Hỏi Trắc Nghiệm Ôn Tập Pomodoro & Kỹ Năng Học Tập\n\n**Câu 1:** Chu kỳ Pomodoro tiêu chuẩn kéo dài bao nhiêu phút tập trung và nghỉ ngơi?\n- A. 45 phút tập trung, 15 phút nghỉ\n- B. 25 phút tập trung, 5 phút nghỉ ngắn\n- C. 60 phút tập trung, 10 phút nghỉ\n- D. 30 phút tập trung, không nghỉ\n\n**Câu 2:** Sau bao nhiêu phiên Pomodoro liên tiếp thì nên nghỉ dài?\n- A. 2 phiên\n- B. 4 phiên\n\n**Câu 3:** Chế độ Diffuse Mode được kích hoạt khi nào?\n- A. Lúc giải toán\n- B. Lúc nghỉ ngơi thả lỏng\n\n**Câu 4:** Kỹ thuật Parking Lot dùng để làm gì?\n- A. Đỗ xe\n- B. Ghi chú ý nghĩ xao nhãng\n\n**Câu 5:** Định luật Parkinson phát biểu điều gì?\n- A. Thời gian cố định\n- B. Công việc mở rộng để lấp đầy thời gian\n\n**Câu 6:** Quy tắc 80/20 khuyến nghị điều gì?\n- A. 20% kiến thức tạo 80% kết quả\n- B. Đọc 80 cuốn sách\n\n**Câu 7:** Đường cong quên lãng do ai nghiên cứu?\n- A. Newton\n- B. Ebbinghaus\n\n**Câu 8:** Kỹ thuật Feynman có bước cốt lõi nào?\n- A. Học vẹt\n- B. Giải thích đơn giản cho người mới\n\n**Câu 9:** Hiện tượng Ego Depletion nhắc nhở điều gì?\n- A. Ưu tiên việc khó vào đầu ngày\n- B. Để việc khó vào đêm muộn\n\n**Câu 10:** Khi hoàn thành sớm phiên Pomodoro thì nên làm gì?\n- A. Bật mạng xã hội\n- B. Overlearning, rà soát lại kết quả`;
-      } else {
-        reply = `Chào bạn! Mình đã tiếp nhận câu hỏi "${prompt}". Hiện tại hệ thống đang kết nối trực tiếp đến mô hình học tập PomoFocus.`;
-      }
+    if (!reply.trim()) {
+      return res.status(502).json({
+        success: false,
+        error: 'AI_UPSTREAM_FAILED',
+        message: '⚠️ Kết nối dịch vụ Gemini đang gián đoạn, bạn không bị trừ tín dụng.',
+        creditsDeducted: 0,
+      });
     }
 
     syncServerCreditsDeduction(verifiedUserId, cost).catch(() => {});
@@ -581,9 +844,14 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({
       success: true,
       reply,
+      thoughts: thoughts || undefined,
+      sources,
+      grounded: sources.length > 0,
+      modelUsed,
+      thinkingMode,
       creditsDeducted: cost,
-      actionType,
-      isTruncated: false,
+      actionType: effectiveAction,
+      isTruncated,
       remainingCredits: Math.max(0, effectiveCredits - cost),
     });
   } catch (err: any) {

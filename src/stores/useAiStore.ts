@@ -13,7 +13,12 @@ export { OWNER_EMAILS };
 
 export type AiPlanType = 'free' | 'monthly' | 'yearly' | 'lifetime';
 export type AiActionType = 'chat' | 'summarize' | 'quiz' | 'multimodal';
+export type AiThinkingMode = 'fast' | 'balanced' | 'deep';
 
+export interface AiSource {
+  title: string;
+  url: string;
+}
 
 export interface AiSession {
   id: string;
@@ -31,6 +36,12 @@ export interface AiMessage {
   creditsUsed?: number;
   attachmentUrl?: string;
   attachmentName?: string;
+  attachmentNames?: string[];
+  thoughts?: string;
+  sources?: AiSource[];
+  grounded?: boolean;
+  modelUsed?: string;
+  thinkingMode?: AiThinkingMode;
   isTruncated?: boolean;
 }
 
@@ -276,9 +287,13 @@ export interface AiState {
   isTopupModalOpen: boolean;
   topupModalInitialCredits?: number;
   activeAbortController: AbortController | null;
+  thinkingMode: AiThinkingMode;
+  useGrounding: boolean;
 
   // Actions
   abortActiveStream: () => void;
+  setThinkingMode: (mode: AiThinkingMode) => void;
+  setUseGrounding: (enabled: boolean) => void;
   toggleOpen: (force?: boolean) => void;
   openTopupModal: (initialCredits?: number | unknown) => void;
   closeTopupModal: () => void;
@@ -295,7 +310,11 @@ export interface AiState {
   deleteSession: (sessionId: string) => Promise<void>;
   initConversation: (userId?: string) => Promise<void>;
   refreshCreditsFromCloud: (userId?: string) => Promise<void>;
-  sendMessage: (prompt: string, actionType?: AiActionType, attachment?: AiAttachmentInfo) => Promise<string>;
+  sendMessage: (
+    prompt: string,
+    actionType?: AiActionType,
+    attachment?: AiAttachmentInfo | AiAttachmentInfo[]
+  ) => Promise<string>;
   continueGenerating: () => Promise<void>;
   syncWithAuth: (plan?: string) => void;
   loadMessagesFromDb: (conversationId?: string) => Promise<void>;
@@ -360,6 +379,8 @@ export const useAiStore = create<AiState>()(
       isTopupModalOpen: false,
       topupModalInitialCredits: undefined,
       activeAbortController: null,
+      thinkingMode: 'balanced',
+      useGrounding: true,
       messages: [
         {
           id: 'welcome-1',
@@ -369,6 +390,9 @@ export const useAiStore = create<AiState>()(
           creditsUsed: 0
         }
       ],
+
+      setThinkingMode: (mode) => set({ thinkingMode: mode }),
+      setUseGrounding: (enabled) => set({ useGrounding: enabled }),
 
       abortActiveStream: () => {
         const { activeAbortController } = get();
@@ -909,9 +933,18 @@ export const useAiStore = create<AiState>()(
       sendMessage: async (
         prompt: string,
         actionType: AiActionType = 'chat',
-        attachment?: AiAttachmentInfo
+        attachmentInput?: AiAttachmentInfo | AiAttachmentInfo[]
       ) => {
-        const effectiveAction: AiActionType = attachment ? 'multimodal' : actionType;
+        const attachmentsList: AiAttachmentInfo[] = Array.isArray(attachmentInput)
+          ? attachmentInput
+          : attachmentInput
+          ? [attachmentInput]
+          : [];
+        const attachment = attachmentsList[0];
+        const hasAttachments = attachmentsList.length > 0;
+        const effectiveAction: AiActionType = hasAttachments ? 'multimodal' : actionType;
+        const thinkingMode = get().thinkingMode || 'balanced';
+        const useGrounding = get().useGrounding !== false;
         const isOwner = isOwnerAiUser();
         const cost = isOwner ? 0 : (AI_CREDIT_COSTS[effectiveAction] || 1);
         get().checkPeriodicReset();
@@ -947,7 +980,8 @@ export const useAiStore = create<AiState>()(
           timestamp: Date.now(),
           actionType: effectiveAction,
           attachmentUrl: attachment?.publicUrl,
-          attachmentName: attachment?.fileName
+          attachmentName: attachment?.fileName,
+          attachmentNames: attachmentsList.length > 0 ? attachmentsList.map((a) => a.fileName) : undefined
         };
 
         const assistantMsgId = generateUUID();
@@ -956,7 +990,8 @@ export const useAiStore = create<AiState>()(
           role: 'assistant',
           content: '',
           timestamp: Date.now() + 1,
-          actionType: effectiveAction
+          actionType: effectiveAction,
+          thinkingMode
         };
 
         const nextMessages = [...get().messages, userMsg, initialAssistantMsg];
@@ -1031,6 +1066,10 @@ export const useAiStore = create<AiState>()(
             }));
 
           let replyText = '';
+          let thoughtText = '';
+          let responseSources: AiSource[] = [];
+          let responseGrounded = false;
+          let responseModelUsed = '';
           let isTruncated = false;
           let apiErrorMessage: string | null = null;
           const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -1064,6 +1103,8 @@ export const useAiStore = create<AiState>()(
                 body: JSON.stringify({
                   prompt,
                   actionType: effectiveAction,
+                  thinkingMode,
+                  useGrounding,
                   contextNotes,
                   currentCredits: get().aiCreditsBalance,
                   userId: getStoredUserId(),
@@ -1074,8 +1115,17 @@ export const useAiStore = create<AiState>()(
                     ? {
                         fileName: attachment.fileName,
                         mimeType: attachment.mimeType,
-                        base64Data: attachment.base64Data
+                        base64Data: attachment.base64Data,
+                        extractedText: attachment.extractedText
                       }
+                    : undefined,
+                  attachments: attachmentsList.length > 0
+                    ? attachmentsList.map((a) => ({
+                        fileName: a.fileName,
+                        mimeType: a.mimeType,
+                        base64Data: a.base64Data,
+                        extractedText: a.extractedText
+                      }))
                     : undefined
                 })
               });
@@ -1131,11 +1181,38 @@ export const useAiStore = create<AiState>()(
 
                       try {
                         const parsed = JSON.parse(jsonStr);
+                        if (parsed.modelUsed) {
+                          responseModelUsed = String(parsed.modelUsed);
+                        }
+                        if (typeof parsed.grounded === 'boolean') {
+                          responseGrounded = parsed.grounded;
+                        }
+                        if (Array.isArray(parsed.sources) && parsed.sources.length > 0) {
+                          responseSources = parsed.sources;
+                          responseGrounded = true;
+                        }
+                        if (parsed.thought) {
+                          thoughtText += parsed.thought;
+                          set((state) => ({
+                            messages: state.messages.map((m) =>
+                              m.id === assistantMsgId
+                                ? { ...m, thoughts: thoughtText, modelUsed: responseModelUsed || m.modelUsed }
+                                : m
+                            )
+                          }));
+                        }
                         if (parsed.text) {
                           replyText += parsed.text;
                           set((state) => ({
                             messages: state.messages.map((m) =>
-                              m.id === assistantMsgId ? { ...m, content: replyText } : m
+                              m.id === assistantMsgId
+                                ? {
+                                    ...m,
+                                    content: replyText,
+                                    thoughts: thoughtText || m.thoughts,
+                                    modelUsed: responseModelUsed || m.modelUsed
+                                  }
+                                : m
                             )
                           }));
                         }
@@ -1150,6 +1227,10 @@ export const useAiStore = create<AiState>()(
                 } else {
                   const data = await safeParseJson<any>(res, { fallback: {} });
                   replyText = data.reply || '';
+                  if (data.thoughts) thoughtText = String(data.thoughts);
+                  if (Array.isArray(data.sources)) responseSources = data.sources;
+                  if (typeof data.grounded === 'boolean') responseGrounded = data.grounded;
+                  if (data.modelUsed) responseModelUsed = String(data.modelUsed);
                   if (data.isTruncated || data.finishReason === 'MAX_TOKENS') {
                     isTruncated = true;
                   }
@@ -1217,6 +1298,11 @@ export const useAiStore = create<AiState>()(
                 ? {
                     ...m,
                     content: replyText,
+                    thoughts: thoughtText || undefined,
+                    sources: responseSources.length > 0 ? responseSources : undefined,
+                    grounded: responseGrounded,
+                    modelUsed: responseModelUsed || undefined,
+                    thinkingMode,
                     creditsUsed: finalCost,
                     isTruncated
                   }
@@ -1357,6 +1443,8 @@ export const useAiStore = create<AiState>()(
       partialize: (state) => ({
         aiCreditsBalance: state.aiCreditsBalance,
         aiPlan: state.aiPlan,
+        thinkingMode: state.thinkingMode,
+        useGrounding: state.useGrounding,
         lastWeeklyReset: state.lastWeeklyReset,
         lastMonthlyReset: state.lastMonthlyReset,
         currentSessionId: state.currentSessionId,

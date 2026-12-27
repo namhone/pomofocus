@@ -84,6 +84,13 @@ async function compressImageClient(
 
 import { supabase } from '../lib/supabase';
 import { generateUUID } from '../utils/uuid';
+import {
+  AttachmentKind,
+  classifyAttachmentKind,
+  extractDocxTextFromBuffer,
+  inferAttachmentMime,
+  truncateExtractedText,
+} from '../utils/aiAttachmentUtils';
 
 export interface AiConversation {
   id: string;
@@ -112,6 +119,11 @@ export interface AiAttachmentInfo {
   mimeType: string;
   base64Data: string;
   fileSize: number;
+  kind?: AttachmentKind;
+  extractedText?: string;
+  extractedChars?: number;
+  isTruncated?: boolean;
+  previewDataUrl?: string;
   publicUrl?: string;
 }
 
@@ -317,26 +329,24 @@ export class AiChatService {
   }
 
   /**
-   * Chuyển đổi File sang Base64 và upload lên Supabase Storage
+   * Chuyển đổi File sang Base64/Text trích xuất (hỗ trợ ảnh nén, PDF, DOCX, TXT/MD/CSV/JSON/code) và upload lên Supabase Storage
    */
   static async processAttachment(file: File, userId: string): Promise<AiAttachmentInfo> {
     const MAX_RAW_BYTES = 10 * 1024 * 1024; // 10MB trước nén cho ảnh
+    const MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024; // 2MB cho tệp văn bản/DOCX
     const MAX_BASE64_CHARS = 3_800_000; // Giữ tổng JSON body < 4.5MB (giới hạn Vercel Serverless)
 
     if (file.size > MAX_RAW_BYTES) {
       throw new Error(`Kích thước file (${(file.size / 1024 / 1024).toFixed(1)}MB) vượt quá giới hạn cho phép (tối đa 10MB).`);
     }
 
-    const mime = (file.type || '').toLowerCase();
-    const ext = file.name.split('.').pop()?.toLowerCase() || '';
-    const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext);
-    const isSupportedNonImage =
-      mime === 'application/pdf' ||
-      mime.startsWith('text/') ||
-      ['pdf', 'txt', 'md', 'csv', 'json'].includes(ext);
+    const kind = classifyAttachmentKind(file.name, file.type || '');
+    const effectiveMimeBase = inferAttachmentMime(file.name, file.type || '');
 
-    if (!isImage && !isSupportedNonImage) {
-      throw new Error(`Định dạng "${file.name}" chưa được AI hỗ trợ. Vui lòng gửi ảnh (PNG/JPG/WebP), PDF hoặc file văn bản.`);
+    if (!kind) {
+      throw new Error(
+        `Định dạng "${file.name}" chưa được AI hỗ trợ. Vui lòng gửi ảnh (PNG/JPG/WebP), PDF, DOCX hoặc tệp văn bản/code.`
+      );
     }
 
     const readAsBase64 = (blob: Blob) =>
@@ -351,12 +361,15 @@ export class AiChatService {
         reader.readAsDataURL(blob);
       });
 
-    // Nếu là file ảnh: Tự động nén qua Canvas xuống tối đa 1600px, nếu vẫn nặng thì ép JPEG 1280px
     let uploadPayload: File | Blob = file;
-    let base64Data: string;
-    let effectiveMime = file.type || 'application/octet-stream';
+    let base64Data = '';
+    let effectiveMime = effectiveMimeBase;
+    let extractedText: string | undefined;
+    let extractedChars: number | undefined;
+    let isTruncated = false;
+    let previewDataUrl: string | undefined;
 
-    if (isImage) {
+    if (kind === 'image') {
       try {
         const compressed = await compressImageClient(file, 1600, 0.8);
         uploadPayload = compressed.blob;
@@ -372,7 +385,32 @@ export class AiChatService {
       } catch {
         base64Data = await readAsBase64(file);
       }
+      if (base64Data && base64Data.length < 1_200_000) {
+        previewDataUrl = `data:${effectiveMime};base64,${base64Data}`;
+      }
+    } else if (kind === 'docx') {
+      if (file.size > MAX_TEXT_FILE_BYTES) {
+        throw new Error(`File "${file.name}" quá lớn (tối đa 2MB cho tệp .docx).`);
+      }
+      const buffer = await file.arrayBuffer();
+      const rawDocxText = await extractDocxTextFromBuffer(buffer);
+      const processed = truncateExtractedText(rawDocxText);
+      extractedText = processed.text;
+      extractedChars = processed.originalLength;
+      isTruncated = processed.truncated;
+    } else if (kind === 'text') {
+      if (file.size > MAX_TEXT_FILE_BYTES) {
+        throw new Error(`File văn bản "${file.name}" quá lớn (tối đa 2MB).`);
+      }
+      const rawText = typeof file.text === 'function'
+        ? await file.text()
+        : new TextDecoder('utf-8').decode(await file.arrayBuffer());
+      const processed = truncateExtractedText(rawText);
+      extractedText = processed.text;
+      extractedChars = processed.originalLength;
+      isTruncated = processed.truncated;
     } else {
+      // PDF binary
       base64Data = await readAsBase64(file);
     }
 
@@ -383,7 +421,7 @@ export class AiChatService {
       );
     }
 
-    // Upload lên bucket ai-attachments
+    // Upload lên bucket ai-attachments (lưu trữ bản gốc nếu khả dụng)
     let publicUrl: string | undefined;
     try {
       const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -405,7 +443,12 @@ export class AiChatService {
       mimeType: effectiveMime,
       base64Data,
       fileSize: file.size,
-      publicUrl
+      kind,
+      extractedText,
+      extractedChars,
+      isTruncated,
+      previewDataUrl,
+      publicUrl,
     };
   }
 }

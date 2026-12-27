@@ -88,62 +88,97 @@ describe('AI Companion Advanced Upgrades: Streaming, 8192 Tokens, Multimodal & T
     });
 
     it('API /api/ai/companion tự động áp dụng cost 5⚡ khi có payload attachment', async () => {
-      const req: any = {
-        method: 'POST',
-        body: JSON.stringify({
-          prompt: 'Phân tích đề cương thi học kỳ',
-          actionType: 'chat',
-          currentCredits: 50,
-          attachment: {
-            fileName: 'de_cuong_toan_12.pdf',
-            mimeType: 'application/pdf',
-            base64Data: 'JVBERi0xLjQKJ...'
-          }
-        })
-      };
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevFetch = globalThis.fetch;
+      process.env.GEMINI_API_KEY = 'test-key';
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'Đã phân tích đề cương Toán 12.' }] }, finishReason: 'STOP' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
 
-      const res: any = {
-        statusCode: 200,
-        headers: {},
-        data: null,
-        setHeader(k: string, v: string) { res.headers[k] = v; },
-        status(c: number) { res.statusCode = c; return res; },
-        json(p: any) { res.data = p; return res; },
-        end() { return res; }
-      };
+      try {
+        const req: any = {
+          method: 'POST',
+          body: JSON.stringify({
+            prompt: 'Phân tích đề cương thi học kỳ',
+            actionType: 'chat',
+            currentCredits: 50,
+            attachment: {
+              fileName: 'de_cuong_toan_12.pdf',
+              mimeType: 'application/pdf',
+              base64Data: 'JVBERi0xLjQKJ...'
+            }
+          })
+        };
 
-      await aiCompanionHandler(req, res);
-      expect(res.statusCode).toBe(200);
-      expect(res.data.creditsDeducted).toBe(5);
-      expect(res.data.remainingCredits).toBe(45);
+        const res: any = {
+          statusCode: 200,
+          headers: {},
+          data: null,
+          setHeader(k: string, v: string) { res.headers[k] = v; },
+          status(c: number) { res.statusCode = c; return res; },
+          json(p: any) { res.data = p; return res; },
+          end() { return res; }
+        };
+
+        await aiCompanionHandler(req, res);
+        expect(res.statusCode).toBe(200);
+        expect(res.data.creditsDeducted).toBe(5);
+        expect(res.data.remainingCredits).toBe(45);
+      } finally {
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+        globalThis.fetch = prevFetch;
+      }
     });
   });
 
   describe('3. Hỗ Trợ 8192 Tokens & Viết Tiếp (Continue Generating)', () => {
     it('Phát hiện và truyền cờ isTruncated = true khi finishReason là MAX_TOKENS', async () => {
-      const req: any = {
-        method: 'POST',
-        body: JSON.stringify({
-          prompt: 'Viết bài luận chuyên sâu 20 trang về vũ trụ',
-          actionType: 'chat',
-          currentCredits: 10
-        })
-      };
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevFetch = globalThis.fetch;
+      process.env.GEMINI_API_KEY = 'test-key';
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'Phần mở đầu bài luận về vũ trụ...' }] }, finishReason: 'MAX_TOKENS' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
 
-      const res: any = {
-        statusCode: 200,
-        headers: {},
-        data: null,
-        setHeader(k: string, v: string) { res.headers[k] = v; },
-        status(c: number) { res.statusCode = c; return res; },
-        json(p: any) { res.data = p; return res; },
-        end() { return res; }
-      };
+      try {
+        const req: any = {
+          method: 'POST',
+          body: JSON.stringify({
+            prompt: 'Viết bài luận chuyên sâu 20 trang về vũ trụ',
+            actionType: 'chat',
+            currentCredits: 10
+          })
+        };
 
-      await aiCompanionHandler(req, res);
-      expect(res.statusCode).toBe(200);
-      // isTruncated field được cung cấp trong response object
-      expect('isTruncated' in res.data).toBe(true);
+        const res: any = {
+          statusCode: 200,
+          headers: {},
+          data: null,
+          setHeader(k: string, v: string) { res.headers[k] = v; },
+          status(c: number) { res.statusCode = c; return res; },
+          json(p: any) { res.data = p; return res; },
+          end() { return res; }
+        };
+
+        await aiCompanionHandler(req, res);
+        expect(res.statusCode).toBe(200);
+        expect(res.data.isTruncated).toBe(true);
+      } finally {
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+        globalThis.fetch = prevFetch;
+      }
     });
   });
 });

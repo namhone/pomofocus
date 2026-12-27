@@ -287,25 +287,54 @@ describe('AI Study Companion & Wallet Credits Specification', () => {
     });
 
     it('Xử lý thành công tác vụ tạo 10 câu hỏi trắc nghiệm ôn tập Pomodoro (quiz) tiêu hao 10⚡', async () => {
-      const req: any = {
-        method: 'POST',
-        body: JSON.stringify({
-          prompt: 'Tạo 10 câu trắc nghiệm về Pomodoro và Deep Work',
-          actionType: 'quiz',
-          currentCredits: 20
-        })
-      };
-      const res = createMockRes();
+      const prevKey = process.env.GEMINI_API_KEY;
+      const prevFetch = globalThis.fetch;
+      process.env.GEMINI_API_KEY = 'test-key';
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: Array.from({ length: 10 }, (_, i) => `Câu ${i + 1}: Nội dung ôn tập Pomodoro?`).join('\n'),
+                    },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
 
-      await aiCompanionHandler(req, res);
+      try {
+        const req: any = {
+          method: 'POST',
+          body: JSON.stringify({
+            prompt: 'Tạo 10 câu trắc nghiệm về Pomodoro và Deep Work',
+            actionType: 'quiz',
+            currentCredits: 20
+          })
+        };
+        const res = createMockRes();
 
-      expect(res.statusCode).toBe(200);
-      expect(res.data.success).toBe(true);
-      expect(res.data.creditsDeducted).toBe(10);
-      expect(res.data.remainingCredits).toBe(10);
-      expect(res.data.reply).toContain('Câu 1:');
-      expect(res.data.reply).toContain('Câu 5:');
-      expect(res.data.reply).toContain('Câu 10:');
+        await aiCompanionHandler(req, res);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.data.success).toBe(true);
+        expect(res.data.creditsDeducted).toBe(10);
+        expect(res.data.remainingCredits).toBe(10);
+        expect(res.data.reply).toContain('Câu 1:');
+        expect(res.data.reply).toContain('Câu 5:');
+        expect(res.data.reply).toContain('Câu 10:');
+      } finally {
+        if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevKey;
+        globalThis.fetch = prevFetch;
+      }
     });
   });
 });
