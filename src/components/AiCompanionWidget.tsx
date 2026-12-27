@@ -41,6 +41,7 @@ import { copyToClipboard } from '../utils/clipboard';
 export { AiCodeBlock, FormattedAiMessage };
 export const AiCompanionWidget: React.FC = () => {
   const isHeaderExpanded = useLayoutStore(s => s.isHeaderExpanded);
+  const isEcoMode = useLayoutStore(s => s.isEcoMode);
   const { user, isOwner: authIsOwner, isAdmin } = useAuthStore();
   const isOwner = Boolean(
     authIsOwner ||
@@ -367,7 +368,11 @@ export const AiCompanionWidget: React.FC = () => {
           const dropped = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
           await processIncomingFiles(dropped);
         }}
-        className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-40 w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full bg-[#101319]/[0.97] border-l border-zinc-800 shadow-[-20px_0_50px_rgba(0,0,0,0.6)] flex flex-col will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`fixed ${isHeaderExpanded ? 'top-14 sm:top-16' : 'top-0'} bottom-0 right-0 z-40 w-full sm:w-[360px] lg:w-[380px] xl:w-[420px] sm:min-w-[340px] sm:max-w-[460px] max-w-full sm:rounded-l-[24px] flex flex-col will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform overflow-hidden ${
+          isEcoMode
+            ? 'bg-[#101319] border-l border-white/[0.08] shadow-[-16px_0_40px_rgba(0,0,0,0.5)]'
+            : 'lg-drawer-sheet border-l border-white/[0.10]'
+        } ${
           isOpen
             ? 'translate-x-0 opacity-100 pointer-events-auto'
             : 'translate-x-full opacity-0 pointer-events-none invisible'
@@ -380,8 +385,8 @@ export const AiCompanionWidget: React.FC = () => {
             <p className="text-xs text-zinc-400">Hỗ trợ ảnh (PNG/JPG/WebP), PDF, DOCX, TXT, MD, CSV, code (tối đa 3 tệp)</p>
           </div>
         )}
-      {/* 1. Header tối giản (bỏ ô vuông lấp lánh, chấm xám trang trí và pill lặp) */}
-      <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] bg-[#101319] shrink-0 gap-2.5">
+      {/* 1. Header tối giản hòa chung 1 tấm kính (không cắt nền đen đặc) */}
+      <div className="h-14 px-4 flex items-center justify-between border-b border-white/[0.06] bg-transparent shrink-0 gap-2.5">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <h2 className="text-[14px] font-semibold text-zinc-100 tracking-tight truncate" title="AI Study Companion">
             Trợ lý học tập
@@ -466,7 +471,11 @@ export const AiCompanionWidget: React.FC = () => {
       {showHistoryDropdown && (
         <div
           data-testid="ai-history-dropdown"
-          className="absolute top-14 right-3 w-72 rounded-2xl border border-zinc-800 bg-[#171A21] p-2.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 space-y-1.5"
+          className={`absolute top-14 right-3 w-72 rounded-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 space-y-1.5 ${
+            isEcoMode
+              ? 'border border-white/10 bg-[#171A21] shadow-2xl'
+              : 'lg-surface-regular'
+          }`}
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-zinc-800 text-xs font-semibold text-zinc-300">
             <span className="flex items-center gap-1.5">
@@ -539,8 +548,8 @@ export const AiCompanionWidget: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Vùng Cuộn Tin Nhắn (Open Canvas — bớt viền hộp lồng hộp) */}
-      <div className="flex-1 overflow-y-auto min-h-0 px-4 py-5 space-y-6">
+      {/* 2. Vùng Cuộn Tin Nhắn (Open Canvas + mềm biên trên/dưới khi cuộn) */}
+      <div className="lg-scroll-fade flex-1 overflow-y-auto min-h-0 px-4 py-5 space-y-6">
         {isEmptyWelcomeState ? (
           <div className="h-full flex flex-col justify-center items-start max-w-[340px] mx-auto py-8 gap-5">
             <div className="space-y-1.5">
@@ -939,8 +948,12 @@ export const AiCompanionWidget: React.FC = () => {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 4. Khung Nhập Liệu & Đính Kèm File (Liquid Glass Unified Capsule) */}
-      <div className="relative z-10 p-3 pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] bg-[#171A21] border-t border-white/5 shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
+      {/* 4. Khung Nhập Liệu hòa chung nền kính mờ (bỏ dải đáy đen đặc nặng nề) */}
+      <div className={`relative z-10 p-3 pt-2.5 pb-[calc(1rem+max(env(safe-area-inset-bottom,0px),var(--sab-native,0px)))] shrink-0 ${
+        isEcoMode
+          ? 'bg-[#13161d] border-t border-white/[0.06]'
+          : 'bg-gradient-to-t from-black/25 via-black/10 to-transparent border-t border-white/[0.06]'
+      }`}>
         {/* Multi-file Attachment Preview Chips (tối đa 3 tệp) */}
         {attachments.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5" data-testid="ai-attachment-preview-list">
@@ -1074,7 +1087,7 @@ export const AiCompanionWidget: React.FC = () => {
             }
             handleSend('chat');
           }}
-          className="w-full flex items-center gap-2 bg-zinc-900/90 border border-white/10 focus-within:ring-2 focus-within:ring-[#93C5FD]/70 focus-within:border-[#93C5FD]/60 rounded-2xl px-3 py-1.5 shadow-xl transition-all duration-200"
+          className="w-full flex items-center gap-2 bg-white/[0.07] hover:bg-white/[0.09] focus-within:bg-white/[0.10] border border-white/[0.08] focus-within:ring-1 focus-within:ring-white/30 focus-within:border-white/25 rounded-2xl px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-200"
         >
           {/* Nút Ghim Đính Kèm File */}
           <button

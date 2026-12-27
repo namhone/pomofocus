@@ -54,6 +54,24 @@
   position: relative;
 }
 
+/* Reading Drawer Sheet: higher-opacity frosted glass for long-form legibility (AI Companion) */
+.lg-drawer-sheet {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(255, 255, 255, 0.015) 28%,
+      rgba(10, 12, 18, 0.18) 100%
+    ),
+    rgba(12, 14, 20, 0.66);
+  -webkit-backdrop-filter: blur(40px) saturate(185%) brightness(1.04);
+  backdrop-filter: blur(40px) saturate(185%) brightness(1.04);
+  box-shadow:
+    -18px 0 48px rgba(0, 0, 0, 0.42),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 /* Clear Liquid Glass: luminous transparent capsule floating over rich media */
 .lg-surface-clear {
   background: var(--lg-clear-bg), var(--lg-clear-fill);
@@ -300,7 +318,8 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .lg-surface-regular,
   .lg-surface-clear,
-  .lg-refract-lens {
+  .lg-refract-lens,
+  .lg-drawer-sheet {
     background: #171a21 !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
