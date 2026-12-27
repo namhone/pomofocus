@@ -248,6 +248,56 @@ describe('VIP & Coupon & Room Limits Audit Tests', () => {
       expect(studyRoomService.getDailyPublicStudyTime(userId)).toBe(5400); // 90 phút = 5400 giây (đạt quota)
     });
 
+    it('chặn lách hạn mức mềm khi đổi sang tài khoản Free khác trên cùng trình duyệt (tích lũy không cộng đúp) và giữ PRO miễn trừ', () => {
+      const freeA: UserProfile = {
+        id: 'usr_free_switch_a',
+        email: 'freea@example.com',
+        displayName: 'Free A',
+        plan: 'free',
+        createdAt: Date.now()
+      };
+      const freeB: UserProfile = {
+        id: 'usr_free_switch_b',
+        email: 'freeb@example.com',
+        displayName: 'Free B',
+        plan: 'free',
+        createdAt: Date.now()
+      };
+
+      // A dùng 50 phút, B dùng 40 phút -> tổng trình duyệt đúng 90 phút (5400s), không bị reset về 0
+      studyRoomService.addDailyPublicStudyTime(freeA.id, 3000);
+      expect(studyRoomService.getDailyPublicStudyTime(freeB.id)).toBe(3000);
+      studyRoomService.addDailyPublicStudyTime(freeB.id, 2400);
+      expect(studyRoomService.getDailyPublicStudyTime(freeB.id)).toBe(5400);
+      expect(studyRoomService.getDailyPublicStudyAccountTime(freeB.id)).toBe(2400);
+
+      // Tạo 2 phòng bằng A, 1 phòng bằng B -> phòng thứ 4 trên cùng trình duyệt bị chặn
+      expect(studyRoomService.createRoom({ hostUser: freeA, isFreeRoom: true }).success).toBe(true);
+      expect(studyRoomService.createRoom({ hostUser: freeA, isFreeRoom: true }).success).toBe(true);
+      expect(studyRoomService.createRoom({ hostUser: freeB, isFreeRoom: true }).success).toBe(true);
+      const blocked = studyRoomService.createRoom({ hostUser: freeB, isFreeRoom: true });
+      expect(blocked.success).toBe(false);
+      if (!blocked.success) {
+        expect(blocked.error).toContain('Trình duyệt này đã hết 3 lượt tạo phòng Free hôm nay');
+      }
+
+      // PRO trên cùng trình duyệt vẫn tạo phòng bình thường
+      const proUser: UserProfile = {
+        id: 'usr_pro_same_browser',
+        email: 'pro@example.com',
+        displayName: 'Pro User',
+        plan: 'pro_monthly',
+        createdAt: Date.now()
+      };
+      expect(studyRoomService.createRoom({ hostUser: proUser }).success).toBe(true);
+    });
+
+    it('giữ nguyên mốc bắt đầu phiên 45 phút phòng Free qua F5 (localStorage theo ngày + roomId)', () => {
+      const start1 = studyRoomService.getOrInitFreeRoomSessionStart('priv-room-test');
+      const start2 = studyRoomService.getOrInitFreeRoomSessionStart('priv-room-test');
+      expect(start2).toBe(start1);
+    });
+
     it('dọn dẹp phiên zombie (purgeZombieSessions) xóa sạch người tham gia ảo', () => {
       const host: UserProfile = {
         id: 'usr_host',

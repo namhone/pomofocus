@@ -1052,9 +1052,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     setIsFreeExpiredModalOpen(false);
     setRemainingFreeSeconds(FREE_ROOM_MAX_SECONDS);
     if (hasJoined) {
-      freeSessionStartRef.current = Date.now();
+      freeSessionStartRef.current = isFreeRoom
+        ? studyRoomService.getOrInitFreeRoomSessionStart(roomId)
+        : Date.now();
     }
-  }, [hasJoined, roomId, isProUser]);
+  }, [hasJoined, roomId, isProUser, isFreeRoom]);
 
   // Quản trị thành viên trong phòng (Context menu & modal)
   // Bảng Quản Trị Phòng (Host Controls) State
@@ -1147,11 +1149,17 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     if (!isFreeRoom && !isPublicPod) return;
 
     const computeLimits = () => {
-      // 1. Kiểm tra giới hạn 90 phút/ngày của Public Pod
+      // 1. Kiểm tra giới hạn 90 phút/ngày của Public Pod (kèm trần mềm theo trình duyệt cho tài khoản Free)
       if (isPublicPod && !isProUser) {
-        const added = studyRoomService.addDailyPublicStudyTime(user?.id || 'guest', 1);
+        const userKey = user?.id || 'guest';
+        const added = studyRoomService.addDailyPublicStudyTime(userKey, 1);
         if (added >= 90 * 60) {
-          setExpiredReason('Bạn đã đạt giới hạn 90 phút học tập công cộng hôm nay (reset lúc 00:00).');
+          const accountSec = studyRoomService.getDailyPublicStudyAccountTime(userKey);
+          setExpiredReason(
+            accountSec < 90 * 60
+              ? 'Trình duyệt này đã đạt giới hạn 90 phút học tập công cộng miễn phí hôm nay (reset lúc 00:00).'
+              : 'Bạn đã đạt giới hạn 90 phút học tập công cộng hôm nay (reset lúc 00:00).'
+          );
           setIsFreeExpiredModalOpen(true);
           return;
         }

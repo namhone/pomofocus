@@ -825,53 +825,95 @@ export const studyRoomService = {
     return getVietnamTodayDateKey();
   },
 
-  /** Số lượng phòng Free đã tạo hôm nay của user (tối đa 3 phòng/ngày) */
-  getDailyPrivateRoomCount(userId: string): number {
+  /** Đọc số nguyên không âm an toàn từ localStorage */
+  readQuotaInt(key: string): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     try {
-      const key = `pomodoro_free_rooms_created_${this.getTodayDateKey()}_${userId}`;
-      const count = localStorage.getItem(key);
-      return count ? parseInt(count, 10) : 0;
+      const raw = localStorage.getItem(key);
+      if (!raw) return 0;
+      const parsed = parseInt(raw, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
     } catch {
       return 0;
     }
+  },
+
+  /** Số lượng phòng Free đã tạo hôm nay (tính cả mức trần mềm theo trình duyệt cho tài khoản Free) */
+  getDailyPrivateRoomCount(userId: string): number {
+    const today = this.getTodayDateKey();
+    const accountCount = this.readQuotaInt(`pomodoro_free_rooms_created_${today}_${userId}`);
+    const browserCount = this.readQuotaInt(`pomodoro_free_rooms_created_browser_${today}`);
+    return Math.max(accountCount, browserCount);
+  },
+
+  getDailyPrivateRoomAccountCount(userId: string): number {
+    const today = this.getTodayDateKey();
+    return this.readQuotaInt(`pomodoro_free_rooms_created_${today}_${userId}`);
   },
 
   incrementDailyPrivateRoomCount(userId: string): number {
     if (typeof window === 'undefined' || !window.localStorage) return 1;
     try {
-      const key = `pomodoro_free_rooms_created_${this.getTodayDateKey()}_${userId}`;
-      const current = this.getDailyPrivateRoomCount(userId);
-      const next = current + 1;
-      localStorage.setItem(key, String(next));
-      return next;
+      const today = this.getTodayDateKey();
+      const accountKey = `pomodoro_free_rooms_created_${today}_${userId}`;
+      const browserKey = `pomodoro_free_rooms_created_browser_${today}`;
+      const nextAccount = this.readQuotaInt(accountKey) + 1;
+      const nextBrowser = this.readQuotaInt(browserKey) + 1;
+      localStorage.setItem(accountKey, String(nextAccount));
+      localStorage.setItem(browserKey, String(nextBrowser));
+      return Math.max(nextAccount, nextBrowser);
     } catch {
       return 1;
     }
   },
 
-  /** Tổng thời gian học công cộng hôm nay tính bằng giây (tối đa 90 phút = 5400s) */
+  /** Tổng thời gian học công cộng hôm nay tính bằng giây (tối đa 90 phút = 5400s; kèm trần mềm theo trình duyệt) */
   getDailyPublicStudyTime(userIdOrGuest: string): number {
-    if (typeof window === 'undefined' || !window.localStorage) return 0;
-    try {
-      const key = `pomodoro_public_study_time_${this.getTodayDateKey()}_${userIdOrGuest}`;
-      const sec = localStorage.getItem(key);
-      return sec ? parseInt(sec, 10) : 0;
-    } catch {
-      return 0;
-    }
+    const today = this.getTodayDateKey();
+    const accountSec = this.readQuotaInt(`pomodoro_public_study_time_${today}_${userIdOrGuest}`);
+    const browserSec = this.readQuotaInt(`pomodoro_public_study_time_browser_${today}`);
+    return Math.max(accountSec, browserSec);
+  },
+
+  getDailyPublicStudyAccountTime(userIdOrGuest: string): number {
+    const today = this.getTodayDateKey();
+    return this.readQuotaInt(`pomodoro_public_study_time_${today}_${userIdOrGuest}`);
   },
 
   addDailyPublicStudyTime(userIdOrGuest: string, addedSeconds: number): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     try {
-      const current = this.getDailyPublicStudyTime(userIdOrGuest);
-      const updated = current + addedSeconds;
-      const key = `pomodoro_public_study_time_${this.getTodayDateKey()}_${userIdOrGuest}`;
-      localStorage.setItem(key, String(updated));
-      return updated;
+      const delta = Math.max(0, addedSeconds);
+      const today = this.getTodayDateKey();
+      const accountKey = `pomodoro_public_study_time_${today}_${userIdOrGuest}`;
+      const browserKey = `pomodoro_public_study_time_browser_${today}`;
+      const nextAccount = this.readQuotaInt(accountKey) + delta;
+      const nextBrowser = this.readQuotaInt(browserKey) + delta;
+      localStorage.setItem(accountKey, String(nextAccount));
+      localStorage.setItem(browserKey, String(nextBrowser));
+      return Math.max(nextAccount, nextBrowser);
     } catch {
       return 0;
+    }
+  },
+
+  /** Lưu bền vững mốc bắt đầu phiên 45 phút của phòng Free riêng tư theo ngày (chống F5 reset đồng hồ) */
+  getOrInitFreeRoomSessionStart(roomId: string): number {
+    const now = Date.now();
+    if (typeof window === 'undefined' || !window.localStorage) return now;
+    try {
+      const key = `pomodoro_free_room_session_start_${this.getTodayDateKey()}_${roomId}`;
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed > 0 && parsed <= now) {
+          return parsed;
+        }
+      }
+      localStorage.setItem(key, String(now));
+      return now;
+    } catch {
+      return now;
     }
   },
 
@@ -1097,12 +1139,16 @@ export const studyRoomService = {
         };
       }
 
-      // Giới hạn 3 phòng Free/ngày
+      // Giới hạn 3 phòng Free/ngày (kèm trần mềm theo trình duyệt cho tài khoản Free)
+      const currentAccountCount = this.getDailyPrivateRoomAccountCount(params.hostUser.id);
       const currentDailyCount = this.getDailyPrivateRoomCount(params.hostUser.id);
       if (currentDailyCount >= 3) {
+        const hitBrowserCap = currentAccountCount < 3;
         return {
           success: false,
-          error: 'Bạn đã hết 3 lượt tạo phòng Free hôm nay. Quay lại vào 0h sáng mai hoặc nâng cấp PRO!'
+          error: hitBrowserCap
+            ? 'Trình duyệt này đã hết 3 lượt tạo phòng Free hôm nay. Quay lại vào 0h sáng mai hoặc nâng cấp PRO!'
+            : 'Bạn đã hết 3 lượt tạo phòng Free hôm nay. Quay lại vào 0h sáng mai hoặc nâng cấp PRO!'
         };
       }
       this.incrementDailyPrivateRoomCount(params.hostUser.id);
