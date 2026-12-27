@@ -235,6 +235,23 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
   // Drawing pointer state
   const isPointerDownRef = useRef(false);
   const currentPointsRef = useRef<NormalizedPoint[]>([]);
+  const hoverEraserPointRef = useRef<NormalizedPoint | null>(null);
+  const eraserRafRef = useRef<number | null>(null);
+  const activeToolRef = useRef(activeTool);
+  activeToolRef.current = activeTool;
+  const currentSizeRef = useRef(currentSize);
+  currentSizeRef.current = currentSize;
+  const currentColorRef = useRef(currentColor);
+  currentColorRef.current = currentColor;
+
+  useEffect(() => {
+    return () => {
+      if (eraserRafRef.current !== null) {
+        cancelAnimationFrame(eraserRafRef.current);
+        eraserRafRef.current = null;
+      }
+    };
+  }, []);
 
   // Remote Realtime Live State
   const [remoteCursors, setRemoteCursors] = useState<Record<string, WhiteboardCursorPayload>>({});
@@ -557,6 +574,27 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         strokes.forEach((stroke) => {
           renderStroke(inkCtx, stroke, width, height);
         });
+        // Áp dụng nét tẩy đang kéo trực tiếp lên lớp ink để thấy mực biến mất theo thời gian thực
+        if (
+          isPointerDownRef.current &&
+          activeToolRef.current === 'eraser' &&
+          currentPointsRef.current.length > 0
+        ) {
+          renderStroke(
+            inkCtx,
+            {
+              id: 'draft-eraser',
+              userId: currentUserId,
+              tool: 'eraser',
+              color: currentColorRef.current,
+              size: currentSizeRef.current,
+              points: currentPointsRef.current,
+              createdAt: 0
+            },
+            width,
+            height
+          );
+        }
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(inkCanvas, 0, 0);
@@ -567,7 +605,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         });
       }
     }
-  }, [strokes, panOffset, zoomScale]);
+  }, [strokes, panOffset, zoomScale, currentUserId]);
 
   // 1b. Redraw Tầng 2 (Draft/Dynamic Canvas: nét nháp đang vẽ, remote in-flight stream)
   const redrawDraftCanvas = useCallback(() => {
@@ -591,39 +629,51 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     });
 
     // F. Render nét đang vẽ của chính người dùng (Local Draft Preview)
-    if (isPointerDownRef.current && currentPointsRef.current.length > 0) {
-      if (activeTool === 'eraser') {
-        // Hiện vòng tròn xem trước đường tẩy thay vì destination-out vô hình trên draft trống
+    if (isPointerDownRef.current && currentPointsRef.current.length > 0 && activeTool !== 'eraser') {
+      const draftStroke: WhiteboardStroke = {
+        id: 'draft',
+        userId: currentUserId,
+        tool: activeTool,
+        color: currentColor,
+        size: currentSize,
+        points: currentPointsRef.current,
+        createdAt: Date.now()
+      };
+      renderStroke(ctx, draftStroke, width, height);
+    }
+
+    // G. Con trỏ hình tròn cho công cụ tẩy (hiển thị cả khi hover và khi đang kéo tẩy, ẩn dấu cộng gốc)
+    if (activeTool === 'eraser' && !isPanningRef.current && !isSpacePressed && !isPanMode) {
+      const cursorPoint =
+        isPointerDownRef.current && currentPointsRef.current.length > 0
+          ? currentPointsRef.current[currentPointsRef.current.length - 1]
+          : hoverEraserPointRef.current;
+      if (cursorPoint) {
         const { scale: isoScale, offsetX, offsetY } = getIsotropicMetrics(width, height);
         const worldW = VIRTUAL_WORLD_WIDTH * isoScale;
         const worldH = VIRTUAL_WORLD_HEIGHT * isoScale;
-        const last = currentPointsRef.current[currentPointsRef.current.length - 1];
-        const px = offsetX + last.x * worldW;
-        const py = offsetY + last.y * worldH;
+        const px = offsetX + cursorPoint.x * worldW;
+        const py = offsetY + cursorPoint.y * worldH;
         const radius = Math.max(10, currentSize * 6) / 2;
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = isPointerDownRef.current
+          ? 'rgba(255,255,255,0.14)'
+          : 'rgba(255,255,255,0.08)';
         ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.strokeStyle = isPointerDownRef.current
+          ? 'rgba(255,255,255,0.88)'
+          : 'rgba(255,255,255,0.72)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.restore();
-      } else {
-        const draftStroke: WhiteboardStroke = {
-          id: 'draft',
-          userId: currentUserId,
-          tool: activeTool,
-          color: currentColor,
-          size: currentSize,
-          points: currentPointsRef.current,
-          createdAt: Date.now()
-        };
-        renderStroke(ctx, draftStroke, width, height);
       }
     }
-  }, [panOffset, zoomScale, activeTool, currentColor, currentSize, currentUserId]);
+  }, [panOffset, zoomScale, activeTool, currentColor, currentSize, currentUserId, isSpacePressed, isPanMode]);
 
   const redrawCanvas = useCallback(() => {
     redrawStaticCanvas();
@@ -1328,6 +1378,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
 
     isPointerDownRef.current = true;
     currentPointsRef.current = [normalized];
+    if (activeTool === 'eraser') {
+      hoverEraserPointRef.current = normalized;
+      redrawStaticCanvasRef.current();
+    }
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
 
     broadcastCursor(normalized, true);
@@ -1348,6 +1402,9 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
 
     const { normX, normY } = getVirtualCoords(e.clientX, e.clientY);
     const normalized: NormalizedPoint = { x: normX, y: normY };
+    if (activeTool === 'eraser') {
+      hoverEraserPointRef.current = normalized;
+    }
 
     // 2. Broadcast Live Cursor: Chỉ gửi khi KHÔNG đang vẽ dở (khi đang vẽ thì draw stream đã mang tọa độ bút)
     const now = Date.now();
@@ -1357,7 +1414,12 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     }
 
     // 3. Drawing Move
-    if (!isPointerDownRef.current) return;
+    if (!isPointerDownRef.current) {
+      if (activeTool === 'eraser') {
+        redrawDraftCanvas();
+      }
+      return;
+    }
 
     if (activeTool === 'pen' || activeTool === 'highlighter' || activeTool === 'eraser') {
       currentPointsRef.current.push(normalized);
@@ -1382,10 +1444,29 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       });
     }
 
+    if (activeTool === 'eraser' && eraserRafRef.current === null) {
+      eraserRafRef.current = requestAnimationFrame(() => {
+        eraserRafRef.current = null;
+        redrawStaticCanvasRef.current();
+      });
+    }
+
     redrawDraftCanvas();
   };
 
+  const handlePointerLeave = () => {
+    hoverEraserPointRef.current = null;
+    if (!isPointerDownRef.current) {
+      redrawDraftCanvas();
+    }
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (eraserRafRef.current !== null) {
+      cancelAnimationFrame(eraserRafRef.current);
+      eraserRafRef.current = null;
+    }
+
     if (isPanningRef.current) {
       isPanningRef.current = false;
       try {
@@ -1402,6 +1483,9 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     } catch {}
 
     const { normX, normY } = getVirtualCoords(e.clientX, e.clientY);
+    if (activeTool === 'eraser') {
+      hoverEraserPointRef.current = { x: normX, y: normY };
+    }
     broadcastCursor({ x: normX, y: normY }, false);
 
     if (currentPointsRef.current.length === 0) return;
@@ -1543,7 +1627,17 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     ? 'cursor-grabbing'
     : isSpacePressed || isPanMode
     ? 'cursor-grab'
+    : activeTool === 'eraser'
+    ? 'cursor-none'
     : 'cursor-crosshair';
+
+  const canvasCursorStyle: React.CSSProperties['cursor'] = isPanningRef.current
+    ? 'grabbing'
+    : isSpacePressed || isPanMode
+    ? 'grab'
+    : activeTool === 'eraser'
+    ? 'none'
+    : 'crosshair';
 
   // Book mode calculation
   const isPdf = material?.type === 'pdf';
@@ -2136,8 +2230,9 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          style={{ touchAction: 'none' }}
-          className="absolute inset-0 w-full h-full block pointer-events-auto touch-none"
+          onPointerLeave={handlePointerLeave}
+          style={{ touchAction: 'none', cursor: canvasCursorStyle }}
+          className={`absolute inset-0 w-full h-full block pointer-events-auto touch-none ${canvasCursor}`}
         />
 
         {/* Remote Live Cursors Overlay */}

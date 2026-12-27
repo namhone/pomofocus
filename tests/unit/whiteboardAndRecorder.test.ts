@@ -101,11 +101,15 @@ describe('Meet Audio Recorder & Whiteboard Fixes', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-recording-url');
   });
 
-  it('WhiteboardView removes 460px toolbar clamp, uses destination-out eraser, and keeps valid z-index classes', () => {
+  it('WhiteboardView removes 460px toolbar clamp, uses destination-out eraser, live in-flight erase, and circle-only hover cursor', () => {
     const wbSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/WhiteboardView.tsx'), 'utf-8');
     expect(wbSrc).not.toContain('max-w-[460px]');
     expect(wbSrc).toContain("ctx.globalCompositeOperation = 'destination-out'");
     expect(wbSrc).not.toContain(' z-25 ');
     expect(wbSrc).toContain('inkCanvasRef');
+    expect(wbSrc).toContain('cursor-none');
+    expect(wbSrc).toContain('hoverEraserPointRef');
+    expect(wbSrc).toContain("id: 'draft-eraser'");
+    expect(wbSrc).toContain('onPointerLeave={handlePointerLeave}');
   });
 });
