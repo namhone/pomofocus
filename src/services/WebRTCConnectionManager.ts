@@ -48,6 +48,7 @@ export const VIDEO_QUALITY_PROFILES: Record<VideoQualityLevel, VideoQualityProfi
 };
 
 export interface P2PSignalPayload {
+  signalId?: string;
   fromPeerId: string;
   targetPeerId: string; // ID của máy đích cần bắt tay
   signalType: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE';
@@ -89,6 +90,24 @@ export class WebRTCConnectionManager {
   private presenceLeaveTimers: Map<string, any> = new Map();
   private dataChannels: Map<string, RTCDataChannel> = new Map();
   private natKeepAliveInterval: any = null;
+  private seenSignalIds: Set<string> = new Set();
+  private peerSignalChains: Map<string, Promise<void>> = new Map();
+  private signalSeq = 0;
+
+  private enqueuePeerTask(peerId: string, task: () => Promise<void>) {
+    const prev = this.peerSignalChains.get(peerId) || Promise.resolve();
+    const next = prev
+      .catch(() => {})
+      .then(async () => {
+        if (this.destroyed) return;
+        await task();
+      })
+      .catch((err) => {
+        console.warn(`[WebRTC] Lỗi hàng đợi tín hiệu cho ${peerId}:`, err);
+      });
+    this.peerSignalChains.set(peerId, next);
+    return next;
+  }
 
   constructor(channel: RealtimeChannel, myUserId: string, callbacks: WebRTCCallbacks) {
     this.channel = channel;
@@ -205,7 +224,9 @@ export class WebRTCConnectionManager {
       };
     }
 
+    const signalId = `${this.myUserId}_${Date.now()}_${++this.signalSeq}`;
     const payload: P2PSignalPayload & { senderId: string; targetId: string; sdp?: any; candidate?: any } = {
+      signalId,
       fromPeerId: this.myUserId,
       targetPeerId,
       senderId: this.myUserId,
@@ -222,28 +243,11 @@ export class WebRTCConnectionManager {
       payload,
     });
 
-    // 2. Kênh sự kiện legacy (webrtc-offer / answer / candidate) cho backward compatibility
-    const legacyEvent =
-      signalType === 'OFFER'
-        ? 'webrtc-offer'
-        : signalType === 'ANSWER'
-        ? 'webrtc-answer'
-        : 'webrtc-candidate';
-    this.channel.send({
-      type: 'broadcast',
-      event: legacyEvent,
-      payload,
-    });
-
-    // 3. Local BroadcastChannel liên lạc giữa các tab cùng trình duyệt
+    // 2. Local BroadcastChannel liên lạc giữa các tab cùng trình duyệt (dùng cùng signalId để khử trùng lặp)
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
           event: 'p2p-signal',
-          payload,
-        });
-        this.broadcastChannel.postMessage({
-          event: legacyEvent,
           payload,
         });
       } catch (err) {
@@ -278,13 +282,26 @@ export class WebRTCConnectionManager {
       if (!from || from === this.myUserId) return;
       if (target !== this.myUserId) return;
 
-      if (type === 'OFFER') {
-        await this.handleOffer(from, data);
-      } else if (type === 'ANSWER') {
-        await this.handleAnswer(from, data);
-      } else if (type === 'ICE_CANDIDATE') {
-        await this.handleCandidate(from, data);
+      // Khử trùng lặp signalId (khi nhận đồng thời qua Supabase Realtime + BroadcastChannel hoặc legacy event)
+      if (payload.signalId) {
+        if (this.seenSignalIds.has(payload.signalId)) return;
+        this.seenSignalIds.add(payload.signalId);
+        if (this.seenSignalIds.size > 500) {
+          const oldest = this.seenSignalIds.values().next().value;
+          if (oldest) this.seenSignalIds.delete(oldest);
+        }
       }
+
+      // Đưa toàn bộ tín hiệu cùng 1 peer vào hàng đợi tuần tự để triệt tiêu race condition SDP / InvalidStateError
+      await this.enqueuePeerTask(from, async () => {
+        if (type === 'OFFER') {
+          await this.handleOffer(from, data);
+        } else if (type === 'ANSWER') {
+          await this.handleAnswer(from, data);
+        } else if (type === 'ICE_CANDIDATE') {
+          await this.handleCandidate(from, data);
+        }
+      });
     };
 
     // Supabase Channel listeners
@@ -701,8 +718,17 @@ export class WebRTCConnectionManager {
         this.peerConnections.set(peerId, pc);
       }
 
+      // Bỏ qua offer trùng SDP đã áp dụng (tránh reset kết nối đang hoạt động)
+      if (sdp?.sdp && pc.remoteDescription?.type === 'offer' && pc.remoteDescription?.sdp === sdp.sdp && pc.signalingState !== 'have-remote-offer') {
+        return;
+      }
+
       await pc.setRemoteDescription(new RTCSessionDescription(sdp));
       await this.processPendingCandidates(peerId, pc);
+
+      if (this.destroyed || pc.signalingState === 'closed' || pc.signalingState === 'have-local-offer') {
+        return;
+      }
 
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
@@ -771,6 +797,7 @@ export class WebRTCConnectionManager {
     this.remoteStreams.delete(peerId);
     this.pendingCandidates.delete(peerId);
     this.makingOfferMap.delete(peerId);
+    this.peerSignalChains.delete(peerId);
   }
 
   public closeConnection(peerId: string) {
@@ -803,6 +830,8 @@ export class WebRTCConnectionManager {
     this.dataChannels.clear();
     this.pendingCandidates.clear();
     this.makingOfferMap.clear();
+    this.seenSignalIds.clear();
+    this.peerSignalChains.clear();
     if (this.broadcastChannel) {
       this.broadcastChannel.onmessage = null;
       this.broadcastChannel.close();
