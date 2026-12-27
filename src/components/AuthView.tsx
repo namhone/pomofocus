@@ -2,6 +2,7 @@ import { UiLabel } from './common/UiSymbol';
 import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useRouter } from '../services/router';
+import { getSubscriptionBadge } from '../utils/userBadge';
 import { googleAuthService, GOOGLE_OAUTH_GUIDANCE_MESSAGE } from '../services/googleAuthService';
 import { PomoFocusLogo } from './PomoFocusLogo';
 import { Capacitor } from '@capacitor/core';
@@ -586,7 +587,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
         {user && (
           <div className="mt-3.5 text-center">
             <span className="text-[11px] text-neutral-400">
-              Đang đăng nhập: <strong className="text-white"><UiLabel text={user.displayName} /></strong> ({user.plan})
+              Đang đăng nhập: <strong className="text-white"><UiLabel text={user.displayName} /></strong> ({getSubscriptionBadge(user).label})
             </span>
           </div>
         )}
