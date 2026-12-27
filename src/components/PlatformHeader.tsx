@@ -269,14 +269,18 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           aria-label="Thanh điều hướng thu gọn"
           style={{ top: 'calc(max(env(safe-area-inset-top, 0px), var(--sat-native, 0px)) + 0.75rem)' }}
           {...liquidPointerProps}
-          className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} fixed right-4 sm:right-6 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full ${
-            isEcoMode ? 'bg-[#0c0c0e]/95 border border-white/10 shadow-xl' : 'lg-surface-clear lg-rim-ring lg-interactive'
-          } transition-all duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] select-none ${
+          className={`liquid-glass-screen ${isEcoMode ? 'liquid-eco' : ''} fixed ${
             isAiOpen
-              ? 'opacity-0 -translate-y-2 pointer-events-none scale-95 invisible'
-              : !isHeaderExpanded
-                ? 'opacity-100 translate-y-0 pointer-events-auto scale-100'
-                : 'opacity-0 -translate-y-2 pointer-events-none scale-90 hidden'
+              ? 'right-4 sm:right-[376px] lg:right-[396px] xl:right-[436px]'
+              : 'right-4 sm:right-6'
+          } z-40 flex items-center gap-2 px-3 py-1.5 rounded-full ${
+            isEcoMode ? 'bg-[#0c0c0e]/95 border border-white/10 shadow-xl' : 'lg-surface-clear lg-rim-ring lg-interactive'
+          } transition-[right,transform,opacity] duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] select-none ${
+            !isHeaderExpanded
+              ? isAiOpen
+                ? 'opacity-100 translate-y-0 pointer-events-auto scale-100 max-sm:opacity-0 max-sm:-translate-y-2 max-sm:pointer-events-none max-sm:invisible'
+                : 'opacity-100 translate-y-0 pointer-events-auto scale-100'
+              : 'opacity-0 -translate-y-2 pointer-events-none scale-90 hidden'
           }`}
         >
           {/* Avatar tròn 24px */}
@@ -447,10 +451,8 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
           })}
         </nav>
 
-        {/* User Actions & Mobile Toggle */}
-        <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 transition-all duration-200 ${
-          isAiOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
-        }`}>
+        {/* User Actions & Mobile Toggle (giữ hiển thị trên Header mở rộng vì AI drawer nằm bên dưới top-14/top-16) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 transition-all duration-200 opacity-100">
           {/* Nút Ghim Header (Pin) chỉ hiển thị khi ở /app */}
           {isWorkspace && (
             <button

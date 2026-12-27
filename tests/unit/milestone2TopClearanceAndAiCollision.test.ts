@@ -104,14 +104,14 @@ describe('Milestone 2: Top Clearance (y=8px), Compact Home Nav, and AI Collision
       expect(aiCode).toContain('z-[35]');
     });
 
-    it('PlatformHeader nhường không gian cho AI drawer khi isOpen === true', () => {
+    it('PlatformHeader dịch chuyển capsule sang trái nhường AI drawer thay vì ẩn toàn bộ trên desktop', () => {
       const headerCode = fs.readFileSync(
         path.resolve(__dirname, '../../src/components/PlatformHeader.tsx'),
         'utf-8'
       );
       expect(headerCode).toContain('const isAiOpen = useAiStore((s) => s.isOpen);');
-      expect(headerCode).toContain("isAiOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'");
-      expect(headerCode).toContain("opacity-0 -translate-y-2 pointer-events-none scale-95");
+      expect(headerCode).toContain('sm:right-[376px] lg:right-[396px] xl:right-[436px]');
+      expect(headerCode).toContain('max-sm:opacity-0 max-sm:-translate-y-2 max-sm:pointer-events-none max-sm:invisible');
     });
 
     it('header-ai-btn mở trực tiếp AI Companion drawer khi click', () => {

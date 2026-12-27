@@ -79,12 +79,6 @@ export const DockBar: React.FC = () => {
 
   const getDockTransform = () => {
     const scaleVal = dockSize === 'compact' ? 0.9 : 1;
-    if (isAiOpen) {
-      if (dockPosition === 'bottom' || dockPosition === 'top') {
-        return `translate(-50%, calc(100% + 40px)) scale(${scaleVal})`;
-      }
-      return `translateY(40px) scale(${scaleVal})`;
-    }
 
     let baseTranslate = '';
     if (dockPosition === 'bottom' || dockPosition === 'top') {
@@ -114,22 +108,32 @@ export const DockBar: React.FC = () => {
   const getDockPositionClass = () => {
     switch (dockPosition) {
       case 'top':
-        return 'top-4 left-1/2';
+        return isAiOpen
+          ? 'top-4 left-1/2 sm:left-[calc((100%-360px)/2)] lg:left-[calc((100%-380px)/2)] xl:left-[calc((100%-420px)/2)]'
+          : 'top-4 left-1/2';
       case 'left':
         return 'left-4 top-1/2';
       case 'right':
-        return 'right-4 top-1/2';
+        return isAiOpen
+          ? 'right-4 sm:right-[376px] lg:right-[396px] xl:right-[436px] top-1/2'
+          : 'right-4 top-1/2';
       case 'top-left':
         return 'top-4 left-6';
       case 'top-right':
-        return 'top-4 right-6';
+        return isAiOpen
+          ? 'top-4 right-6 sm:right-[376px] lg:right-[396px] xl:right-[436px]'
+          : 'top-4 right-6';
       case 'bottom-left':
         return 'bottom-6 left-6';
       case 'bottom-right':
-        return 'bottom-6 right-6';
+        return isAiOpen
+          ? 'bottom-6 right-6 sm:right-[376px] lg:right-[396px] xl:right-[436px]'
+          : 'bottom-6 right-6';
       case 'bottom':
       default:
-        return 'bottom-6 left-1/2';
+        return isAiOpen
+          ? 'bottom-6 left-1/2 sm:left-[calc((100%-360px)/2)] lg:left-[calc((100%-380px)/2)] xl:left-[calc((100%-420px)/2)]'
+          : 'bottom-6 left-1/2';
     }
   };
 
@@ -303,8 +307,8 @@ export const DockBar: React.FC = () => {
       aria-label="Thanh điều khiển không gian làm việc"
       style={{
         transform: getDockTransform(),
-        opacity: isAiOpen ? 0 : !isDockVisible ? 0.32 : isFocusDimmed ? 0.15 : 1,
-        pointerEvents: isAiOpen || !isDockVisible ? 'none' : 'auto'
+        opacity: !isDockVisible ? 0.32 : isFocusDimmed ? 0.15 : 1,
+        pointerEvents: !isDockVisible ? 'none' : 'auto'
       }}
       onMouseEnter={() => {
         isDockActiveRef.current = true;
@@ -327,13 +331,15 @@ export const DockBar: React.FC = () => {
           scheduleHide();
         }
       }}
-      className={`fixed z-20 flex max-h-[90vh] max-w-[95vw] items-center overflow-visible border dock lg-interactive-overflow ${
+      className={`fixed z-20 flex max-h-[90vh] ${
+        isAiOpen
+          ? 'max-w-[95vw] sm:max-w-[calc(100vw-384px)] lg:max-w-[calc(100vw-404px)] xl:max-w-[calc(100vw-444px)] max-sm:opacity-0 max-sm:pointer-events-none max-sm:invisible'
+          : 'max-w-[95vw]'
+      } items-center overflow-visible border dock lg-interactive-overflow ${
         isEcoMode
           ? 'liquid-eco border-zinc-800 bg-[#0c0c0e] shadow-2xl'
           : 'border-white/[0.14]'
-      } ${isVertical ? 'rounded-[28px]' : 'rounded-full'} select-none transition-all duration-300 ${
-        isAiOpen ? 'opacity-0 pointer-events-none translate-y-8 invisible' : 'opacity-100 translate-y-0 hover:opacity-100'
-      } ${
+      } ${isVertical ? 'rounded-[28px]' : 'rounded-full'} select-none transition-[left,right,transform,opacity,max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:opacity-100 ${
         isVertical ? 'flex-col w-16 p-2 gap-1.5' : 'flex-row px-2.5 py-1.5 gap-1'
       } ${getDockPositionClass()}`}
     >
