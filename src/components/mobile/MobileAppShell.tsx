@@ -2237,10 +2237,10 @@ const MobileAiSubView: React.FC<{ onKeyboardVisibilityChange?: (open: boolean) =
                     <React.Suspense fallback={<div className="whitespace-pre-wrap select-text">{m.content}</div>}>
                       <FormattedAiMessage content={m.content} />
                     </React.Suspense>
-                    {/* Minh bạch AI theo Luật 134/2025/QH15 */}
+                    {/* Nhãn minh bạch AI gọn (chi tiết pháp lý đặt ở /terms) */}
                     <div className="pt-1.5 border-t border-white/[0.06] text-[10px] text-zinc-400 flex flex-wrap items-center gap-1 font-sans">
                       <Sparkles className="w-2.5 h-2.5 text-zinc-300 shrink-0 stroke-[1.5]" />
-                      <span>Nội dung do AI tạo (Luật 134/2025/QH15)</span>
+                      <span>Nội dung do AI tạo</span>
                     </div>
                   </>
                 ) : (

@@ -93,7 +93,7 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       vi.useRealTimers();
     });
 
-    it('preserves Vietnamese legal citations verbatim (Law 91/2025 & Decree 356/2025)', () => {
+    it('keeps banner copy concise and links cleanly to the Privacy Policy', () => {
       vi.useFakeTimers();
       render(<CookieConsentBanner />);
       act(() => {
@@ -101,9 +101,9 @@ describe('Milestone 1 Empirical Challenger Stress Suite', () => {
       });
 
       const banner = screen.getByTestId('cookie-consent-banner');
-      expect(banner.textContent?.toLowerCase()).toContain('luật bảo vệ dữ liệu cá nhân 91/2025/qh15');
-      expect(banner.textContent?.toLowerCase()).toContain('nghị định 356/2025/nđ-cp');
       expect(banner.textContent).toContain('Bảo vệ dữ liệu & quyền riêng tư');
+      expect(banner.textContent).toContain('Xem chính sách');
+      expect(banner.textContent).not.toContain('91/2025/QH15');
 
       vi.useRealTimers();
     });

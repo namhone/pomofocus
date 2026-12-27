@@ -74,9 +74,9 @@ describe('DeskDive Live UI Polish Regression Suite', () => {
     expect(momoSrc).toContain('Số tài khoản VA (SePay):');
   });
 
-  it('AiCompanionWidget tách dòng nút hành động khỏi dòng minh bạch Luật 134/2025/QH15', () => {
+  it('AiCompanionWidget tách dòng nút hành động khỏi nhãn minh bạch AI gọn', () => {
     const src = readSrc('src/components/AiCompanionWidget.tsx');
     expect(src).toContain('flex flex-col gap-1.5 pt-2.5 mt-2.5 border-t border-white/[0.06]');
-    expect(src).toContain('Nội dung do AI tạo (Luật 134/2025/QH15)');
+    expect(src).toContain('Nội dung do AI tạo');
   });
 });

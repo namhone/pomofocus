@@ -448,7 +448,7 @@ export const SettingsView: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-zinc-800">
             <div className="flex items-center gap-2">
               <Shield size={16} className="text-zinc-300 shrink-0" />
-              <h2 className="text-sm font-semibold text-white">Bảo vệ dữ liệu &amp; quyền riêng tư (PDPL)</h2>
+              <h2 className="text-sm font-semibold text-white">Dữ liệu &amp; quyền riêng tư</h2>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-zinc-400">Trạng thái:</span>
@@ -470,7 +470,7 @@ export const SettingsView: React.FC = () => {
 
           <div className="space-y-4 text-xs">
             <p className="text-zinc-400 leading-relaxed text-[11px]">
-              Tuân thủ Điều 10 Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Điều 5 Nghị định 356/2025/NĐ-CP: bạn có toàn quyền rút lại sự đồng ý thu thập và xử lý dữ liệu bất kỳ lúc nào. Khi bạn rút lại sự đồng ý, toàn bộ cookie/storage chấp thuận sẽ được xóa và đặt lại trạng thái ban đầu.
+              Bạn có thể rút lại sự đồng ý bất kỳ lúc nào. Khi rút lại, cookie và dữ liệu đồng ý đã lưu sẽ được đặt lại.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60">
@@ -498,7 +498,7 @@ export const SettingsView: React.FC = () => {
               <div>
                 <div className="font-semibold text-white flex items-center gap-1.5">
                   <Database size={14} className="text-zinc-300 shrink-0" />
-                  <span>Quản lý dữ liệu trên thiết bị (GDPR / PDPL)</span>
+                  <span>Quản lý dữ liệu trên thiết bị</span>
                 </div>
                 <div className="text-[11px] text-zinc-400 mt-0.5">
                   Tải bản sao dữ liệu hoặc xóa dữ liệu trên thiết bị này

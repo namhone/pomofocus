@@ -144,7 +144,7 @@ export const CookieConsentBanner: React.FC = () => {
         </div>
 
         <p className="text-[11px] text-[#A1A9B8] leading-relaxed text-pretty">
-          PomoFocus lưu công việc và cài đặt ngay trên thiết bị để bạn dùng được cả khi mất mạng, tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP.{' '}
+          PomoFocus lưu công việc và cài đặt trên thiết bị để dùng cả khi mất mạng.{' '}
           <button
             type="button"
             data-testid="consent-details-btn"

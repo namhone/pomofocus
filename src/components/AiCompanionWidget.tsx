@@ -827,10 +827,10 @@ export const AiCompanionWidget: React.FC = () => {
                         </button>
                       </div>
 
-                      {/* Minh bạch AI (Luật 134/2025/QH15 Điều 11 & NĐ 142/2026/NĐ-CP) */}
+                      {/* Nhãn minh bạch AI gọn (chi tiết pháp lý đặt ở /terms) */}
                       {msg.role === 'assistant' && (
                         <div className="flex items-center gap-x-1.5 gap-y-0.5 text-[10px] text-zinc-500 font-sans flex-wrap">
-                          <span>Nội dung do AI tạo (Luật 134/2025/QH15)</span>
+                          <span>Nội dung do AI tạo</span>
                           {msg.modelUsed && (
                             <>
                               <span>·</span>
@@ -1146,7 +1146,7 @@ export const AiCompanionWidget: React.FC = () => {
             </span>
           </div>
           <p className="text-[9.5px] text-zinc-500 text-center font-sans">
-            Phản hồi AI mang tính tham khảo học tập (Luật 134/2025/QH15), vui lòng đối chiếu giáo trình chính thống.
+            AI có thể sai sót, hãy đối chiếu tài liệu gốc.
           </p>
         </div>
       </div>

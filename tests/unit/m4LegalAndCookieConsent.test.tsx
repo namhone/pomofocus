@@ -36,7 +36,7 @@ describe('Milestone M4: Legal Compliance & Cookie Consent (BUG-74, BUG-75)', () 
   // VECTOR 1: CookieConsentBanner Equal Decline & Non-Consenting Close (BUG-75)
   // =========================================================================
   describe('Vector 1: CookieConsentBanner Decline & Dismiss Protocol', () => {
-    it('1.1 Renders banner after 800ms timer with valid PDPL citations and equal buttons', () => {
+    it('1.1 Renders concise banner after 800ms timer with privacy link and equal buttons', () => {
       vi.useFakeTimers();
       render(<CookieConsentBanner />);
       act(() => {
@@ -44,8 +44,7 @@ describe('Milestone M4: Legal Compliance & Cookie Consent (BUG-74, BUG-75)', () 
       });
 
       expect(screen.getByTestId('cookie-consent-banner')).toBeDefined();
-      expect(screen.getByText(/Luật Bảo vệ dữ liệu cá nhân 91\/2025\/QH15/i)).toBeDefined();
-      expect(screen.getByText(/Nghị định 356\/2025\/NĐ-CP/i)).toBeDefined();
+      expect(screen.getByTestId('consent-details-btn').textContent).toContain('Xem chính sách');
 
       const acceptBtn = screen.getByTestId('consent-accept-btn');
       const declineBtn = screen.getByTestId('consent-decline-btn');
@@ -222,11 +221,11 @@ describe('Milestone M4: Legal Compliance & Cookie Consent (BUG-74, BUG-75)', () 
 
       render(<AiCompanionWidget />);
 
-      // Assistant message disclosure
-      expect(screen.getByText(/Nội dung do AI tạo \(Luật 134\/2025\/QH15\)/i)).toBeDefined();
+      // Assistant message concise disclosure
+      expect(screen.getByText('Nội dung do AI tạo')).toBeDefined();
 
-      // Footer disclaimer
-      expect(screen.getByText(/Phản hồi AI mang tính tham khảo học tập \(Luật 134\/2025\/QH15\)/i)).toBeDefined();
+      // Footer concise disclaimer
+      expect(screen.getByText(/AI có thể sai sót, hãy đối chiếu tài liệu gốc/i)).toBeDefined();
     });
   });
 });

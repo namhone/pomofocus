@@ -109,10 +109,10 @@ describe('Milestone 3 Empirical Adversarial Stress Suite — Tab AI, Settings, A
       expect(allText).not.toContain('💡');
     });
 
-    it('1.2 Renders assistant messages with legal disclosure "Nội dung do AI tạo (Luật 134/2025/QH15)" and select-text', () => {
+    it('1.2 Renders assistant messages with concise AI disclosure and select-text', () => {
       render(<MobileAppShell />);
 
-      expect(screen.getByText(/Nội dung do AI tạo \(Luật 134\/2025\/QH15\)/)).toBeDefined();
+      expect(screen.getByText('Nội dung do AI tạo')).toBeDefined();
       const messageEl = screen.getByText('Chào bạn. Tôi có thể giúp gì cho buổi học hôm nay?');
       expect(messageEl.className).toContain('select-text');
     });
@@ -317,7 +317,7 @@ describe('Milestone 3 Empirical Adversarial Stress Suite — Tab AI, Settings, A
         />
       );
 
-      expect(screen.getByText(/Cam kết hoàn tiền 100% trong 07 ngày nếu phát sinh lỗi hệ thống theo luật bảo vệ quyền lợi người tiêu dùng/i)).toBeDefined();
+      expect(screen.getByText(/Cam kết hoàn tiền 100% trong 07 ngày nếu phát sinh lỗi hệ thống/i)).toBeDefined();
     });
   });
 });
