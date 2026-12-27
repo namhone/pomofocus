@@ -1667,10 +1667,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         }}
       />
 
-      {/* Floating Minimalist Monochrome Toolbar (Co giãn gọn vừa mọi kích thước, không tràn khung) */}
+      {/* Floating Minimalist Monochrome Toolbar (Co giãn gọn vừa khung bảng vẽ, không tràn ra ngoài khi mở chat) */}
       <div
         data-testid="whiteboard-floating-toolbar"
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 h-12 w-auto max-w-[calc(100vw-24px)] gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-md overflow-x-auto lg:overflow-visible scrollbar-none"
+        className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 h-12 w-auto max-w-[calc(100%-24px)] gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-zinc-900/95 border border-white/[0.10] shadow-2xl backdrop-blur-md overflow-x-auto xl:overflow-visible scrollbar-none"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {/* Nút Upload Tài Liệu / Đề Cương */}
@@ -2052,11 +2052,11 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         </div>
       )}
 
-      {/* PDF Bottom Pagination & Book Mode Controller (Nằm trên thanh điều khiển phòng học ở đáy) */}
+      {/* PDF Bottom Pagination & Book Mode Controller (Tách khỏi control bar & zoom controls trên mọi màn hình) */}
       {isPdf && totalPdfPages > 1 && (
         <div
           data-testid="pdf-pagination-bar"
-          className="absolute bottom-[92px] md:bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 gap-2 px-3 py-1.5 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-md text-xs text-white max-w-[calc(100vw-24px)] overflow-x-auto scrollbar-none"
+          className="absolute bottom-[132px] sm:bottom-[82px] md:bottom-[76px] left-1/2 -translate-x-1/2 md:left-4 md:translate-x-0 2xl:left-1/2 2xl:-translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 gap-2 px-3 py-1.5 rounded-2xl bg-zinc-900/95 border border-white/[0.10] shadow-2xl backdrop-blur-md text-xs text-white max-w-[calc(100%-24px)] overflow-x-auto scrollbar-none"
         >
           {/* Chuyển chế độ: 1 Trang vs Quyển Sách */}
           <div className="flex items-center gap-1 bg-white/10 p-0.5 rounded-xl border border-white/10 mr-1">
@@ -2145,10 +2145,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         </div>
       )}
 
-      {/* Bottom-Right Corner Zoom & Pan Navigation Controls (Tránh đè thanh điều khiển phòng ở mobile) */}
+      {/* Bottom-Right Corner Zoom & Pan Navigation Controls (Không bao giờ bị thanh điều khiển phòng che trên mọi kích thước) */}
       <div
         data-testid="whiteboard-zoom-controls"
-        className="absolute bottom-[92px] right-3 md:bottom-4 md:right-4 z-30 flex items-center flex-nowrap shrink-0 gap-1 p-1 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-2xl backdrop-blur-md text-xs text-white"
+        className="absolute bottom-[82px] right-3 md:bottom-[76px] md:right-4 2xl:bottom-4 z-30 flex items-center flex-nowrap shrink-0 gap-1 p-1 rounded-2xl bg-zinc-900/90 border border-white/[0.10] shadow-2xl backdrop-blur-md text-xs text-white"
       >
         <button
           type="button"

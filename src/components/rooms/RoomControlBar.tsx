@@ -90,19 +90,19 @@ export const RoomControlBar: React.FC<RoomControlBarProps> = ({
       data-testid="room-compact"
       className={
         activeTab === 'whiteboard'
-          ? 'fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-auto w-auto max-w-[calc(100vw-24px)] flex items-center justify-center'
-          : 'fixed bottom-0 inset-x-0 z-40 bg-neutral-950/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 landscape:py-0.5 pl-safe pr-safe md:relative md:inset-auto md:bg-transparent md:border-none md:p-0 md:mb-4 flex items-center justify-center box-border'
+          ? 'fixed bottom-3 left-1/2 -translate-x-1/2 md:absolute md:bottom-4 z-40 pointer-events-auto w-auto max-w-[calc(100%-24px)] flex items-center justify-center'
+          : 'fixed bottom-0 inset-x-0 z-40 bg-neutral-950/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 landscape:py-0.5 pl-safe pr-safe md:relative md:inset-auto md:bg-transparent md:border-none md:px-4 md:py-3 md:shrink-0 flex items-center justify-center box-border'
       }
       style={
         activeTab === 'whiteboard'
           ? undefined
           : {
               boxSizing: 'border-box',
-              paddingBottom: 'calc(8px + max(env(safe-area-inset-bottom, 0px), var(--sab-native, 0px)))',
+              paddingBottom: 'calc(12px + max(env(safe-area-inset-bottom, 0px), var(--sab-native, 0px)))',
             }
       }
     >
-      <div className="flex items-center justify-around sm:justify-between gap-1 sm:gap-1.5 p-1.5 sm:p-2 landscape:p-1 rounded-2xl bg-zinc-950/95 border border-white/10 backdrop-blur-xl shadow-2xl w-full max-w-lg md:w-auto relative">
+      <div className="flex items-center justify-around sm:justify-between gap-1 sm:gap-1.5 p-1.5 sm:p-2 landscape:p-1 rounded-2xl bg-zinc-950/90 border border-white/[0.10] backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.55)] w-full max-w-lg md:w-auto relative">
         {/* Micro */}
         <button
           type="button"

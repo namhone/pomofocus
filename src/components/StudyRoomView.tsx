@@ -401,7 +401,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   // Whiteboard View Switcher & Fullscreen Mode (mặc định thu gọn strip video trên mobile khi mở bảng vẽ)
   const [activeTab, setActiveTab] = useState<'grid' | 'whiteboard'>('grid');
   const [isWhiteboardVideoExpanded, setIsWhiteboardVideoExpanded] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : false
   );
   const [isWhiteboardFullscreen, setIsWhiteboardFullscreen] = useState(false);
 
@@ -1330,7 +1330,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const gridLayoutClass = useMemo(() => {
     const count = sortedOtherParticipants.length + 1;
     if (count <= 1) {
-      return 'grid grid-cols-1 max-w-3xl mx-auto w-full';
+      // 1 thành viên + 1 thẻ chờ mời bạn học = 2 ô ngang cân đối trên tablet/desktop
+      return 'grid grid-cols-1 md:grid-cols-2 max-w-5xl mx-auto w-full';
     }
     if (count === 2) {
       return 'grid grid-cols-1 landscape:grid-cols-2 md:grid-cols-2 max-w-5xl mx-auto w-full';
@@ -3456,7 +3457,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       {!(activeTab === 'whiteboard' && isWhiteboardFullscreen) && (
         <header className="border-b border-white/10 bg-neutral-900/80 backdrop-blur-md shrink-0 z-20">
           {/* Top Bar tối đa 3 cụm 1 dòng whitespace-nowrap */}
-          <div className="meet-header-flow min-h-14 px-3 py-2 sm:px-6 flex flex-wrap items-center justify-between gap-2">
+          <div className="meet-header-flow min-h-14 px-3 py-2 sm:px-4 xl:px-6 flex flex-wrap items-center justify-between gap-2">
             {/* Cụm 1 (Trái): [ ← Tên phòng ] */}
             <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <button
@@ -3594,7 +3595,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   title="Bảng vẽ chung"
                 >
                   <Palette size={13} />
-                  <span className="hidden sm:inline">Bảng vẽ chung</span>
+                  <span className="hidden xl:inline">Bảng vẽ chung</span>
+                  <span className="hidden sm:inline xl:hidden">Bảng vẽ</span>
                   {whiteboardDrawerInfo.isDrawing && activeTab !== 'whiteboard' && (
                     <span className="flex items-center gap-1 text-[10px] text-zinc-300 font-normal">
                       <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-ping" />
@@ -3633,8 +3635,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   title="Đồng bộ nhóm "
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse" />
-                  <span className="hidden sm:inline">Đồng bộ nhóm <UiSymbol name="⏱️" /></span>
-                  <span className="sm:hidden">Nhóm</span>
+                  <span className="hidden xl:inline">Đồng bộ nhóm <UiSymbol name="⏱️" /></span>
+                  <span className="xl:hidden">Nhóm</span>
                 </div>
                 {/* Mini badge alias for whiteboard tests */}
                 <div data-testid="room-timer-mini-sync-badge" className="hidden">Đồng bộ nhóm <UiSymbol name="⏱️" /></div>
@@ -3841,16 +3843,20 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       </header>
       )}
 
-      {/* Main Workspace: Left video/whiteboard stage, Right study chat on desktop */}
+      {/* Main Workspace: Left stage (grid/whiteboard + scoped control bar), Right study chat on desktop */}
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
-        {/* Main Stage */}
-        <div
-          className={`flex-1 flex flex-col min-h-0 ${
-            activeTab === 'whiteboard'
-              ? 'p-0 pb-0 overflow-hidden relative w-full h-full'
-              : 'p-3 sm:p-5 overflow-y-auto pb-32 sm:pb-28 md:pb-24'
-          }`}
-        >
+        {/* Left Stage Column: Control bar is always scoped & centered inside this column */}
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col relative overflow-hidden">
+          {/* Scrollable Grid Stage / Full-bleed Whiteboard Stage */}
+          <div
+            className={`flex-1 flex flex-col min-h-0 ${
+              activeTab === 'whiteboard'
+                ? 'p-0 pb-0 overflow-hidden relative w-full h-full'
+                : `p-3 sm:p-5 overflow-y-auto pb-28 sm:pb-24 md:pb-4 ${
+                    !isScreenSharing && sortedOtherParticipants.length <= 3 ? 'md:justify-center' : ''
+                  }`
+            }`}
+          >
 
 
           {/* Screen Share Stage (if active) */}
@@ -4032,6 +4038,70 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             canvasStrokes={canvasStrokes}
             onStrokesChange={handleStrokesChange}
           />
+          </div>
+
+          {/* Floating Bottom Action Toolbar (#room-compact) — scoped inside left stage so it never overlaps Chat */}
+          <RoomControlBar
+            activeTab={activeTab}
+            isWhiteboardFullscreen={isWhiteboardFullscreen}
+            canManage={canManage}
+            allowMic={room?.settings?.allow_mic !== false}
+            allowScreenShare={room?.settings?.allow_screen_share !== false}
+            micEnabled={micEnabled}
+            cameraEnabled={cameraEnabled}
+            isScreenSharing={isScreenSharing}
+            isHandRaised={isHandRaised}
+            isReactionsMenuOpen={isReactionsMenuOpen}
+            isChatOpen={isChatOpen}
+            hasUnreadChat={hasUnreadChat}
+            messagesCount={messages.length}
+            isYouTubeWidgetOpen={isYouTubeWidgetOpen}
+            isRecording={roomRecorder.isRecording}
+            recordingDurationLabel={formatRecordingDuration(roomRecorder.durationSeconds)}
+            onToggleRecord={() => {
+              if (roomRecorder.isRecording) {
+                roomRecorder.stopRecording();
+              } else {
+                void roomRecorder.startRecording();
+              }
+            }}
+            onMicClick={() => {
+              if (!canManage && room?.settings?.allow_mic === false) {
+                setAdminNotice('Chủ phòng đã tắt tính năng này.');
+                setTimeout(() => setAdminNotice(null), 3000);
+                return;
+              }
+              setMicEnabled(!micEnabled);
+            }}
+            onCameraClick={() => {
+              setCameraEnabled(!cameraEnabled);
+            }}
+            onScreenShareClick={() => {
+              if (!canManage && room?.settings?.allow_screen_share === false) {
+                setAdminNotice('Chủ phòng đã tắt tính năng này.');
+                setTimeout(() => setAdminNotice(null), 3000);
+                return;
+              }
+              handleToggleScreenShare();
+            }}
+            onHandRaiseClick={() => setIsHandRaised(!isHandRaised)}
+            onToggleReactionsMenu={() => setIsReactionsMenuOpen(!isReactionsMenuOpen)}
+            onTriggerReaction={(emoji) => {
+              handleTriggerReaction(emoji);
+              setIsReactionsMenuOpen(false);
+            }}
+            onToggleChat={() => {
+              setIsChatOpen(!isChatOpen);
+              setHasUnreadChat(false);
+            }}
+            onToggleAi={() => useAiStore.getState().toggleOpen()}
+            onOpenSettings={() => {
+              setActiveSettingsTab('av');
+              setIsDeviceModalOpen(true);
+            }}
+            onToggleYouTube={() => setIsYouTubeWidgetOpen((prev) => !prev)}
+            onLeaveRoom={handleLeaveRoom}
+          />
         </div>
 
         {/* Study Room Chat Sidebar (Desktop & Mobile) */}
@@ -4051,69 +4121,6 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           onSendMessage={handleSendMessage}
         />
       </div>
-
-      {/* Floating Bottom Action Toolbar (#room-compact) */}
-      <RoomControlBar
-        activeTab={activeTab}
-        isWhiteboardFullscreen={isWhiteboardFullscreen}
-        canManage={canManage}
-        allowMic={room?.settings?.allow_mic !== false}
-        allowScreenShare={room?.settings?.allow_screen_share !== false}
-        micEnabled={micEnabled}
-        cameraEnabled={cameraEnabled}
-        isScreenSharing={isScreenSharing}
-        isHandRaised={isHandRaised}
-        isReactionsMenuOpen={isReactionsMenuOpen}
-        isChatOpen={isChatOpen}
-        hasUnreadChat={hasUnreadChat}
-        messagesCount={messages.length}
-        isYouTubeWidgetOpen={isYouTubeWidgetOpen}
-        isRecording={roomRecorder.isRecording}
-        recordingDurationLabel={formatRecordingDuration(roomRecorder.durationSeconds)}
-        onToggleRecord={() => {
-          if (roomRecorder.isRecording) {
-            roomRecorder.stopRecording();
-          } else {
-            void roomRecorder.startRecording();
-          }
-        }}
-        onMicClick={() => {
-          if (!canManage && room?.settings?.allow_mic === false) {
-            setAdminNotice('Chủ phòng đã tắt tính năng này.');
-            setTimeout(() => setAdminNotice(null), 3000);
-            return;
-          }
-          setMicEnabled(!micEnabled);
-        }}
-        onCameraClick={() => {
-          setCameraEnabled(!cameraEnabled);
-        }}
-        onScreenShareClick={() => {
-          if (!canManage && room?.settings?.allow_screen_share === false) {
-            setAdminNotice('Chủ phòng đã tắt tính năng này.');
-            setTimeout(() => setAdminNotice(null), 3000);
-            return;
-          }
-          handleToggleScreenShare();
-        }}
-        onHandRaiseClick={() => setIsHandRaised(!isHandRaised)}
-        onToggleReactionsMenu={() => setIsReactionsMenuOpen(!isReactionsMenuOpen)}
-        onTriggerReaction={(emoji) => {
-          handleTriggerReaction(emoji);
-          setIsReactionsMenuOpen(false);
-        }}
-        onToggleChat={() => {
-          setIsChatOpen(!isChatOpen);
-          setHasUnreadChat(false);
-        }}
-        onToggleAi={() => useAiStore.getState().toggleOpen()}
-        onOpenSettings={() => {
-          setActiveSettingsTab('av');
-          setIsDeviceModalOpen(true);
-        }}
-        onToggleYouTube={() => setIsYouTubeWidgetOpen((prev) => !prev)}
-        onLeaveRoom={handleLeaveRoom}
-      />
 
       {/* Device & Room Administrative Settings Modal */}
       {isDeviceModalOpen && (
