@@ -72,6 +72,7 @@ export class RealtimeChannel {
   private joinRef: string | null = null;
   private isJoined: boolean = false;
   private pendingTrackState: any = null;
+  private lastTrackState: any = null;
   private outboundQueue: Array<{ event: string; payload: any }> = [];
   private lastTrackedJson: string | null = null;
   private trackDebounceTimer: any = null;
@@ -184,12 +185,13 @@ export class RealtimeChannel {
                 this.hasFiredSubscribed = true;
                 this.onSubscribedCallback?.('SUBSCRIBED');
               }
-              // Gửi presence state đang chờ nếu có
-              if (this.pendingTrackState && this.socket && this.socket.readyState === WebSocket.OPEN) {
-                const pendingJson = JSON.stringify(this.pendingTrackState);
+              // Gửi presence state đang chờ hoặc khôi phục lại state gần nhất khi reconnect
+              const stateToSend = this.pendingTrackState ?? this.lastTrackState;
+              this.pendingTrackState = null;
+              if (stateToSend && this.socket && this.socket.readyState === WebSocket.OPEN) {
+                const pendingJson = JSON.stringify(stateToSend);
                 this.lastTrackedJson = pendingJson;
-                const stateToSend = this.pendingTrackState;
-                this.pendingTrackState = null;
+                this.lastTrackState = stateToSend;
                 this.socket.send(
                   JSON.stringify({
                     topic: `realtime:${this.topic}`,
@@ -241,20 +243,38 @@ export class RealtimeChannel {
               .forEach((l) => l.callback());
           } else if (msg.event === 'presence_diff') {
             const { joins, leaves } = msg.payload || {};
-            if (leaves) {
-              Object.keys(leaves).forEach((k) => {
+            const joinKeys = joins ? Object.keys(joins) : [];
+            const leaveKeys = leaves ? Object.keys(leaves) : [];
+            const joinKeySet = new Set(joinKeys);
+            const leaveKeySet = new Set(leaveKeys);
+
+            // Key có mặt ở cả leaves lẫn joins là cập nhật metadata (mic/cam/heartbeat), KHÔNG phải rời/vào lại phòng
+            const realLeaveKeys = leaveKeys.filter((k) => !joinKeySet.has(k) && k !== this.presenceKey);
+            const realJoinKeys = joinKeys.filter((k) => !leaveKeySet.has(k) && k !== this.presenceKey);
+
+            leaveKeys.forEach((k) => {
+              if (!joinKeySet.has(k)) {
                 delete this.presences[k];
-              });
-              const leftPresences = Object.keys(leaves).map((k) => ({ key: k, userId: k }));
+              }
+            });
+            joinKeys.forEach((k) => {
+              this.presences[k] = joins[k]?.metas || [joins[k]];
+            });
+
+            if (realLeaveKeys.length > 0) {
+              const leftPresences = realLeaveKeys.map((k) => ({
+                ...(leaves[k]?.metas?.[0] || {}),
+                key: k
+              }));
               this.presenceListeners
                 .filter((l) => l.event === 'leave')
                 .forEach((l) => l.callback({ leftPresences }));
             }
-            if (joins) {
-              Object.keys(joins).forEach((k) => {
-                this.presences[k] = joins[k]?.metas || [joins[k]];
-              });
-              const newPresences = Object.keys(joins).map((k) => joins[k]?.metas?.[0] || { key: k });
+            if (realJoinKeys.length > 0) {
+              const newPresences = realJoinKeys.map((k) => ({
+                ...(joins[k]?.metas?.[0] || {}),
+                key: k
+              }));
               this.presenceListeners
                 .filter((l) => l.event === 'join')
                 .forEach((l) => l.callback({ newPresences }));
@@ -343,7 +363,10 @@ export class RealtimeChannel {
 
       const newKeys = Object.keys(this.presences).filter((k) => !oldKeys.includes(k) && k !== this.presenceKey);
       if (newKeys.length > 0) {
-        const newPresences = newKeys.map((k) => this.presences[k]?.[0] || { key: k });
+        const newPresences = newKeys.map((k) => ({
+          ...(this.presences[k]?.[0] || {}),
+          key: k
+        }));
         this.presenceListeners
           .filter((l) => l.event === 'join')
           .forEach((l) => l.callback({ newPresences }));
@@ -429,6 +452,7 @@ export class RealtimeChannel {
   async track(state: any): Promise<'ok' | 'error'> {
     if (this.isDisposed) return 'error';
     this.presences[this.presenceKey] = [state];
+    this.lastTrackState = state;
     this.pendingTrackState = state;
 
     // Gửi qua BroadcastChannel nội bộ cùng máy ngay lập tức để đồng bộ tab nội bộ
@@ -539,6 +563,7 @@ export class RealtimeChannel {
     this.hasFiredSubscribed = false;
     this.isJoined = false;
     this.pendingTrackState = null;
+    this.lastTrackState = null;
     this.outboundQueue = [];
     this.lastTrackedJson = null;
     this.presences = {};

@@ -1,14 +1,18 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowRight, Download, Home, LogIn, Monitor, Smartphone, UserRound } from 'lucide-react';
-import { Link } from '../services/router';
+import { Link, useRouter } from '../services/router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { PlatformHeader } from './PlatformHeader';
 
 export const MobileWebPortal: React.FC = () => {
+  const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
   const isGuest = !isAuthenticated || !user;
+  const fullWebHref = router.currentRoute.path.startsWith('/rooms')
+    ? `${router.currentRoute.path}?desktop=1`
+    : '/app?desktop=1';
 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 
@@ -38,7 +42,7 @@ export const MobileWebPortal: React.FC = () => {
               <Link href="/download" className={`${action} bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold shadow-[0_8px_24px_rgba(96,165,250,0.22)]`}>
                 <Download size={18} strokeWidth={1.75} aria-hidden="true" />Tải APK cho Android
               </Link>
-              <Link href="/app?desktop=1" data-testid="mobile-portal-desktop-link" className={`${action} border-[1.5px] border-[#5F697A] bg-white/[0.04] hover:bg-[#29303D] text-[#ECEFF4]`}>
+              <Link href={fullWebHref} data-testid="mobile-portal-desktop-link" className={`${action} border-[1.5px] border-[#5F697A] bg-white/[0.04] hover:bg-[#29303D] text-[#ECEFF4]`}>
                 <Monitor size={18} strokeWidth={1.5} aria-hidden="true" />Dùng bản web đầy đủ
               </Link>
               <div className={`grid gap-3 ${isGuest ? 'grid-cols-2' : 'grid-cols-1'}`}>

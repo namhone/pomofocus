@@ -86,6 +86,7 @@ export class WebRTCConnectionManager {
   private currentBitrateKbps: number = 450;
   private makingOfferMap: Map<string, boolean> = new Map();
   private disconnectTimers: Map<string, any> = new Map();
+  private presenceLeaveTimers: Map<string, any> = new Map();
   private dataChannels: Map<string, RTCDataChannel> = new Map();
   private natKeepAliveInterval: any = null;
 
@@ -295,11 +296,43 @@ export class WebRTCConnectionManager {
     const handlePresenceLeave = (payload: any) => {
       for (const presence of payload?.leftPresences || []) {
         const peerId = presence.key || presence.user_id || presence.userId;
-        if (peerId && peerId !== this.myUserId) this.closeConnection(peerId);
+        if (!peerId || peerId === this.myUserId) continue;
+        // Chờ 4 giây ân hạn để tránh rớt P2P khi Supabase Presence cập nhật metadata hoặc rung mạng ngắn
+        const existingTimer = this.presenceLeaveTimers.get(peerId);
+        if (existingTimer) clearTimeout(existingTimer);
+        const timer = setTimeout(() => {
+          this.presenceLeaveTimers.delete(peerId);
+          if (this.destroyed) return;
+          const presenceState = typeof (this.channel as any).presenceState === 'function'
+            ? (this.channel as any).presenceState()
+            : null;
+          if (presenceState && presenceState[peerId]?.length > 0) {
+            return;
+          }
+          const pc = this.peerConnections.get(peerId);
+          if (pc && pc.connectionState === 'connected') {
+            return;
+          }
+          this.closeConnection(peerId);
+        }, 4000);
+        this.presenceLeaveTimers.set(peerId, timer);
+      }
+    };
+    const handlePresenceJoin = (payload: any) => {
+      for (const presence of payload?.newPresences || []) {
+        const peerId = presence.key || presence.user_id || presence.userId;
+        if (!peerId) continue;
+        const timer = this.presenceLeaveTimers.get(peerId);
+        if (timer) {
+          clearTimeout(timer);
+          this.presenceLeaveTimers.delete(peerId);
+        }
       }
     };
     this.channel.on('presence', { event: 'leave' }, handlePresenceLeave);
+    this.channel.on('presence', { event: 'join' }, handlePresenceJoin);
     this.signalingCleanup.push(() => this.channel.off?.('presence', { event: 'leave' }, handlePresenceLeave));
+    this.signalingCleanup.push(() => this.channel.off?.('presence', { event: 'join' }, handlePresenceJoin));
 
     // Local BroadcastChannel listener
     if (this.broadcastChannel) {
@@ -351,7 +384,8 @@ export class WebRTCConnectionManager {
    */
   public async restartIceForPeer(peerId: string) {
     const pc = this.peerConnections.get(peerId);
-    if (!pc || pc.signalingState === 'closed') return;
+    if (!pc || pc.signalingState === 'closed' || this.makingOfferMap.get(peerId)) return;
+    if (pc.signalingState !== 'stable') return;
     try {
       if (import.meta.env.DEV) console.log(`[WebRTC] Kích hoạt ICE Restart cho peer ${peerId}`);
       this.makingOfferMap.set(peerId, true);
@@ -414,9 +448,14 @@ export class WebRTCConnectionManager {
    * LƯU Ý: Tuyệt đối KHÔNG tự ý đóng kết nối peer khi presence chập chờn 1-2s
    */
   public syncMeshPeers(activePeerIds: string[]) {
-    // 1. Kết nối với các peer mới
+    // 1. Kết nối với các peer mới & hủy hẹn giờ presence leave nếu peer đã quay lại
     activePeerIds.forEach((peerId) => {
       if (!peerId || peerId === this.myUserId) return;
+      const leaveTimer = this.presenceLeaveTimers.get(peerId);
+      if (leaveTimer) {
+        clearTimeout(leaveTimer);
+        this.presenceLeaveTimers.delete(peerId);
+      }
       const existing = this.peerConnections.get(peerId);
       if (!existing || existing.signalingState === 'closed') {
         // Quy ước: Máy có ID chuỗi lớn hơn sẽ chủ động tạo Offer
@@ -541,89 +580,74 @@ export class WebRTCConnectionManager {
       this.callbacks.onRemoteStream(peerId, mergedStream);
     };
 
+    const clearDisconnectTimer = () => {
+      const t = this.disconnectTimers.get(peerId);
+      if (t) {
+        clearTimeout(t);
+        this.disconnectTimers.delete(peerId);
+      }
+    };
+
+    const scheduleRecoveryAfterDisconnected = () => {
+      if (this.disconnectTimers.has(peerId)) return;
+      const timer = setTimeout(() => {
+        this.disconnectTimers.delete(peerId);
+        if (this.destroyed || this.peerConnections.get(peerId) !== pc) return;
+        if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
+          if (import.meta.env.DEV) console.log(`[P2P] Kích hoạt ICE Restart cho ${peerId} sau 10s disconnected`);
+          this.restartIceForPeer(peerId);
+        }
+      }, 10000);
+      this.disconnectTimers.set(peerId, timer);
+    };
+
+    const scheduleRecreateAfterFailed = () => {
+      if (this.disconnectTimers.has(peerId)) return;
+      const timer = setTimeout(() => {
+        this.disconnectTimers.delete(peerId);
+        if (this.destroyed || this.peerConnections.get(peerId) !== pc) return;
+        if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
+          console.warn(`[P2P] Peer ${peerId} kết nối failed sau 10s -> Tự động tái tạo kết nối sạch mới (không kick khỏi phòng)`);
+          this.recreatePeerConnection(peerId);
+        }
+      }, 10000);
+      this.disconnectTimers.set(peerId, timer);
+    };
+
     // Theo dõi trạng thái kết nối và xử lý ngắt mạng thông minh (ICE Restart + 10s Grace Period)
     pc.onconnectionstatechange = () => {
       const state = pc.connectionState;
       this.callbacks.onConnectionStateChange?.(peerId, state);
 
       if (state === 'connected') {
-        // Mạng đã kết nối thành công hoặc tự phục hồi -> Xóa bộ đếm hủy
-        const t = this.disconnectTimers.get(peerId);
-        if (t) {
-          clearTimeout(t);
-          this.disconnectTimers.delete(peerId);
-        }
+        clearDisconnectTimer();
         if (import.meta.env.DEV) console.log(`[P2P] Peer ${peerId} kết nối P2P thành công / phục hồi`);
       } else if (state === 'disconnected') {
-        // TUYỆT ĐỐI KHÔNG XÓA PEER NGAY LẬP TỨC!
-        // Chờ 10 giây xem mạng có tự phục hồi không trước khi ICE Restart
         console.warn(`[P2P] Peer ${peerId} disconnected, chờ 10 giây để mạng tự phục hồi...`);
-        if (this.disconnectTimers.has(peerId)) {
-          clearTimeout(this.disconnectTimers.get(peerId));
-        }
-        const timer = setTimeout(() => {
-          this.disconnectTimers.delete(peerId);
-          if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-            if (import.meta.env.DEV) console.log(`[P2P] Kích hoạt ICE Restart cho ${peerId} sau 10s disconnected`);
-            this.restartIceForPeer(peerId);
-          }
-        }, 10000);
-        this.disconnectTimers.set(peerId, timer);
+        clearDisconnectTimer();
+        scheduleRecoveryAfterDisconnected();
       } else if (state === 'failed') {
         console.warn(`[P2P] Peer ${peerId} kết nối failed -> Kích hoạt ICE Restart ngay`);
         this.restartIceForPeer(peerId);
-        if (!this.disconnectTimers.has(peerId)) {
-          const timer = setTimeout(() => {
-            this.disconnectTimers.delete(peerId);
-            if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
-              console.warn(`[P2P] Peer ${peerId} kết nối failed sau 10s -> Tự động tái tạo kết nối sạch mới`);
-              this.recreatePeerConnection(peerId);
-            }
-          }, 10000);
-          this.disconnectTimers.set(peerId, timer);
-        }
+        clearDisconnectTimer();
+        scheduleRecreateAfterFailed();
       }
     };
 
-    // Theo dõi trạng thái ICE Connection (Ngắt vòng lặp tự đá nhau - Ping-Pong Disconnect)
+    // Theo dõi trạng thái ICE Connection (Không closeConnection đá peer khỏi UI khi mạng chập chờn!)
     pc.oniceconnectionstatechange = () => {
       const iceState = pc.iceConnectionState;
       if (iceState === 'connected' || iceState === 'completed') {
-        const t = this.disconnectTimers.get(peerId);
-        if (t) {
-          clearTimeout(t);
-          this.disconnectTimers.delete(peerId);
-        }
+        clearDisconnectTimer();
         if (import.meta.env.DEV) console.log(`[WebRTC ICE] Peer ${peerId} iceConnectionState: ${iceState} (ổn định)`);
       } else if (iceState === 'disconnected') {
-        // Khi iceConnectionState === 'disconnected', KHÔNG ĐƯỢC đóng peer ngay.
-        // Kích hoạt peerConnection.restartIce() và chờ thời gian ân hạn 10 giây (Grace Period).
-        console.warn(`[WebRTC ICE] Peer ${peerId} disconnected -> kích hoạt restartIce() và ân hạn 10s...`);
-        this.restartIceForPeer(peerId);
-        if (!this.disconnectTimers.has(peerId)) {
-          const timer = setTimeout(() => {
-            this.disconnectTimers.delete(peerId);
-            // Chỉ khi iceConnectionState === 'failed' sau 10 giây mới dọn dẹp kết nối
-            if (pc.iceConnectionState === 'failed' || pc.connectionState === 'failed') {
-              console.warn(`[WebRTC ICE] Peer ${peerId} vẫn failed sau 10s ân hạn -> Đóng kết nối`);
-              this.closeConnection(peerId);
-            }
-          }, 10000);
-          this.disconnectTimers.set(peerId, timer);
-        }
+        console.warn(`[WebRTC ICE] Peer ${peerId} disconnected -> chờ 10s ân hạn trước khi ICE restart...`);
+        scheduleRecoveryAfterDisconnected();
       } else if (iceState === 'failed') {
         console.warn(`[WebRTC ICE] Peer ${peerId} iceConnectionState: failed -> Gọi restartIceForPeer`);
         this.restartIceForPeer(peerId);
-        if (!this.disconnectTimers.has(peerId)) {
-          const timer = setTimeout(() => {
-            this.disconnectTimers.delete(peerId);
-            if (pc.iceConnectionState === 'failed' || pc.connectionState === 'failed') {
-              console.warn(`[WebRTC ICE] Peer ${peerId} ice failed sau 10s -> Đóng kết nối`);
-              this.closeConnection(peerId);
-            }
-          }, 10000);
-          this.disconnectTimers.set(peerId, timer);
-        }
+        clearDisconnectTimer();
+        scheduleRecreateAfterFailed();
       }
     };
 
@@ -725,6 +749,9 @@ export class WebRTCConnectionManager {
     const timer = this.disconnectTimers.get(peerId);
     if (timer) clearTimeout(timer);
     this.disconnectTimers.delete(peerId);
+    const leaveTimer = this.presenceLeaveTimers.get(peerId);
+    if (leaveTimer) clearTimeout(leaveTimer);
+    this.presenceLeaveTimers.delete(peerId);
     const dc = this.dataChannels.get(peerId);
     if (dc) {
       dc.onmessage = null;
@@ -736,6 +763,7 @@ export class WebRTCConnectionManager {
       pc.ontrack = null;
       pc.onicecandidate = null;
       pc.onconnectionstatechange = null;
+      pc.oniceconnectionstatechange = null;
       try { pc.close(); } catch { /* Already closed. */ }
       this.peerConnections.delete(peerId);
     }
@@ -770,6 +798,8 @@ export class WebRTCConnectionManager {
     this.localStream = null;
     this.disconnectTimers.forEach(timer => clearTimeout(timer));
     this.disconnectTimers.clear();
+    this.presenceLeaveTimers.forEach(timer => clearTimeout(timer));
+    this.presenceLeaveTimers.clear();
     this.dataChannels.clear();
     this.pendingCandidates.clear();
     this.makingOfferMap.clear();

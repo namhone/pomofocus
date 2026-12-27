@@ -1645,29 +1645,12 @@ export const studyRoomService = {
 
     // Khóa sức chứa nguyên tử: Ngăn chặn Race Condition khi nhiều client join đồng thời
     const maxCapacity = room.maxParticipants || 10;
-    const isAlreadyMember = Boolean(
-      room.participants[participant.id] ||
-      (participant.userId && Object.values(room.participants).some(p => p.userId === participant.userId))
-    );
+    const isAlreadyMember = Boolean(room.participants[participant.id]);
     if (!isAlreadyMember && Object.keys(room.participants).length >= maxCapacity && !isOwnerEmail(participant.userId)) {
       return { success: false };
     }
 
-    // DỌN DẸP SẠCH: Loại bỏ mọi phiên cũ của cùng user (tránh rác khi refresh/reconnect)
-    if (participant.userId) {
-      Object.keys(room.participants).forEach((key) => {
-        const existing = room.participants[key];
-        if (
-          existing.userId === participant.userId ||
-          key === participant.userId ||
-          key.startsWith(`${participant.userId}_`) ||
-          (participant.role === 'host' && existing.role === 'host')
-        ) {
-          delete room.participants[key];
-        }
-      });
-    }
-
+    // Chỉ cập nhật đúng phiên participant.id này (cho phép cùng 1 tài khoản mở trên nhiều thiết bị mà không đá nhau)
     room.participants[participant.id] = participant;
     this.saveRoom(room);
     this.broadcastEvent({ type: 'PARTICIPANT_JOINED', roomId, participant });

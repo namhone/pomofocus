@@ -347,12 +347,6 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
-  const [betaNotice, setBetaNotice] = useState<string | null>(null);
-
-  const showBetaP2PNotice = () => {
-    setBetaNotice('Tính năng Voice & Video P2P đang được hoàn thiện ở bản cập nhật tiếp theo!');
-    setTimeout(() => setBetaNotice(null), 3500);
-  };
 
   // Local media stream refs
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -376,7 +370,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       mainVideoRef.current = node;
       if (localStreamRef.current && node.srcObject !== localStreamRef.current) {
         node.srcObject = localStreamRef.current;
-        node.play?.().catch(() => {});
+        node.play?.()?.catch(() => {});
       }
     } else if (mainVideoRef.current) {
       localVideoNodesRef.current.delete(mainVideoRef.current);
@@ -585,6 +579,18 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   isChatOpenRef.current = isChatOpen;
   const [hasUnreadChat, setHasUnreadChat] = useState(false);
   const [peerJoinToast, setPeerJoinToast] = useState<string | null>(null);
+  const peerJoinToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notifiedPeersRef = useRef<Set<string>>(new Set());
+  const presenceLeaveTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const micEnabledRef = useRef(micEnabled);
+  micEnabledRef.current = micEnabled;
+  const cameraEnabledRef = useRef(cameraEnabled);
+  cameraEnabledRef.current = cameraEnabled;
+  const participantNameRef = useRef(participantName);
+  participantNameRef.current = participantName;
+  const userRef = useRef(user);
+  userRef.current = user;
+  const userRoleRef = useRef<'host' | 'member' | 'guest'>('guest');
 
   const [isReactionsMenuOpen, setIsReactionsMenuOpen] = useState(false);
   const [messages, setMessages] = useState<Array<{ id?: string; clientMessageId?: string; sender: string; senderId?: string; text: string; time: string }>>([
@@ -731,6 +737,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const [presenceUsers, setPresenceUsers] = useState<
     Record<string, { id: string; name: string; role: string; isMicOn?: boolean; isVideoOn?: boolean }>
   >({});
+  const presenceUsersRef = useRef(presenceUsers);
+  presenceUsersRef.current = presenceUsers;
   const rtcManagerRef = useRef<WebRTCConnectionManager | null>(null);
   const channelRef = useRef<any>(null);
   const lastHeartbeatMapRef = useRef<Map<string, number>>(new Map());
@@ -951,6 +959,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     }
     return 'guest';
   }, [isMaster, isHostUser, userPlan, userEmail]);
+  userRoleRef.current = userRole;
 
   // Kiểm tra điều kiện thuê bao trả phí của Host
   const eligibility: SubscriptionEligibilityResult = useMemo(() => {
@@ -1163,19 +1172,17 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       deviceType?: string;
       deviceLabel?: string;
     }) => {
+      if (!peer) return;
       const matchKey = findExistingKey(peer);
       // Dùng peer.id làm khóa phân giải duy nhất, KHÔNG dùng peer.userId để tránh thiết bị 2 hoặc 2 khách Free đè nhau
       const targetKey = matchKey || peer.id;
       const existing = map.get(targetKey);
       let displayName = peer.name || existing?.name || `Bạn học #${peer.id.slice(0, 5)}`;
-      // Nếu phát hiện cùng 1 tài khoản đăng nhập trên thiết bị thứ 2
-      const isSameUserOtherDevice = Array.from(map.values()).some(
+      const isSameUserOtherDevice = Boolean(peer.userId) && Array.from(map.values()).some(
         (existingPeer) => existingPeer.id !== peer.id && existingPeer.userId && existingPeer.userId === peer.userId
       );
-      if (isSameUserOtherDevice && !displayName.includes('(Máy 2)') && !displayName.includes('Máy 2') && !displayName.includes('Điện thoại')) {
-        displayName = `${displayName} (Máy 2)`;
-      } else if (peer.deviceLabel && !displayName.includes(peer.deviceLabel)) {
-        displayName = `${displayName} (${peer.deviceLabel})`;
+      if (isSameUserOtherDevice && !/(Máy \d|Điện thoại|Máy tính)/.test(displayName)) {
+        displayName = `${displayName} (Thiết bị khác)`;
       }
       map.set(targetKey, {
         id: peer.id || existing?.id || targetKey,
@@ -1327,12 +1334,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
   const handleAdminActionReceived = useCallback((data: any) => {
     if (!data) return;
-    const myId = user?.id || participantId;
     const isTargetMe =
       data.targetId === 'all' ||
       data.targetId === participantId ||
-      data.targetId === myId ||
-      (user?.id && data.targetUserId === user.id);
+      (!data.targetId && user?.id && data.targetUserId === user.id);
 
     // Cập nhật cài đặt phòng realtime
     if (data.action === 'SETTINGS_UPDATED' && data.settings) {
@@ -1510,33 +1515,31 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     setTimeout(() => setAdminNotice(null), 5000);
   };
 
-  // Dọn dẹp sạch sẽ các session rác của bản thân còn sót lại trong phòng khi mới mở
+  // Chỉ dọn session rác trùng chính xác participantId của tab này (KHÔNG xóa phiên cùng tài khoản ở thiết bị khác)
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || !participantId) return;
     const currentRoom = studyRoomService.getRoom(roomId);
-    if (currentRoom && currentRoom.participants) {
-      let changed = false;
-      const myId = user?.id;
-      if (myId) {
-        Object.keys(currentRoom.participants).forEach((key) => {
-          const p = currentRoom.participants[key];
-          if (p.userId === myId || key === myId || key.startsWith(`${myId}_`)) {
-            delete currentRoom.participants[key];
-            changed = true;
-          }
-        });
-      }
-      if (changed) {
-        studyRoomService.saveRoom(currentRoom);
-        setRoom(currentRoom);
-      }
+    if (currentRoom && currentRoom.participants && currentRoom.participants[participantId]) {
+      delete currentRoom.participants[participantId];
+      studyRoomService.saveRoom(currentRoom);
+      setRoom(currentRoom);
     }
-  }, [roomId, user?.id]);
+  }, [roomId, participantId]);
 
   // Tự động dọn dẹp và gửi tín hiệu rời phòng khi unmount hoặc tắt tab
   useEffect(() => {
     const handleLeave = () => {
       if (hasJoined && roomId && participantId) {
+        try {
+          channelRef.current?.send({
+            type: 'broadcast',
+            event: 'peer-left',
+            payload: {
+              peerId: participantId,
+              userId: userRef.current?.id
+            }
+          });
+        } catch {}
         studyRoomService.leaveParticipant(roomId, participantId);
       }
     };
@@ -1630,7 +1633,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     if (!hasJoined || !roomId || !channelRef.current) return;
     if (import.meta.env.DEV) console.log('[Meet Background Recovery] Kiểm tra trạng thái kênh Realtime:', channelRef.current.state);
 
-    if (channelRef.current.state !== 'joined') {
+    if (channelRef.current.state === 'closed' || channelRef.current.state === 'errored') {
       try {
         if (import.meta.env.DEV) console.log('[Meet Background Recovery] Kênh bị ngắt khi chạy nền -> Re-subscribing...');
         await channelRef.current.subscribe();
@@ -1638,25 +1641,29 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           userId: user?.id || 'guest',
           clientSessionId,
           displayName: participantName,
-            avatar: user?.avatarUrl || '',
+          avatar: user?.avatarUrl || '',
           role: userRole,
           isMicOn: micEnabled,
           isVideoOn: cameraEnabled,
+          deviceType,
+          deviceLabel,
           joinedAt: Date.now()
         });
       } catch (err) {
         console.warn('[Meet Background Recovery] Lỗi re-subscribe:', err);
       }
-    } else {
+    } else if (channelRef.current.state === 'joined') {
       try {
         await channelRef.current.track({
           userId: user?.id || 'guest',
           clientSessionId,
           displayName: participantName,
-            avatar: user?.avatarUrl || '',
+          avatar: user?.avatarUrl || '',
           role: userRole,
           isMicOn: micEnabled,
           isVideoOn: cameraEnabled,
+          deviceType,
+          deviceLabel,
           joinedAt: Date.now()
         });
       } catch {}
@@ -1801,91 +1808,154 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       manager.setLocalStream(localStreamRef.current);
     }
 
+    const cancelPendingLeave = (peerId: string) => {
+      const existing = presenceLeaveTimersRef.current.get(peerId);
+      if (existing) {
+        clearTimeout(existing);
+        presenceLeaveTimersRef.current.delete(peerId);
+      }
+    };
+
+    const removeDepartedPeer = (peerId: string) => {
+      lastHeartbeatMapRef.current.delete(peerId);
+      notifiedPeersRef.current.delete(peerId);
+      cancelPendingLeave(peerId);
+      manager.closeConnection(peerId);
+      if (presenceUsersRef.current[peerId]) {
+        const nextRef = { ...presenceUsersRef.current };
+        delete nextRef[peerId];
+        presenceUsersRef.current = nextRef;
+      }
+      setPresenceUsers((prev) => {
+        if (!prev[peerId]) return prev;
+        const next = { ...prev };
+        delete next[peerId];
+        return next;
+      });
+      setRemoteStreams((prev) => {
+        if (!prev[peerId]) return prev;
+        const next = { ...prev };
+        delete next[peerId];
+        return next;
+      });
+      setRoom((prevRoom) => {
+        if (!prevRoom?.participants || !prevRoom.participants[peerId]) return prevRoom;
+        const nextParts = { ...prevRoom.participants };
+        delete nextParts[peerId];
+        return { ...prevRoom, participants: nextParts };
+      });
+      setSpeakingMap((prev) => {
+        if (!prev[peerId]) return prev;
+        const next = { ...prev };
+        delete next[peerId];
+        return next;
+      });
+    };
+
+    const showJoinToastOnce = (peerId: string, peerName: string) => {
+      if (!peerId || peerId === participantId) return;
+      if (Date.now() < initialSyncSuppressionUntilRef.current) {
+        notifiedPeersRef.current.add(peerId);
+        return;
+      }
+      if (notifiedPeersRef.current.has(peerId)) return;
+      notifiedPeersRef.current.add(peerId);
+      if (peerJoinToastTimerRef.current) {
+        clearTimeout(peerJoinToastTimerRef.current);
+      }
+      setPeerJoinToast(`${peerName} vừa vào phòng học`);
+      playGentleDing();
+      peerJoinToastTimerRef.current = setTimeout(() => {
+        setPeerJoinToast(null);
+        peerJoinToastTimerRef.current = null;
+      }, 4000);
+    };
+
     // Đồng bộ danh sách presence và chủ động kết nối WebRTC Full-Mesh với các peer
     const syncPeers = () => {
       const state = channel.presenceState();
+      const now = Date.now();
+      const isInitialSync = now < initialSyncSuppressionUntilRef.current;
+      const prev = presenceUsersRef.current;
       const updated: Record<string, any> = {};
       const activePeerIds: string[] = [];
 
       Object.entries(state).forEach(([key, presences]) => {
         if (presences && presences.length > 0) {
           const p = presences[0] as any;
+          const prevEntry = prev[key] as any;
           updated[key] = {
             id: key,
-            userId: p.userId || p.user_id,
-            name: p.displayName || `Bạn học #${key.slice(0, 5)}`,
-            avatar: p.avatar,
-            role: p.role || 'member',
-            isMicOn: p.isMicOn,
-            isVideoOn: p.isVideoOn,
-            deviceType: p.deviceType,
-            deviceLabel: p.deviceLabel
+            userId: p.userId || p.user_id || prevEntry?.userId,
+            name: p.displayName || prevEntry?.name || `Bạn học #${key.slice(0, 5)}`,
+            avatar: p.avatar || prevEntry?.avatar,
+            role: p.role || prevEntry?.role || 'member',
+            isMicOn: p.isMicOn !== undefined ? p.isMicOn : prevEntry?.isMicOn,
+            isVideoOn: p.isVideoOn !== undefined ? p.isVideoOn : prevEntry?.isVideoOn,
+            deviceType: p.deviceType || prevEntry?.deviceType,
+            deviceLabel: p.deviceLabel || prevEntry?.deviceLabel
           };
           if (key !== participantId) {
+            cancelPendingLeave(key);
             activePeerIds.push(key);
+            if (isInitialSync) {
+              notifiedPeersRef.current.add(key);
+            }
             if (!lastHeartbeatMapRef.current.has(key)) {
-              lastHeartbeatMapRef.current.set(key, Date.now());
+              lastHeartbeatMapRef.current.set(key, now);
             }
           }
         }
       });
+
+      // Giữ lại peer vừa chào qua peer-announce/heartbeat trong 10s nếu Presence chưa đồng bộ kịp
+      Object.entries(prev).forEach(([key, val]) => {
+        if (key === participantId || updated[key]) return;
+        const lastSeen = lastHeartbeatMapRef.current.get(key) || 0;
+        if (now - lastSeen < 10000) {
+          updated[key] = val;
+          activePeerIds.push(key);
+        }
+      });
+
+      presenceUsersRef.current = updated;
       setPresenceUsers(updated);
       manager.syncMeshPeers(activePeerIds);
     };
 
     channel.on('presence', { event: 'sync' }, syncPeers);
 
-    // Lắng nghe người mới vào phòng qua Presence và cập nhật Mesh Topology (<200ms reactive)
+    // Lắng nghe người mới vào phòng qua Presence (khử trùng lặp toast + hủy timer leave nếu quay lại)
     channel.on('presence', { event: 'join' }, (payload: any) => {
       syncPeers();
-      const isInitialSync = Date.now() < initialSyncSuppressionUntilRef.current;
       const newPresences = payload?.newPresences || [];
       newPresences.forEach((presence: { key?: string; user_id?: string; userId?: string; displayName?: string; name?: string }) => {
-        const peerId = presence.key || presence.user_id || presence.userId;
+        const peerId = presence.key || payload?.key;
         if (peerId && peerId !== participantId) {
+          cancelPendingLeave(peerId);
           lastHeartbeatMapRef.current.set(peerId, Date.now());
           const peerName = presence.displayName || presence.name || `Bạn học #${peerId.slice(0, 5)}`;
-          if (!isInitialSync) {
-            setPeerJoinToast(`${peerName} vừa vào phòng học`);
-            playGentleDing();
-            setTimeout(() => setPeerJoinToast(null), 4000);
-          }
+          showJoinToastOnce(peerId, peerName);
         }
       });
     });
 
-    // Dọn dẹp kết nối sạch sẽ khi có người rời phòng (Peer Teardown qua Supabase Presence leave thật sự)
+    // Dọn dẹp kết nối sau 4 giây ân hạn để tránh rớt P2P / nhấp nháy khi presence chập chờn hoặc cập nhật metadata
     channel.on('presence', { event: 'leave' }, (payload: any) => {
       const leftPresences = payload?.leftPresences || [];
       leftPresences.forEach((presence: { key?: string; user_id?: string; userId?: string }) => {
-        const peerId = presence.key || presence.user_id || presence.userId;
+        const peerId = presence.key || payload?.key;
         if (peerId && peerId !== participantId) {
-          lastHeartbeatMapRef.current.delete(peerId);
-          manager.closeConnection(peerId);
-          setPresenceUsers((prev) => {
-            if (!prev[peerId]) return prev;
-            const next = { ...prev };
-            delete next[peerId];
-            return next;
-          });
-          setRemoteStreams((prev) => {
-            if (!prev[peerId]) return prev;
-            const next = { ...prev };
-            delete next[peerId];
-            return next;
-          });
-          setRoom((prevRoom) => {
-            if (!prevRoom?.participants || !prevRoom.participants[peerId]) return prevRoom;
-            const nextParts = { ...prevRoom.participants };
-            delete nextParts[peerId];
-            return { ...prevRoom, participants: nextParts };
-          });
-          setSpeakingMap((prev) => {
-            if (!prev[peerId]) return prev;
-            const next = { ...prev };
-            delete next[peerId];
-            return next;
-          });
+          cancelPendingLeave(peerId);
+          const timer = setTimeout(() => {
+            presenceLeaveTimersRef.current.delete(peerId);
+            const currentState = channel.presenceState();
+            if (currentState && currentState[peerId]?.length > 0) {
+              return;
+            }
+            removeDepartedPeer(peerId);
+          }, 4000);
+          presenceLeaveTimersRef.current.set(peerId, timer);
         }
       });
     });
@@ -1894,10 +1964,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     channel.on('broadcast', { event: 'peer-heartbeat' }, (payload: any) => {
       const data = payload?.payload || payload;
       if (data?.peerId && data.peerId !== participantId) {
+        cancelPendingLeave(data.peerId);
         lastHeartbeatMapRef.current.set(data.peerId, Date.now());
-        if (data.userId && data.userId !== 'guest') {
-          lastHeartbeatMapRef.current.set(data.userId, Date.now());
-        }
       }
     });
 
@@ -1906,6 +1974,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       const data = payload?.payload || payload;
       const fromId = data?.fromPeerId || data?.peerId;
       if (fromId && fromId !== participantId) {
+        cancelPendingLeave(fromId);
         lastHeartbeatMapRef.current.set(fromId, Date.now());
       }
     });
@@ -1914,42 +1983,40 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     channel.on('broadcast', { event: 'peer-announce' }, (payload: any) => {
       const data = payload?.payload || payload;
       if (data?.peerId && data.peerId !== participantId) {
+        cancelPendingLeave(data.peerId);
         lastHeartbeatMapRef.current.set(data.peerId, Date.now());
-        if (data.userId && data.userId !== 'guest') {
-          lastHeartbeatMapRef.current.set(data.userId, Date.now());
-        }
-        setPresenceUsers((prev) => {
-          const updated = {
-            ...prev,
-            [data.peerId]: {
-              id: data.peerId,
-              userId: data.userId,
-              name: data.displayName || `Bạn học #${data.peerId.slice(0, 5)}`,
-              avatar: data.avatar,
-              role: data.role || 'member',
-              isMicOn: data.isMicOn,
-              isVideoOn: data.isVideoOn,
-              deviceType: data.deviceType,
-              deviceLabel: data.deviceLabel
-            }
-          };
-          const allActive = Object.keys(updated).filter((k) => k !== participantId);
-          manager.syncMeshPeers(allActive);
-          return updated;
-        });
+        const peerName = data.displayName || `Bạn học #${data.peerId.slice(0, 5)}`;
+        const updatedPresence = {
+          ...presenceUsersRef.current,
+          [data.peerId]: {
+            id: data.peerId,
+            userId: data.userId,
+            name: peerName,
+            avatar: data.avatar,
+            role: data.role || 'member',
+            isMicOn: data.isMicOn,
+            isVideoOn: data.isVideoOn,
+            deviceType: data.deviceType,
+            deviceLabel: data.deviceLabel
+          }
+        };
+        presenceUsersRef.current = updatedPresence;
+        setPresenceUsers(updatedPresence);
+        manager.syncMeshPeers(Object.keys(updatedPresence).filter((k) => k !== participantId));
 
         if (data.isGreeting) {
+          showJoinToastOnce(data.peerId, peerName);
           channel.send({
             type: 'broadcast',
             event: 'peer-announce',
             payload: {
               peerId: participantId,
-              userId: user?.id,
-              displayName: participantName,
-            avatar: user?.avatarUrl || '',
-              role: userRole,
-              isMicOn: micEnabled,
-              isVideoOn: cameraEnabled,
+              userId: userRef.current?.id,
+              displayName: participantNameRef.current,
+              avatar: userRef.current?.avatarUrl || '',
+              role: userRoleRef.current,
+              isMicOn: micEnabledRef.current,
+              isVideoOn: cameraEnabledRef.current,
               deviceType,
               deviceLabel,
               isGreeting: false
@@ -1959,65 +2026,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       }
     });
 
-    // Lắng nghe tín hiệu chủ động rời phòng từ thành viên khác
+    // Lắng nghe tín hiệu chủ động rời phòng từ thành viên khác (chỉ xóa đúng peerId, KHÔNG xóa thiết bị khác cùng userId!)
     channel.on('broadcast', { event: 'peer-left' }, (payload: any) => {
       const data = payload?.payload || payload;
       const peerId = data?.peerId;
-      const peerUserId = data?.userId;
       if (peerId && peerId !== participantId) {
-        lastHeartbeatMapRef.current.delete(peerId);
-        if (peerUserId) lastHeartbeatMapRef.current.delete(peerUserId);
-        manager.closeConnection(peerId);
-        setPresenceUsers((prev) => {
-          let found = false;
-          const next = { ...prev };
-          Object.keys(next).forEach((k) => {
-            if (
-              k === peerId ||
-              next[k]?.id === peerId ||
-              (next[k] as any)?.userId === peerId ||
-              (peerUserId && (next[k] as any)?.userId === peerUserId)
-            ) {
-              delete next[k];
-              found = true;
-            }
-          });
-          return found ? next : prev;
-        });
-        setRemoteStreams((prev) => {
-          let found = false;
-          const next = { ...prev };
-          Object.keys(next).forEach((k) => {
-            if (k === peerId || k.startsWith(`${peerId}_`) || peerId.startsWith(`${k}_`)) {
-              delete next[k];
-              found = true;
-            }
-          });
-          return found ? next : prev;
-        });
-        setRoom((prevRoom) => {
-          if (!prevRoom?.participants) return prevRoom;
-          let found = false;
-          const nextParts = { ...prevRoom.participants };
-          Object.keys(nextParts).forEach((k) => {
-            if (
-              k === peerId ||
-              nextParts[k]?.id === peerId ||
-              (nextParts[k] as any)?.userId === peerId ||
-              (peerUserId && (nextParts[k] as any)?.userId === peerUserId)
-            ) {
-              delete nextParts[k];
-              found = true;
-            }
-          });
-          return found ? { ...prevRoom, participants: nextParts } : prevRoom;
-        });
-        setSpeakingMap((prev) => {
-          if (!prev[peerId]) return prev;
-          const next = { ...prev };
-          delete next[peerId];
-          return next;
-        });
+        removeDepartedPeer(peerId);
       }
     });
 
@@ -2219,12 +2233,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       if (status === 'SUBSCRIBED') {
         try {
           await channel.track({
-            userId: user?.id,
-            displayName: participantName,
-            avatar: user?.avatarUrl || '',
-            role: userRole,
-            isMicOn: micEnabled,
-            isVideoOn: cameraEnabled,
+            userId: userRef.current?.id,
+            displayName: participantNameRef.current,
+            avatar: userRef.current?.avatarUrl || '',
+            role: userRoleRef.current,
+            isMicOn: micEnabledRef.current,
+            isVideoOn: cameraEnabledRef.current,
             deviceType,
             deviceLabel
           });
@@ -2237,12 +2251,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           event: 'peer-announce',
           payload: {
             peerId: participantId,
-            userId: user?.id,
-            displayName: participantName,
-            avatar: user?.avatarUrl || '',
-            role: userRole,
-            isMicOn: micEnabled,
-            isVideoOn: cameraEnabled,
+            userId: userRef.current?.id,
+            displayName: participantNameRef.current,
+            avatar: userRef.current?.avatarUrl || '',
+            role: userRoleRef.current,
+            isMicOn: micEnabledRef.current,
+            isVideoOn: cameraEnabledRef.current,
             deviceType,
             deviceLabel,
             isGreeting: true
@@ -2269,8 +2283,14 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     return () => {
       window.removeEventListener('online', handleOnline);
+      if (peerJoinToastTimerRef.current) {
+        clearTimeout(peerJoinToastTimerRef.current);
+        peerJoinToastTimerRef.current = null;
+      }
+      presenceLeaveTimersRef.current.forEach((timer) => clearTimeout(timer));
+      presenceLeaveTimersRef.current.clear();
       studyRoomService.teardownRoomSession({
-        stream: localStreamRef.current,
+        stream: null,
         screenStream: screenStreamRef.current,
         rtcManager: manager,
         channel
@@ -2335,6 +2355,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       studyRoomService.heartbeatParticipant(roomId, participantId);
 
       // 2. Phát sóng Heartbeat tới tất cả các bạn học qua Realtime Broadcast
+      // (KHÔNG gọi channel.track lặp mỗi 15s để tránh presence_diff leave/join gây giật & toast ảo)
       if (channelRef.current) {
         channelRef.current.send({
           type: 'broadcast',
@@ -2345,16 +2366,6 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             timestamp: Date.now()
           }
         });
-
-        // 3. Giữ track Supabase presence luôn tươi mới (chống bị server đánh dấu stale)
-        channelRef.current.track({
-          userId: user?.id,
-          displayName: participantName,
-            avatar: user?.avatarUrl || '',
-          role: userRole,
-          isMicOn: micEnabled,
-          isVideoOn: cameraEnabled
-        }).catch(() => {});
       }
     }, 15000); // 15 giây gửi 1 lần theo yêu cầu
 
@@ -2463,7 +2474,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       if (cameraEnabled) {
         localVideoNodesRef.current.forEach((el) => {
           el.srcObject = stream;
-          el.play?.().catch(() => {});
+          el.play?.()?.catch(() => {});
         });
       }
     } catch (err: any) {
@@ -2527,7 +2538,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       localVideoNodesRef.current.forEach((el) => {
         if (el.srcObject !== localStreamRef.current) {
           el.srcObject = localStreamRef.current;
-          el.play?.().catch(() => {});
+          el.play?.()?.catch(() => {});
         }
       });
     } else if (!hasJoined && preJoinVideoRef.current && localStreamRef.current && cameraEnabled) {
@@ -3049,11 +3060,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         onCopyRoomId={handleCopyRoomId}
         onToggleMic={() => {
           setMicEnabled(!micEnabled);
-          showBetaP2PNotice();
         }}
         onToggleCamera={() => {
           setCameraEnabled(!cameraEnabled);
-          showBetaP2PNotice();
         }}
         onOpenSettings={() => {
           setActiveSettingsTab('av');
@@ -3088,14 +3097,6 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   // =========================================================================
   return (
     <div className="h-screen w-screen bg-[#0a0d13] text-white flex flex-col select-none overflow-hidden relative">
-      {/* Toast thông báo tính năng Voice/Video P2P Beta */}
-      {betaNotice && (
-        <div className="fixed top-16 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-zinc-700/95 text-neutral-950 font-semibold text-xs shadow-2xl flex items-center gap-2 backdrop-blur-md animate-fade-in border border-zinc-400 max-w-sm text-center">
-          <Sparkles size={15} className="shrink-0 text-neutral-900" />
-          <span>{betaNotice}</span>
-        </div>
-      )}
-
       {/* Floating Reaction Bubbles Animation */}
       <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
         {floatingReactions.map((r) => (
@@ -3785,11 +3786,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             return;
           }
           setMicEnabled(!micEnabled);
-          showBetaP2PNotice();
         }}
         onCameraClick={() => {
           setCameraEnabled(!cameraEnabled);
-          showBetaP2PNotice();
         }}
         onScreenShareClick={() => {
           if (!canManage && room?.settings?.allow_screen_share === false) {
