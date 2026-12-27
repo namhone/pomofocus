@@ -27,7 +27,7 @@ import { PomoFocusLogo } from './PomoFocusLogo';
 import { couponService } from '../services/couponService';
 import { PRICING_PLANS, STREAMLINED_COMPARISON_FEATURES, PlanCycle } from '../config/pricing';
 import { authService, hasProEntitlement, getPlanLabel } from '../services/authService';
-import { isOwnerEmail, isLadyBoss, isVipFriend, hasVipAccess, isAdminUser } from '../config/roles';
+import { isOwnerEmail, isLadyBoss, isVipFriend, isDebugTester, isAdminUser } from '../config/roles';
 
 const renderStreamlinedCell = (val: string | boolean, variant: 'free' | 'pro' | 'lifetime') => {
   if (val === false || val === '—' || val === '-') {
@@ -180,15 +180,18 @@ export const BillingView: React.FC = () => {
       })
     : '30 ngày tới';
 
+  const isDebugUser = isDebugTester(user?.email);
   const isUserLifetime = Boolean(
-    isLifetime ||
-    user?.isLifetime ||
-    user?.plan === 'pro_lifetime' ||
-    user?.plan === 'lifetime' ||
-    isAdminUser(user) ||
-    isOwnerEmail(user?.email) ||
-    isLadyBoss(user?.email) ||
-    isVipFriend(user?.email)
+    !isDebugUser && (
+      isLifetime ||
+      user?.isLifetime ||
+      user?.plan === 'pro_lifetime' ||
+      user?.plan === 'lifetime' ||
+      isAdminUser(user) ||
+      isOwnerEmail(user?.email) ||
+      isLadyBoss(user?.email) ||
+      isVipFriend(user?.email)
+    )
   );
 
   useEffect(() => {
@@ -436,7 +439,42 @@ export const BillingView: React.FC = () => {
               </div>
             </div>
           </div>
-        ) : (isPro || hasVipAccess(user)) ? (
+        ) : isDebugUser ? (
+          <div data-testid="billing-debug-account" className="space-y-6 animate-in fade-in duration-200">
+            <div className="text-center space-y-2">
+              <span className="text-[11px] font-mono text-amber-200 bg-amber-500/15 border border-amber-400/40 px-3 py-1 rounded-full inline-block">
+                Debug · Tài khoản kiểm thử
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#ECEFF4] tracking-tight">
+                Tài khoản Debug nội bộ
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
+                Gói gốc vẫn là <strong>Free</strong> (không phát sinh thời hạn thuê bao), nhưng được mở toàn bộ tính năng để kiểm thử.
+              </p>
+            </div>
+
+            <div className="p-5 sm:p-6 rounded-2xl border border-amber-400/30 bg-zinc-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/40">
+                    Debug
+                  </span>
+                  <span className="text-xs text-zinc-400">Không giới hạn thời hạn · Không phải gói PRO</span>
+                </div>
+                <div className="text-base font-semibold text-white">
+                  Mở khóa toàn bộ tính năng đã ra mắt &amp; beta (không gồm /admin)
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.navigate('/app')}
+                className="h-9 px-4 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer shrink-0"
+              >
+                Vào Workspace
+              </button>
+            </div>
+          </div>
+        ) : isPro ? (
           /* ========================================================================= */
           /* TRƯỜNG HỢP B: NGƯỜI DÙNG ĐANG DÙNG PRO THÁNG HOẶC NĂM (ADAPTIVE RENEW)    */
           /* ========================================================================= */
@@ -484,14 +522,14 @@ export const BillingView: React.FC = () => {
                       setStatusMessage({ type: 'info', text: 'Đã chuyển về gói Cơ Bản miễn phí.' });
                       setTimeout(() => setStatusMessage(null), 4000);
                     }}
-                    className="px-4 py-2 rounded-full border border-zinc-800 hover:border-zinc-700 bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-white text-xs font-medium transition cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg border border-white/[0.12] hover:border-white/[0.22] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer whitespace-nowrap"
                   >
                     Chuyển về gói cơ bản
                   </button>
                   <button
                     type="button"
                     onClick={() => router.navigate('/app')}
-                    className="px-4 py-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold transition cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     Vào Workspace
                   </button>

@@ -413,10 +413,10 @@ export const SettingsView: React.FC = () => {
                   syncSettingsCloud();
                   showToast(isEcoMode ? 'Đã tắt Chế độ Eco' : 'Đã bật Chế độ Eco siêu nhẹ');
                 }}
-                className={`px-4 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap self-start sm:self-auto ${
+                className={`h-9 min-w-[116px] px-3.5 rounded-lg border text-xs font-medium inline-flex items-center justify-center transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto ${
                   isEcoMode
-                    ? 'border-[#60A5FA] bg-[#60A5FA]/15 text-[#93C5FD]'
-                    : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                    ? 'border-[#60A5FA]/50 bg-[#60A5FA]/15 text-[#93C5FD]'
+                    : 'border-white/[0.10] bg-white/[0.05] hover:bg-white/[0.10] text-zinc-200'
                 }`}
               >
                 {isEcoMode ? 'Đang bật' : 'Tắt'}
@@ -434,7 +434,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 data-testid="btn-reset-layout"
                 onClick={handleResetLayout}
-                className="px-3.5 py-1.5 rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs text-white transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                className="h-9 min-w-[116px] px-3.5 rounded-lg border border-white/[0.10] bg-white/[0.05] hover:bg-white/[0.10] text-xs font-medium text-zinc-200 hover:text-white transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <RotateCcw size={13} />
                 <span>Đặt lại</span>
@@ -453,15 +453,15 @@ export const SettingsView: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-zinc-400">Trạng thái:</span>
               {consentStatus === 'accepted' ? (
-                <span data-testid="consent-status-badge" className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-700/20 text-zinc-300 border border-zinc-500/30">
+                <span data-testid="consent-status-badge" className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white/[0.06] text-zinc-200 border border-white/[0.10]">
                   Đã đồng ý
                 </span>
               ) : consentStatus === 'declined' ? (
-                <span data-testid="consent-status-badge" className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-700/20 text-zinc-300 border border-zinc-500/30">
+                <span data-testid="consent-status-badge" className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white/[0.06] text-zinc-300 border border-white/[0.10]">
                   Đã từ chối
                 </span>
               ) : (
-                <span data-testid="consent-status-badge" className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-800 text-zinc-400 border border-zinc-700">
+                <span data-testid="consent-status-badge" className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white/[0.04] text-zinc-400 border border-white/[0.08]">
                   Chưa thiết lập / đã rút lại
                 </span>
               )}
@@ -487,7 +487,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 data-testid="btn-revoke-consent"
                 onClick={handleRevokeConsent}
-                className="px-3.5 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                className="h-9 min-w-[140px] px-3.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <RotateCcw size={13} />
                 <span>Rút lại sự đồng ý</span>
@@ -508,7 +508,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 data-testid="btn-goto-privacy-data"
                 onClick={() => router.navigate('/privacy-data')}
-                className="px-3.5 py-1.5 rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 hover:text-white transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                className="h-9 min-w-[140px] px-3.5 rounded-lg border border-white/[0.10] bg-white/[0.05] hover:bg-white/[0.10] text-xs font-medium text-zinc-200 hover:text-white transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <span>Xem chi tiết</span>
                 <span>→</span>

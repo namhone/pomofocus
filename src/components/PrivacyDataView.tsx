@@ -317,7 +317,7 @@ export const PrivacyDataView: React.FC = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
             <div className="p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60 space-y-1">
               <div className="flex items-center justify-between text-zinc-400">
                 <span>Nhiệm vụ (tasks)</span>
@@ -341,7 +341,7 @@ export const PrivacyDataView: React.FC = () => {
             <div className="p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60 space-y-1">
               <div className="flex items-center justify-between text-zinc-400">
                 <span>Phiên học (sessions)</span>
-                <Clock size={14} className="text-rose-400" />
+                <Clock size={14} className="text-zinc-300" />
               </div>
               <div className="text-xl font-bold text-white font-mono" data-testid="count-sessions">
                 {stats.sessions}

@@ -756,7 +756,7 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         aria-modal="true"
         aria-hidden={!isMobileMenuOpen}
         aria-label="Menu điều hướng"
-        className={`xl:hidden fixed top-16 right-3 sm:right-6 w-64 z-[60] bg-zinc-950/90 backdrop-blur-2xl border border-white/15 border-t-white/25 rounded-2xl shadow-2xl p-2 flex flex-col gap-1 transition-all duration-200 ease-out origin-top select-none ${
+        className={`xl:hidden fixed top-16 right-3 sm:right-6 w-64 max-h-[calc(100dvh-76px)] overflow-y-auto z-[60] bg-zinc-950/92 backdrop-blur-2xl border border-white/[0.12] rounded-2xl shadow-2xl p-2 flex flex-col gap-1 transition-all duration-200 ease-out origin-top select-none ${
           isMobileMenuOpen
             ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 scale-95 -translate-y-2 pointer-events-none invisible'
@@ -802,6 +802,106 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               <span>{isMobileViewport ? 'Mở bản Web đầy đủ' : 'Workspace'}</span>
             </div>
             {currentPath === '/app' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-rooms"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/rooms');
+            }}
+            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+              currentPath.startsWith('/rooms')
+                ? 'bg-white/10 text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <Users size={15} className={currentPath.startsWith('/rooms') ? 'text-white' : 'text-zinc-400'} />
+              <span>Phòng học (Meet)</span>
+            </div>
+            {currentPath.startsWith('/rooms') && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-calendar"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/calendar');
+            }}
+            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+              currentPath === '/calendar'
+                ? 'bg-white/10 text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <Calendar size={15} className={currentPath === '/calendar' ? 'text-white' : 'text-zinc-400'} />
+              <span>Lịch</span>
+            </div>
+            {currentPath === '/calendar' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-stats"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/stats');
+            }}
+            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+              currentPath === '/stats'
+                ? 'bg-white/10 text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <BarChart3 size={15} className={currentPath === '/stats' ? 'text-white' : 'text-zinc-400'} />
+              <span>Thống kê</span>
+            </div>
+            {currentPath === '/stats' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-help"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/help');
+            }}
+            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+              currentPath === '/help'
+                ? 'bg-white/10 text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <HelpCircle size={15} className={currentPath === '/help' ? 'text-white' : 'text-zinc-400'} />
+              <span>Trợ giúp</span>
+            </div>
+            {currentPath === '/help' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-contact"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/contact');
+            }}
+            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+              currentPath === '/contact'
+                ? 'bg-white/10 text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <Mail size={15} className={currentPath === '/contact' ? 'text-white' : 'text-zinc-400'} />
+              <span>Liên hệ</span>
+            </div>
+            {currentPath === '/contact' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
 
           {canAccessAdmin && (

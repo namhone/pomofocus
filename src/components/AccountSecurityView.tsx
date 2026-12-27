@@ -531,7 +531,7 @@ export const AccountSecurityView: React.FC = () => {
                 type="button"
                 data-testid="btn-open-totp-setup"
                 onClick={handleOpenTotpSetup}
-                className="px-4 py-2 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-medium text-xs transition cursor-pointer shrink-0 shadow-sm whitespace-nowrap flex items-center gap-1.5"
+                className="h-9 px-3.5 rounded-lg bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-semibold text-xs transition cursor-pointer shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5"
               >
                 <QrCode size={14} />
                 <span>Bật 2FA bằng ứng dụng</span>
@@ -574,7 +574,7 @@ export const AccountSecurityView: React.FC = () => {
                   onClick={async () => {
                     await authService.signInWithOAuth('google');
                   }}
-                  className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-medium transition cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-sm"
+                  className="h-9 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/[0.12] text-xs font-medium transition cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
                 >
                   <span>Liên kết Google</span>
                 </button>
