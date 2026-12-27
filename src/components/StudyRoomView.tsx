@@ -3309,7 +3309,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       {isDebugMode && (
         <div
           data-testid="meet-debug-panel"
-          className="fixed top-16 left-3 z-40 max-w-xs rounded-xl bg-black/85 border border-white/15 p-3 text-[10px] font-mono text-zinc-200 shadow-xl backdrop-blur-md space-y-1"
+          className="fixed bottom-20 left-3 sm:bottom-auto sm:top-16 z-40 max-w-xs rounded-xl bg-black/85 border border-white/15 p-3 text-[10px] font-mono text-zinc-200 shadow-xl backdrop-blur-md space-y-1"
         >
           <div className="font-bold text-white flex items-center justify-between gap-2">
             <span>Meet Debug · {roomId}</span>
@@ -3379,7 +3379,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               {/* Desktop Info Cluster */}
               <div className="hidden md:flex items-center gap-2 min-w-0">
                 <Radio size={15} className="text-zinc-300 animate-pulse shrink-0" />
-                <span className="text-sm font-bold whitespace-nowrap truncate max-w-[140px] xl:max-w-[220px]" title={room?.title || `#${roomId}`}>
+                <span className="text-sm font-bold whitespace-nowrap truncate max-w-[140px] xl:max-w-[220px] shrink-0" title={room?.title || `#${roomId}`}>
                   {room?.title || `#${roomId}`}
                 </span>
                 {userRole === 'host' && (
@@ -3675,7 +3675,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                         overallConnHealth === 'connected' ? 'bg-emerald-400' : 'bg-zinc-400 animate-pulse'
                       }`}
                     />
-                    <span>{overallConnHealth === 'connected' ? 'Ổn định' : 'Đang nối…'}</span>
+                    <span>{overallConnHealth === 'connected' ? <span className="hidden xl:inline">Ổn định</span> : <span className="hidden xl:inline">Đang nối…</span>}</span>
                   </span>
                 )
               )}
