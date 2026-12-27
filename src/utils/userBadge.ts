@@ -9,10 +9,10 @@
  * 3. Free Plan -> 'Free' badge (zinc styling).
  */
 
-import { OWNER_EMAILS, isOwnerEmail, hasVipAccess } from '../config/roles';
-export { OWNER_EMAILS, isOwnerEmail, hasVipAccess };
+import { OWNER_EMAILS, isOwnerEmail, isDebugTester, hasVipAccess } from '../config/roles';
+export { OWNER_EMAILS, isOwnerEmail, isDebugTester, hasVipAccess };
 
-export type SubscriptionTier = 'founder' | 'pro' | 'free';
+export type SubscriptionTier = 'founder' | 'pro' | 'debug' | 'free';
 
 export interface SubscriptionBadge {
   tier: SubscriptionTier;
@@ -57,6 +57,16 @@ export function getSubscriptionBadge(user?: {
       colorClass: 'text-zinc-300 border-zinc-400/40 bg-zinc-400/20',
       badgeClass: 'px-2 py-0.5 rounded text-[10px] font-mono tracking-wider border border-zinc-400/40 bg-zinc-400/20 text-zinc-300 shadow-sm',
       icon: 'crown'
+    };
+  }
+
+  if (isDebugTester(user.email)) {
+    return {
+      tier: 'debug',
+      label: 'Debug',
+      colorClass: 'text-amber-200 border-amber-400/40 bg-amber-500/15',
+      badgeClass: 'px-2 py-0.5 rounded text-[10px] font-mono tracking-wider border border-amber-400/40 bg-amber-500/15 text-amber-200',
+      icon: 'star'
     };
   }
 

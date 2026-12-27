@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { useRouter } from '../services/router';
 import { showAppToast } from '../utils/appToast';
 import { useAuthStore } from '../stores/useAuthStore';
-import { isOwnerEmail, isLadyBoss, isVipFriend, authService, hasVipAccess } from '../services/authService';
+import { isOwnerEmail, isLadyBoss, isVipFriend, isDebugTester, authService, hasVipAccess } from '../services/authService';
 import { roomService, isMasterAdmin, RoomSettings } from '../services/roomService';
 import { extractYouTubeEmbedUrl } from '../utils/media';
 import { supabase } from '../lib/supabase';
@@ -589,7 +589,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     signalingState: string;
     candidateType: string;
   }>>([]);
-  const isDebugMode = router.currentRoute.searchParams.get('debug') === '1';
+  const isDebugMode =
+    router.currentRoute.searchParams.get('debug') === '1' ||
+    isDebugTester(user?.email);
   const lastTrackSignatureRef = useRef<string>('');
 
   // Đặc quyền VIP Nóc Nhà & Hiệu ứng Thả Tim Ngập Màn Hình
@@ -3531,7 +3533,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 </span>
 
                 {/* Badge Vai trò */}
-                {isMasterAdmin(user?.email) ? (
+                {isDebugTester(user?.email) ? (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-[10px] text-amber-200 font-mono font-bold whitespace-nowrap shrink-0">
+                    Debug
+                  </span>
+                ) : isMasterAdmin(user?.email) ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-zinc-700/20 border border-zinc-500/40 text-[10px] text-zinc-300 font-extrabold flex items-center gap-1 shadow-sm">
                     <UiSymbol name="👑" /> Quản trị viên
                   </span>
@@ -3936,7 +3942,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                     <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/60 backdrop-blur-md text-[11px]">
                       <div className="flex items-center gap-1.5 truncate">
                         <span className="font-semibold text-white truncate">{participantName} (Bạn)</span>
-                        {isLadyBoss(user?.email) ? (
+                        {isDebugTester(user?.email) ? (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 font-mono font-bold border border-amber-400/40">
+                            Debug
+                          </span>
+                        ) : isLadyBoss(user?.email) ? (
                           <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-zinc-700/30 text-zinc-300 font-bold border border-zinc-500/40 flex items-center gap-0.5 shadow-sm">
                             <UiSymbol name="👑" /> Nóc nhà PRO
                           </span>

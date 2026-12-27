@@ -409,14 +409,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
             onClick={() => handleNavigate('/billing')}
             data-testid="header-plan-badge"
             className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[9px] font-mono font-medium tracking-wide border cursor-pointer transition shrink-0 whitespace-nowrap ${
-              isLifetimeAccount
+              badgeInfo.tier === 'debug'
+                ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
+                : isLifetimeAccount
                 ? 'border-zinc-500/40 bg-zinc-700/10 text-zinc-300 shadow-sm'
                 : 'border-zinc-500/30 bg-zinc-700/10 text-zinc-300'
             }`}
-            title="Xem chi tiết gói dịch vụ"
+            title={badgeInfo.tier === 'debug' ? 'Tài khoản Debug nội bộ (mở toàn bộ tính năng, không phải gói Pro)' : 'Xem chi tiết gói dịch vụ'}
           >
             <span className="hidden sm:inline">{effectiveBadge}</span>
-            <span className="sm:hidden">{isLifetimeAccount ? 'PRO ★' : 'PRO'}</span>
+            <span className="sm:hidden">{badgeInfo.tier === 'debug' ? 'DBG' : isLifetimeAccount ? 'PRO ★' : 'PRO'}</span>
           </button>
         )}
         </div>
@@ -595,6 +597,8 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                       className={`px-1.5 py-0.5 rounded-md text-[9px] font-semibold border shrink-0 ${
                         badgeInfo.tier === 'founder'
                           ? 'bg-zinc-700/20 text-zinc-300 border-zinc-400/40'
+                          : badgeInfo.tier === 'debug'
+                          ? 'bg-amber-500/15 text-amber-200 border-amber-400/40 font-mono'
                           : badgeInfo.tier === 'pro'
                           ? 'bg-zinc-700/20 text-zinc-300 border-zinc-500/30'
                           : 'bg-white/10 text-neutral-300 border-white/10'
@@ -922,7 +926,9 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               </div>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[8px] font-semibold border shrink-0 ${
-                  isLifetimeAccount
+                  badgeInfo.tier === 'debug'
+                    ? 'bg-amber-500/15 text-amber-200 border-amber-400/40 font-mono'
+                    : isLifetimeAccount
                     ? 'bg-zinc-950 text-zinc-300 border-zinc-400/40'
                     : isProAccount
                     ? 'bg-zinc-950 text-zinc-300 border-zinc-500/30'

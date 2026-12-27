@@ -20,6 +20,18 @@ export const VIP_FRIEND_EMAILS = [
 
 export const VIP_FRIEND_EMAIL = VIP_FRIEND_EMAILS[0];
 
+/**
+ * Tài khoản chuyên test nội bộ (tag 'Debug'):
+ * - KHÔNG phải gói Pro/Founder, KHÔNG có quyền /admin.
+ * - Mở khóa toàn bộ tính năng đã ra mắt & beta để kiểm thử.
+ * - Xác thực mật khẩu 100% qua Supabase Auth server (không lưu mật khẩu trong code).
+ */
+export const DEBUG_TESTER_EMAILS = [
+  'debug@pomofocus.local',
+] as const;
+
+export const DEBUG_TESTER_EMAIL = DEBUG_TESTER_EMAILS[0];
+
 export interface RoleUserLike {
   email?: string | null;
   plan?: string | null;
@@ -48,6 +60,22 @@ export function isVipFriend(email?: string | null): boolean {
   return (VIP_FRIEND_EMAILS as readonly string[]).includes(clean);
 }
 
+export function isDebugTester(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.trim().toLowerCase();
+  return (DEBUG_TESTER_EMAILS as readonly string[]).includes(clean);
+}
+
+/**
+ * Chuẩn hóa định danh đăng nhập trước khi gửi lên Supabase Auth.
+ * Cho phép gõ ngắn 'debug' thay cho 'debug@pomofocus.local'.
+ */
+export function resolveLoginIdentifier(identifier?: string | null): string {
+  const clean = (identifier || '').trim().toLowerCase();
+  if (clean === 'debug') return DEBUG_TESTER_EMAIL;
+  return clean;
+}
+
 /**
  * Kiểm tra quyền Admin/Founder theo trust boundary nghiêm ngặt.
  * Chỉ dựa trên user.role hoặc app_metadata.role ('admin' | 'founder').
@@ -63,7 +91,7 @@ export function isAdminUser(user?: RoleUserLike | null, session?: any): boolean 
 export function hasVipAccess(user?: RoleUserLike | null): boolean {
   if (!user) return false;
   if (isAdminUser(user)) return true;
-  if (isOwnerEmail(user.email) || isVipFriend(user.email)) return true;
+  if (isOwnerEmail(user.email) || isVipFriend(user.email) || isDebugTester(user.email)) return true;
   if (user.isLifetime === true) return true;
 
   const plan = (user.plan || '').toLowerCase();

@@ -9,9 +9,13 @@ import {
   LADY_BOSS_EMAIL,
   VIP_FRIEND_EMAILS,
   VIP_FRIEND_EMAIL,
+  DEBUG_TESTER_EMAILS,
+  DEBUG_TESTER_EMAIL,
   isOwnerEmail,
   isLadyBoss,
   isVipFriend,
+  isDebugTester,
+  resolveLoginIdentifier,
   isAdminUser,
   hasVipAccess,
 } from '../config/roles';
@@ -21,9 +25,13 @@ export {
   LADY_BOSS_EMAIL,
   VIP_FRIEND_EMAILS,
   VIP_FRIEND_EMAIL,
+  DEBUG_TESTER_EMAILS,
+  DEBUG_TESTER_EMAIL,
   isOwnerEmail,
   isLadyBoss,
   isVipFriend,
+  isDebugTester,
+  resolveLoginIdentifier,
   hasVipAccess,
 };
 export { isAdminUser as isAdmin };
@@ -472,7 +480,7 @@ export const authService = {
   },
 
   async login(email: string, password: string, totpCode?: string): Promise<UserProfile> {
-    const normalized = email.trim().toLowerCase();
+    const normalized = resolveLoginIdentifier(email);
     const isOwner = isOwnerEmail(normalized);
 
     const { ProfileService } = await import('./profileService');

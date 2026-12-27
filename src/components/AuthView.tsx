@@ -506,16 +506,17 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
 
               <div>
                 <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-                  Địa chỉ email
+                  {mode === 'login' ? 'Email hoặc tên đăng nhập' : 'Địa chỉ email'}
                 </label>
                 <div className="relative">
                   <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
                   <input
-                    type="email"
+                    type={mode === 'login' ? 'text' : 'email'}
+                    autoComplete={mode === 'login' ? 'username' : 'email'}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="tenban@domain.com"
+                    placeholder={mode === 'login' ? 'tenban@domain.com hoặc debug' : 'tenban@domain.com'}
                     className="w-full rounded-xl bg-white/5 border border-white/10 px-3.5 py-2 pl-10 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400"
                   />
                 </div>
