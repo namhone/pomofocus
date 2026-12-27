@@ -20,6 +20,18 @@
       "destination": "/api/payment/webhook"
     },
     {
+      "source": "/api/momo/create-payment",
+      "destination": "/api/momo?action=create-payment"
+    },
+    {
+      "source": "/api/momo/check-status",
+      "destination": "/api/momo?action=check-status"
+    },
+    {
+      "source": "/api/momo/ipn",
+      "destination": "/api/momo?action=ipn"
+    },
+    {
       "source": "/((?!api/|robots\\.txt|sitemap\\.xml|llms\\.txt|ai-catalog\\.json|manifest\\.webmanifest|.*\\.[\\w]+$).*)",
       "destination": "/index.html"
     },

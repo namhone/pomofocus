@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import vcbWebhookHandler from '../../api/payment/sepay-webhook';
-import checkStatusHandler from '../../api/momo/check-status';
+import checkStatusHandler from '../../api/_lib/momo/check-status';
 import createOrderHandler from '../../api/payment/create-order';
-import createPaymentHandler from '../../api/momo/create-payment';
+import createPaymentHandler from '../../api/_lib/momo/create-payment';
 import paymentWebhookHandler from '../../api/payment/webhook';
 
 // Mock Response helper

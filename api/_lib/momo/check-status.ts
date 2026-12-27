@@ -2,7 +2,7 @@ import {
   applyCorsHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
-} from '../_lib/auth.js';
+} from '../auth.js';
 
 export default async function handler(req: any, res: any) {
   if (applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) {

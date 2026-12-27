@@ -1,10 +1,10 @@
-import { applyCorsHeaders, getServiceRoleConfig } from '../_lib/auth.js';
+import { applyCorsHeaders, getServiceRoleConfig } from '../auth.js';
 import {
   buildIpnSignature,
   callSupabaseActivatePro,
   getMoMoConfig,
   isMoMoSandboxMode,
-} from '../../src/server/momoUtils.js';
+} from '../../../src/server/momoUtils.js';
 
 export default async function handler(req: any, res: any) {
   if (applyCorsHeaders(req, res, 'GET, POST, OPTIONS')) {

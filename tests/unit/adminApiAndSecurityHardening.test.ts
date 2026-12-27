@@ -5,8 +5,8 @@ import roomsHandler, { clearRoomCacheForTests } from '../../api/rooms';
 import adminHandler from '../../api/admin';
 import deleteAccountHandler from '../../api/account/delete';
 import companionHandler, { resetCompanionRateLimitForTests } from '../../api/ai/companion';
-import momoCreateHandler from '../../api/momo/create-payment';
-import momoIpnHandler from '../../api/momo/ipn';
+import momoCreateHandler from '../../api/_lib/momo/create-payment';
+import momoIpnHandler from '../../api/_lib/momo/ipn';
 
 const createMockRes = () => {
   const res: any = {

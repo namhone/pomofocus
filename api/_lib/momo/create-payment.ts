@@ -2,11 +2,11 @@ import {
   applyCorsHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
-} from '../_lib/auth.js';
+} from '../auth.js';
 import {
   callSupabaseActivatePro,
   savePendingOrder,
-} from '../../src/server/momoUtils.js';
+} from '../../../src/server/momoUtils.js';
 
 interface RequestBody {
   userId?: string;

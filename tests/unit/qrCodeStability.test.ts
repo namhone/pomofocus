@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { momoService, BANKING_CONFIG } from '../../src/services/momoService';
-import createPaymentHandler from '../../api/momo/create-payment';
+import createPaymentHandler from '../../api/_lib/momo/create-payment';
 
 const createMockResponse = () => {
   const res: any = {
