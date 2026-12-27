@@ -36,6 +36,7 @@ import { RoomWhiteboardPanel } from './rooms/RoomWhiteboardPanel';
 import { RoomAdminModal } from './rooms/RoomAdminModal';
 import { useAiStore } from '../stores/useAiStore';
 import { useAudioStore } from '../stores/useAudioStore';
+import { useRoomAudioRecorder, formatRecordingDuration } from '../hooks/useRoomAudioRecorder';
 import {
   Video,
   VideoOff,
@@ -397,9 +398,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const roomPhaseRef = useRef(roomPhase);
   roomPhaseRef.current = roomPhase;
 
-  // Whiteboard View Switcher & Fullscreen Mode
+  // Whiteboard View Switcher & Fullscreen Mode (mặc định thu gọn strip video trên mobile khi mở bảng vẽ)
   const [activeTab, setActiveTab] = useState<'grid' | 'whiteboard'>('grid');
-  const [isWhiteboardVideoExpanded, setIsWhiteboardVideoExpanded] = useState(true);
+  const [isWhiteboardVideoExpanded, setIsWhiteboardVideoExpanded] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [isWhiteboardFullscreen, setIsWhiteboardFullscreen] = useState(false);
 
   // Lưu bền vững nét vẽ Whiteboard khi chuyển giữa Lưới Video và Bảng Vẽ Chung
@@ -593,8 +596,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const [showLadyBossToast, setShowLadyBossToast] = useState(false);
   const [heartRainSender, setHeartRainSender] = useState<string | null>(null);
 
-  // Chat & Realtime State
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  // Chat & Realtime State (Desktop mặc định mở, cho phép đóng/mở bằng nút Chat; Mobile mặc định đóng)
+  const [isChatOpen, setIsChatOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false
+  );
+  const [remoteRecorders, setRemoteRecorders] = useState<Record<string, { peerId: string; peerName: string }>>({});
   const isChatOpenRef = useRef(false);
   isChatOpenRef.current = isChatOpen;
   const [hasUnreadChat, setHasUnreadChat] = useState(false);
@@ -762,6 +768,27 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const rtcManagerRef = useRef<WebRTCConnectionManager | null>(null);
   const channelRef = useRef<any>(null);
   const lastHeartbeatMapRef = useRef<Map<string, number>>(new Map());
+
+  // Ghi âm buổi học cục bộ (MediaRecorder — miễn phí 100%, phát tín hiệu minh bạch cho cả phòng)
+  const roomRecorder = useRoomAudioRecorder({
+    roomId,
+    getLocalStream: () => localStreamRef.current,
+    getRemoteStreams: () => remoteStreamsRef.current,
+    onRecordingStateChange: (recording, startedAt) => {
+      try {
+        channelRef.current?.send({
+          type: 'broadcast',
+          event: 'recording-state',
+          payload: {
+            peerId: participantId,
+            peerName: participantNameRef.current,
+            isRecording: recording,
+            startedAt
+          }
+        });
+      } catch {}
+    }
+  });
 
   // Group Synced Pomodoro Broadcast & Actions
   const broadcastRoomTimer = useCallback((payload: RoomTimerSyncPayload) => {
@@ -1863,6 +1890,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       lastHeartbeatMapRef.current.delete(peerId);
       notifiedPeersRef.current.delete(peerId);
       cancelPendingLeave(peerId);
+      setRemoteRecorders((prev) => {
+        if (!prev[peerId]) return prev;
+        const next = { ...prev };
+        delete next[peerId];
+        return next;
+      });
       manager.closeConnection(peerId);
       if (presenceUsersRef.current[peerId]) {
         const nextRef = { ...presenceUsersRef.current };
@@ -2138,6 +2171,21 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           };
         });
       }
+    });
+
+    // Lắng nghe trạng thái ghi âm từ các thành viên khác (minh bạch quyền riêng tư)
+    channel.on('broadcast', { event: 'recording-state' }, (payload: any) => {
+      const data = payload?.payload || payload;
+      if (!data?.peerId || data.peerId === participantId) return;
+      setRemoteRecorders((prev) => {
+        const next = { ...prev };
+        if (data.isRecording) {
+          next[data.peerId] = { peerId: data.peerId, peerName: data.peerName || 'Bạn học' };
+        } else {
+          delete next[data.peerId];
+        }
+        return next;
+      });
     });
 
     // Lắng nghe trạng thái nói (Active Speaker VAD) của peer
@@ -3209,7 +3257,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   // MÀN HÌNH PHÒNG HỌC ĐANG HOẠT ĐỘNG (ACTIVE ROOM SCREEN)
   // =========================================================================
   return (
-    <div className="h-screen w-screen bg-[#0a0d13] text-white flex flex-col select-none overflow-hidden relative">
+    <div className="h-[100dvh] w-screen bg-[#0a0d13] text-white flex flex-col select-none overflow-hidden relative">
       {/* Floating Reaction Bubbles Animation */}
       <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
         {floatingReactions.map((r) => (
@@ -3328,6 +3376,79 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* Banner trạng thái ghi âm minh bạch (local hoặc remote) & mini player xem lại */}
+      {(roomRecorder.isRecording || Object.keys(remoteRecorders).length > 0) && (
+        <div
+          data-testid="room-recording-banner"
+          className="shrink-0 z-30 w-full bg-rose-950/85 border-b border-rose-500/30 px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 text-xs text-rose-100 backdrop-blur-md"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse shrink-0" />
+            <span className="truncate font-medium">
+              {roomRecorder.isRecording
+                ? `Bạn đang ghi âm buổi học (${formatRecordingDuration(roomRecorder.durationSeconds)})`
+                : `${Object.values(remoteRecorders).map((r) => r.peerName).join(', ')} đang ghi âm buổi học`}
+            </span>
+          </div>
+          {roomRecorder.isRecording && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="btn-recording-pause"
+                onClick={roomRecorder.togglePauseRecording}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium transition cursor-pointer"
+              >
+                {roomRecorder.isPaused ? 'Tiếp tục' : 'Tạm dừng'}
+              </button>
+              <button
+                type="button"
+                data-testid="btn-recording-stop"
+                onClick={roomRecorder.stopRecording}
+                className="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-[11px] font-semibold transition cursor-pointer"
+              >
+                Dừng &amp; lưu
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {roomRecorder.savedRecording && !roomRecorder.isRecording && (
+        <div
+          data-testid="room-recording-saved-bar"
+          className="shrink-0 z-30 w-full bg-zinc-900/95 border-b border-zinc-700/60 px-3 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-100"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-zinc-200 truncate">
+              Đã ghi âm ({formatRecordingDuration(roomRecorder.savedRecording.durationSeconds)})
+            </span>
+            <audio
+              controls
+              src={roomRecorder.savedRecording.url}
+              className="h-7 max-w-[200px] sm:max-w-[240px]"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-recording-download"
+              onClick={roomRecorder.downloadSavedRecording}
+              className="px-2.5 py-1 rounded-lg bg-white text-black hover:bg-zinc-200 text-[11px] font-semibold transition cursor-pointer"
+            >
+              Tải lại
+            </button>
+            <button
+              type="button"
+              onClick={roomRecorder.clearSavedRecording}
+              className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              aria-label="Đóng thanh bản ghi âm"
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -3947,6 +4068,15 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         hasUnreadChat={hasUnreadChat}
         messagesCount={messages.length}
         isYouTubeWidgetOpen={isYouTubeWidgetOpen}
+        isRecording={roomRecorder.isRecording}
+        recordingDurationLabel={formatRecordingDuration(roomRecorder.durationSeconds)}
+        onToggleRecord={() => {
+          if (roomRecorder.isRecording) {
+            roomRecorder.stopRecording();
+          } else {
+            void roomRecorder.startRecording();
+          }
+        }}
         onMicClick={() => {
           if (!canManage && room?.settings?.allow_mic === false) {
             setAdminNotice('Chủ phòng đã tắt tính năng này.');

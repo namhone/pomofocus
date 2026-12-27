@@ -65,7 +65,7 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
         isWhiteboardFullscreen ? 'fixed inset-0 z-50' : 'absolute inset-0'
       } ${activeTab === 'whiteboard' ? 'block' : 'hidden'}`}
     >
-      {/* Floating Mini Video Strip */}
+      {/* Floating Mini Video Strip (Đặt dưới thanh toolbar bảng vẽ top-16 để không bao giờ đè nhau) */}
       <div
         data-testid="whiteboard-floating-video-strip"
         style={
@@ -74,16 +74,16 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
                 position: 'fixed',
                 left: `${wbCameraCoords.x}px`,
                 top: `${wbCameraCoords.y}px`,
-                zIndex: 45
+                zIndex: 35
               }
             : {
                 position: 'absolute',
-                top: '12px',
-                right: '16px',
-                zIndex: 35
+                top: '68px',
+                right: '12px',
+                zIndex: 25
               }
         }
-        className={`flex items-center gap-2 select-none pointer-events-auto p-1.5 rounded-2xl bg-zinc-950/90 backdrop-blur-md border border-zinc-800 shadow-[0_16px_40px_rgba(0,0,0,0.7)] transition-shadow ${
+        className={`flex items-center gap-2 select-none pointer-events-auto p-1.5 rounded-2xl bg-zinc-950/90 backdrop-blur-md border border-zinc-800 shadow-[0_16px_40px_rgba(0,0,0,0.7)] transition-shadow max-w-[calc(100vw-24px)] ${
           isDraggingWbCamera ? 'cursor-grabbing ring-2 ring-zinc-400' : 'cursor-grab'
         }`}
         onPointerDown={onPointerDown}
@@ -105,10 +105,10 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
         </button>
 
         {isWhiteboardVideoExpanded && (
-          <div className="flex items-center gap-2 overflow-x-auto max-w-[calc(100vw-380px)] scrollbar-none p-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto max-w-[calc(100vw-110px)] md:max-w-[calc(100vw-460px)] scrollbar-none p-0.5">
             {/* CURRENT USER COMPACT TILE */}
             <div
-              className={`relative w-36 h-22 sm:w-40 sm:h-24 rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-2xl transition-all duration-200 ${
+              className={`relative w-32 h-[76px] sm:w-40 sm:h-24 rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-2xl transition-all duration-200 ${
                 isLocalSpeaking
                   ? 'border-2 border-zinc-400 ring-2 ring-zinc-400 shadow-[0_0_16px_rgba(255,255,255,0.45)]'
                   : 'border border-zinc-500/50'
@@ -159,7 +159,7 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
               return (
                 <div
                   key={`strip-${peer.id}`}
-                  className={`relative w-36 h-22 sm:w-40 sm:h-24 rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-2xl transition-all duration-200 ${
+                  className={`relative w-32 h-[76px] sm:w-40 sm:h-24 rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-2xl transition-all duration-200 ${
                     isPeerSpeaking
                       ? 'border-2 border-zinc-400 ring-2 ring-zinc-400 shadow-[0_0_16px_rgba(255,255,255,0.45)]'
                       : 'border border-zinc-700/60'

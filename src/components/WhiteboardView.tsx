@@ -110,6 +110,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const inkCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const draftCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const materialObjectUrlRef = useRef<string | null>(null);
@@ -292,14 +293,16 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     // 1. Bút dạ quang (Highlighter)
     if (tool === 'highlighter') {
       ctx.globalAlpha = 0.38;
-      ctx.strokeStyle = color === '#ffffff' ? '#fef08a' : color;
+      const hiColor = color === '#ffffff' ? '#fef08a' : color;
+      ctx.strokeStyle = hiColor;
+      ctx.fillStyle = hiColor;
       ctx.lineWidth = size * 7;
       ctx.lineCap = 'square';
-      ctx.lineJoin = 'miter';
+      ctx.lineJoin = 'round';
 
       if (points.length === 1) {
         ctx.beginPath();
-        ctx.rect(p0.x - 10, p0.y - 10, 20, 20);
+        ctx.arc(p0.x, p0.y, Math.max(8, (size * 7) / 2), 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.beginPath();
@@ -324,24 +327,63 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         y: offsetY + points[points.length - 1].y * worldH
       };
       ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
       const left = Math.min(p0.x, pLast.x);
       const top = Math.min(p0.y, pLast.y);
       const w = Math.abs(pLast.x - p0.x);
       const h = Math.abs(pLast.y - p0.y);
-      ctx.fillRect(left, top, Math.max(12, w), Math.max(12, h));
+      ctx.fillRect(left, top, Math.max(14, w), Math.max(14, h));
+      ctx.lineWidth = 1;
+      ctx.strokeRect(left, top, Math.max(14, w), Math.max(14, h));
       ctx.restore();
       return;
     }
 
-    // 3. Các công cụ thông thường
-    ctx.strokeStyle = tool === 'eraser' ? '#121214' : color;
-    ctx.fillStyle = tool === 'eraser' ? '#121214' : color;
-    ctx.lineWidth = tool === 'eraser' ? size * 5 : size;
+    // 3. Tẩy xóa mực thật sự (destination-out trên lớp ink, KHÔNG tô xám lên nền/PDF!)
+    if (tool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.fillStyle = 'rgba(0,0,0,1)';
+      ctx.lineWidth = Math.max(10, size * 6);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (points.length === 1) {
+        ctx.beginPath();
+        ctx.arc(p0.x, p0.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        for (let i = 1; i < points.length; i++) {
+          const pi = {
+            x: offsetX + points[i].x * worldW,
+            y: offsetY + points[i].y * worldH
+          };
+          const prev = {
+            x: offsetX + points[i - 1].x * worldW,
+            y: offsetY + points[i - 1].y * worldH
+          };
+          ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + pi.x) / 2, (prev.y + pi.y) / 2);
+        }
+        const last = {
+          x: offsetX + points[points.length - 1].x * worldW,
+          y: offsetY + points[points.length - 1].y * worldH
+        };
+        ctx.lineTo(last.x, last.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 4. Các công cụ thông thường
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = size;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    if (tool === 'pen' || tool === 'eraser') {
+    if (tool === 'pen') {
       if (points.length === 1) {
         ctx.beginPath();
         ctx.arc(p0.x, p0.y, ctx.lineWidth / 2, 0, Math.PI * 2);
@@ -496,10 +538,35 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       ctx.restore();
     }
 
-    // D. Render các nét vẽ đã hoàn thành (committed strokes)
-    strokes.forEach((stroke) => {
-      renderStroke(ctx, stroke, width, height);
-    });
+    // D. Render các nét vẽ đã hoàn thành lên lớp ink riêng để Eraser xóa trong suốt (không để lại vệt xám)
+    if (strokes.length > 0 && typeof document !== 'undefined') {
+      if (!inkCanvasRef.current) {
+        inkCanvasRef.current = document.createElement('canvas');
+      }
+      const inkCanvas = inkCanvasRef.current;
+      if (inkCanvas.width !== width || inkCanvas.height !== height) {
+        inkCanvas.width = width;
+        inkCanvas.height = height;
+      }
+      const inkCtx = inkCanvas.getContext('2d');
+      if (inkCtx) {
+        inkCtx.setTransform(1, 0, 0, 1, 0, 0);
+        inkCtx.clearRect(0, 0, width, height);
+        inkCtx.translate(panOffset.x, panOffset.y);
+        inkCtx.scale(zoomScale, zoomScale);
+        strokes.forEach((stroke) => {
+          renderStroke(inkCtx, stroke, width, height);
+        });
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(inkCanvas, 0, 0);
+        ctx.restore();
+      } else {
+        strokes.forEach((stroke) => {
+          renderStroke(ctx, stroke, width, height);
+        });
+      }
+    }
   }, [strokes, panOffset, zoomScale]);
 
   // 1b. Redraw Tầng 2 (Draft/Dynamic Canvas: nét nháp đang vẽ, remote in-flight stream)
@@ -525,16 +592,36 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
 
     // F. Render nét đang vẽ của chính người dùng (Local Draft Preview)
     if (isPointerDownRef.current && currentPointsRef.current.length > 0) {
-      const draftStroke: WhiteboardStroke = {
-        id: 'draft',
-        userId: currentUserId,
-        tool: activeTool,
-        color: currentColor,
-        size: currentSize,
-        points: currentPointsRef.current,
-        createdAt: Date.now()
-      };
-      renderStroke(ctx, draftStroke, width, height);
+      if (activeTool === 'eraser') {
+        // Hiện vòng tròn xem trước đường tẩy thay vì destination-out vô hình trên draft trống
+        const { scale: isoScale, offsetX, offsetY } = getIsotropicMetrics(width, height);
+        const worldW = VIRTUAL_WORLD_WIDTH * isoScale;
+        const worldH = VIRTUAL_WORLD_HEIGHT * isoScale;
+        const last = currentPointsRef.current[currentPointsRef.current.length - 1];
+        const px = offsetX + last.x * worldW;
+        const py = offsetY + last.y * worldH;
+        const radius = Math.max(10, currentSize * 6) / 2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const draftStroke: WhiteboardStroke = {
+          id: 'draft',
+          userId: currentUserId,
+          tool: activeTool,
+          color: currentColor,
+          size: currentSize,
+          points: currentPointsRef.current,
+          createdAt: Date.now()
+        };
+        renderStroke(ctx, draftStroke, width, height);
+      }
     }
   }, [panOffset, zoomScale, activeTool, currentColor, currentSize, currentUserId]);
 
@@ -575,14 +662,36 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     setPanOffset({ x: 0, y: 0 });
   };
 
-  // Space key listener for drag pan
+  const handleUndoRef = useRef<() => void>(() => {});
+  const handleRedoRef = useRef<() => void>(() => {});
+
+  // Space / Undo / Redo / Escape keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (
+      const isEditing = Boolean(
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      );
+      if (e.key === 'Escape') {
+        setIsStylePickerOpen(false);
+        setTextInput(null);
+        setShowClearConfirm(false);
+        setIsPanMode(false);
+        return;
+      }
+      if (isEditing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndoRef.current();
+        return;
+      }
+      if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.shiftKey) ||
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y')
       ) {
+        e.preventDefault();
+        handleRedoRef.current();
         return;
       }
       if (e.code === 'Space' && !e.repeat) {
@@ -1180,7 +1289,8 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
   };
 
   // Pointer event handlers (Hỗ trợ Pan, Zoom và Drawing)
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isStylePickerOpen) setIsStylePickerOpen(false);
     const isMiddleClick = e.button === 1;
     const isPanTriggered = isSpacePressed || isPanMode || isMiddleClick;
 
@@ -1202,10 +1312,14 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
 
     if (activeTool === 'text') {
       const containerRect = containerRef.current?.getBoundingClientRect();
+      const rawX = e.clientX - (containerRect?.left || 0);
+      const rawY = e.clientY - (containerRect?.top || 0);
+      const maxX = Math.max(12, (containerRect?.width || 400) - 270);
+      const maxY = Math.max(56, (containerRect?.height || 400) - 96);
       setTextInput({
         visible: true,
-        screenX: e.clientX - (containerRect?.left || 0),
-        screenY: e.clientY - (containerRect?.top || 0),
+        screenX: Math.max(12, Math.min(maxX, rawX)),
+        screenY: Math.max(64, Math.min(maxY, rawY)),
         normalizedPoint: normalized,
         text: ''
       });
@@ -1382,6 +1496,9 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     }
   };
 
+  handleUndoRef.current = handleUndo;
+  handleRedoRef.current = handleRedo;
+
   const handleClearBoard = () => {
     setStrokes([]);
     setRedoStack([]);
@@ -1456,10 +1573,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         }}
       />
 
-      {/* Floating Minimalist Monochrome Toolbar (Chuẩn h-12 48px, gọn 420px-460px) */}
+      {/* Floating Minimalist Monochrome Toolbar (Co giãn gọn vừa mọi kích thước, không tràn khung) */}
       <div
         data-testid="whiteboard-floating-toolbar"
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 h-12 max-w-[460px] gap-1 sm:gap-1.5 px-2.5 py-1 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-md overflow-x-auto sm:overflow-visible scrollbar-none"
+        className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 h-12 w-auto max-w-[calc(100vw-24px)] gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-md overflow-x-auto lg:overflow-visible scrollbar-none"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {/* Nút Upload Tài Liệu / Đề Cương */}
@@ -1520,6 +1637,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
             onClick={() => {
               setActiveTool('whiteout');
               setIsPanMode(false);
+              setIsStylePickerOpen(false);
             }}
             className={`p-2 rounded-lg transition cursor-pointer ${
               activeTool === 'whiteout' && !isPanMode
@@ -1537,6 +1655,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
             onClick={() => {
               setActiveTool('eraser');
               setIsPanMode(false);
+              setIsStylePickerOpen(false);
             }}
             className={`p-2 rounded-lg transition cursor-pointer ${
               activeTool === 'eraser' && !isPanMode
@@ -1773,7 +1892,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       {material && (
         <div
           data-testid="active-material-indicator"
-          className="absolute top-16 left-1/2 -translate-x-1/2 z-25 flex items-center flex-nowrap shrink-0 gap-2 p-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 shadow-xl backdrop-blur-md text-xs text-white max-w-[calc(100vw-32px)]"
+          className="absolute top-16 left-1/2 -translate-x-1/2 z-[25] flex items-center flex-nowrap shrink-0 gap-2 p-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 shadow-xl backdrop-blur-md text-xs text-white max-w-[calc(100vw-32px)]"
         >
           <div className="flex items-center gap-1.5 px-2 py-1 max-w-[200px] truncate">
             <FileText size={13} className="text-zinc-300 shrink-0" />
@@ -1794,14 +1913,16 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
           )}
 
           {/* Tải tài liệu gốc về máy (Shared Download) */}
-          <a
-            href={material.url}
-            download={material.name}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1 cursor-pointer"
-            title="Tải tài liệu gốc về máy"
-          >
-            <Download size={13} />
-          </a>
+          {material.url && (
+            <a
+              href={material.url}
+              download={material.name}
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1 cursor-pointer"
+              title="Tải tài liệu gốc về máy"
+            >
+              <Download size={13} />
+            </a>
+          )}
 
           {/* Đóng tài liệu */}
           <button
@@ -1837,11 +1958,11 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         </div>
       )}
 
-      {/* PDF Bottom Pagination & Book Mode Controller */}
+      {/* PDF Bottom Pagination & Book Mode Controller (Nằm trên thanh điều khiển phòng học ở đáy) */}
       {isPdf && totalPdfPages > 1 && (
         <div
           data-testid="pdf-pagination-bar"
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 gap-2 px-3 py-1.5 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-md text-xs text-white"
+          className="absolute bottom-[76px] md:bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 gap-2 px-3 py-1.5 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-md text-xs text-white max-w-[calc(100vw-24px)] overflow-x-auto scrollbar-none"
         >
           {/* Chuyển chế độ: 1 Trang vs Quyển Sách */}
           <div className="flex items-center gap-1 bg-white/10 p-0.5 rounded-xl border border-white/10 mr-1">
@@ -1930,10 +2051,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         </div>
       )}
 
-      {/* Bottom-Right Corner Zoom & Pan Navigation Controls */}
+      {/* Bottom-Right Corner Zoom & Pan Navigation Controls (Tránh đè thanh điều khiển phòng ở mobile) */}
       <div
         data-testid="whiteboard-zoom-controls"
-        className="absolute bottom-4 right-4 z-30 flex items-center flex-nowrap shrink-0 gap-1 p-1 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-2xl backdrop-blur-md text-xs text-white"
+        className="absolute bottom-[76px] right-3 md:bottom-4 md:right-4 z-30 flex items-center flex-nowrap shrink-0 gap-1 p-1 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow-2xl backdrop-blur-md text-xs text-white"
       >
         <button
           type="button"
@@ -2030,7 +2151,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
           return (
             <div
               key={cur.userId}
-              className="absolute pointer-events-none transition-transform duration-75 ease-out z-25"
+              className="absolute pointer-events-none transition-transform duration-75 ease-out z-[25]"
               style={{
                 left: `${screenX}px`,
                 top: `${screenY}px`,

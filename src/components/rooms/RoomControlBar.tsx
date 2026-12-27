@@ -13,7 +13,9 @@ import {
   Zap,
   Settings,
   Music,
-  X
+  X,
+  Disc,
+  Square
 } from 'lucide-react';
 import { UiSymbol } from '../common/UiSymbol';
 
@@ -32,6 +34,9 @@ export interface RoomControlBarProps {
   hasUnreadChat: boolean;
   messagesCount: number;
   isYouTubeWidgetOpen: boolean;
+  isRecording?: boolean;
+  recordingDurationLabel?: string;
+  onToggleRecord?: () => void;
   onMicClick: () => void;
   onCameraClick: () => void;
   onScreenShareClick: () => void;
@@ -60,6 +65,9 @@ export const RoomControlBar: React.FC<RoomControlBarProps> = ({
   hasUnreadChat,
   messagesCount,
   isYouTubeWidgetOpen,
+  isRecording = false,
+  recordingDurationLabel,
+  onToggleRecord,
   onMicClick,
   onCameraClick,
   onScreenShareClick,
@@ -197,26 +205,54 @@ export const RoomControlBar: React.FC<RoomControlBarProps> = ({
           )}
         </div>
 
-        {/* Chat Button Toggle */}
+        {/* Chat Button Toggle (Hoạt động trên cả Mobile lẫn Desktop) */}
         <button
           type="button"
           data-testid="btn-room-chat"
           onClick={onToggleChat}
-          className={`min-w-[44px] min-h-[44px] h-11 md:hidden rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer relative flex items-center justify-center shrink-0 ${
+          className={`min-w-[44px] min-h-[44px] h-11 md:w-11 md:h-11 rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] active:opacity-90 cursor-pointer relative flex items-center justify-center shrink-0 ${
             isChatOpen ? 'bg-white text-zinc-950 font-bold shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white'
           }`}
-          title="Trò chuyện phòng học"
+          title={isChatOpen ? 'Ẩn trò chuyện phòng học' : 'Mở trò chuyện phòng học'}
+          aria-label="Trò chuyện phòng học"
         >
           <MessageSquare size={18} />
           {hasUnreadChat && !isChatOpen && (
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-zinc-950 animate-pulse" />
           )}
-          {messagesCount > 0 && !hasUnreadChat && (
+          {messagesCount > 0 && !hasUnreadChat && !isChatOpen && (
             <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-700 text-zinc-200 text-[9px] font-mono flex items-center justify-center">
               {messagesCount > 99 ? '99+' : messagesCount}
             </span>
           )}
         </button>
+
+        {/* Nút Ghi âm phiên học (MediaRecorder cục bộ, minh bạch trạng thái cho cả phòng) */}
+        {onToggleRecord && (
+          <button
+            type="button"
+            data-testid="btn-room-record"
+            onClick={onToggleRecord}
+            className={`min-w-[44px] min-h-[44px] h-11 ${isRecording ? 'px-2.5 gap-1.5 w-auto' : 'md:w-11 md:h-11'} rounded-xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] cursor-pointer flex items-center justify-center shrink-0 ${
+              isRecording
+                ? 'bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/30 font-semibold'
+                : 'bg-white/10 hover:bg-white/20 text-white'
+            }`}
+            title={isRecording ? 'Dừng ghi âm và lưu về máy' : 'Ghi âm buổi học (lưu trực tiếp về máy)'}
+            aria-label={isRecording ? 'Dừng ghi âm' : 'Bắt đầu ghi âm'}
+          >
+            {isRecording ? (
+              <>
+                <Square size={13} className="fill-rose-400 text-rose-400 shrink-0" />
+                {recordingDurationLabel && (
+                  <span className="font-mono text-[11px] tabular-nums">{recordingDurationLabel}</span>
+                )}
+              </>
+            ) : (
+              <Disc size={18} />
+            )}
+          </button>
+        )}
 
         {/* AI Study Companion Trigger */}
         <button

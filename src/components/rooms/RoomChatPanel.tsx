@@ -48,7 +48,7 @@ export const RoomChatPanel: React.FC<RoomChatPanelProps> = ({
     <aside
       data-testid="mobile-chat-bottom-sheet"
       className={`w-full md:w-80 lg:w-96 border-l border-zinc-800 bg-zinc-950 flex-col fixed md:relative right-0 top-0 bottom-0 z-50 md:z-20 h-full overflow-hidden shadow-2xl transition-all duration-300 shrink-0 ${
-        isChatOpen ? 'flex' : 'hidden md:flex'
+        isChatOpen ? 'flex' : 'hidden'
       }`}
       style={{
         paddingTop: 'max(0px, env(safe-area-inset-top, 0px))',
