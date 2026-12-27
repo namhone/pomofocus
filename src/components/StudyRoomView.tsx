@@ -3431,8 +3431,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   title="Sao chép mã phòng"
                 >
                   {copiedCode ? <Check size={12} className="text-zinc-300 shrink-0" /> : <Copy size={12} className="shrink-0" />}
-                  <span className="hidden xl:inline">{copiedCode ? 'Đã sao chép mã' : 'Sao chép mã'}</span>
-                  <span className="xl:hidden">{copiedCode ? 'Đã chép' : 'Mã'}</span>
+                  <span className="hidden 2xl:inline">{copiedCode ? 'Đã sao chép mã' : 'Sao chép mã'}</span>
+                  <span className="2xl:hidden">{copiedCode ? 'Đã chép' : 'Mã'}</span>
                 </button>
               </div>
             </div>
@@ -3675,7 +3675,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                         overallConnHealth === 'connected' ? 'bg-emerald-400' : 'bg-zinc-400 animate-pulse'
                       }`}
                     />
-                    <span>{overallConnHealth === 'connected' ? <span className="hidden xl:inline">Ổn định</span> : <span className="hidden xl:inline">Đang nối…</span>}</span>
+                    <span>{overallConnHealth === 'connected' ? <span className="hidden 2xl:inline">Ổn định</span> : <span className="hidden 2xl:inline">Đang nối…</span>}</span>
                   </span>
                 )
               )}
