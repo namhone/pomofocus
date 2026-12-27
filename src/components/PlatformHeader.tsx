@@ -32,8 +32,6 @@ import {
   CheckCircle2,
   Menu,
   Download,
-  Gem,
-  Lock,
   Pin
 } from 'lucide-react';
 
@@ -756,34 +754,13 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
         aria-modal="true"
         aria-hidden={!isMobileMenuOpen}
         aria-label="Menu điều hướng"
-        className={`xl:hidden fixed top-16 right-3 sm:right-6 w-64 max-h-[calc(100dvh-76px)] overflow-y-auto z-[60] bg-zinc-950/92 backdrop-blur-2xl border border-white/[0.12] rounded-2xl shadow-2xl p-2 flex flex-col gap-1 transition-all duration-200 ease-out origin-top select-none ${
+        className={`xl:hidden fixed top-16 right-3 sm:right-6 w-56 max-h-[calc(100dvh-76px)] overflow-y-auto z-[60] bg-zinc-950/92 backdrop-blur-2xl border border-white/[0.12] rounded-xl shadow-2xl p-1.5 flex flex-col gap-0.5 transition-all duration-200 ease-out origin-top select-none ${
           isMobileMenuOpen
             ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 scale-95 -translate-y-2 pointer-events-none invisible'
         }`}
       >
-        {/* Danh sách các trang Web Mobile Portal */}
-        <nav className="flex flex-col space-y-0.5">
-          <button
-            type="button"
-            data-testid="mobile-drawer-link-home"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              handleNavigate('/');
-            }}
-            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
-              currentPath === '/'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <Home size={16} className={currentPath === '/' ? 'text-white' : 'text-zinc-400'} />
-              <span>Trang chủ</span>
-            </div>
-            {currentPath === '/' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
-
+        <nav className="flex flex-col gap-0.5">
           <button
             type="button"
             data-testid="mobile-drawer-link-app"
@@ -791,17 +768,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate(isMobileViewport ? '/app?desktop=1' : '/app');
             }}
-            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
               currentPath === '/app'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
+                ? 'bg-white/[0.10] text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <Layout size={16} className={currentPath === '/app' ? 'text-white' : 'text-zinc-400'} />
+            <span className="flex items-center gap-2.5">
+              <Layout size={15} className={currentPath === '/app' ? 'text-white' : 'text-zinc-400'} />
               <span>{isMobileViewport ? 'Mở bản Web đầy đủ' : 'Workspace'}</span>
-            </div>
-            {currentPath === '/app' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </span>
           </button>
 
           <button
@@ -811,17 +787,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/rooms');
             }}
-            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
               currentPath.startsWith('/rooms')
-                ? 'bg-white/10 text-white font-semibold'
+                ? 'bg-white/[0.10] text-white font-semibold'
                 : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2.5">
               <Users size={15} className={currentPath.startsWith('/rooms') ? 'text-white' : 'text-zinc-400'} />
               <span>Phòng học (Meet)</span>
-            </div>
-            {currentPath.startsWith('/rooms') && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </span>
           </button>
 
           <button
@@ -831,17 +806,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/calendar');
             }}
-            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
               currentPath === '/calendar'
-                ? 'bg-white/10 text-white font-semibold'
+                ? 'bg-white/[0.10] text-white font-semibold'
                 : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2.5">
               <Calendar size={15} className={currentPath === '/calendar' ? 'text-white' : 'text-zinc-400'} />
               <span>Lịch</span>
-            </div>
-            {currentPath === '/calendar' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </span>
           </button>
 
           <button
@@ -851,100 +825,19 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/stats');
             }}
-            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
               currentPath === '/stats'
-                ? 'bg-white/10 text-white font-semibold'
+                ? 'bg-white/[0.10] text-white font-semibold'
                 : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2.5">
               <BarChart3 size={15} className={currentPath === '/stats' ? 'text-white' : 'text-zinc-400'} />
               <span>Thống kê</span>
-            </div>
-            {currentPath === '/stats' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </span>
           </button>
 
-          <button
-            type="button"
-            data-testid="mobile-drawer-link-help"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              handleNavigate('/help');
-            }}
-            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
-              currentPath === '/help'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <HelpCircle size={15} className={currentPath === '/help' ? 'text-white' : 'text-zinc-400'} />
-              <span>Trợ giúp</span>
-            </div>
-            {currentPath === '/help' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
-
-          <button
-            type="button"
-            data-testid="mobile-drawer-link-contact"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              handleNavigate('/contact');
-            }}
-            className={`w-full min-h-[44px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-sm md:text-xs font-medium transition cursor-pointer text-left ${
-              currentPath === '/contact'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <Mail size={15} className={currentPath === '/contact' ? 'text-white' : 'text-zinc-400'} />
-              <span>Liên hệ</span>
-            </div>
-            {currentPath === '/contact' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
-
-          {canAccessAdmin && (
-            <button
-              type="button"
-              data-testid="mobile-drawer-link-admin"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                handleNavigate('/admin');
-              }}
-              className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
-                currentPath === '/admin'
-                  ? 'bg-white/10 text-white font-semibold'
-                  : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Shield size={16} className={currentPath === '/admin' ? 'text-white' : 'text-[#60A5FA]'} />
-                <span>Quản trị hệ thống</span>
-              </div>
-              {currentPath === '/admin' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-            </button>
-          )}
-
-          <button
-            type="button"
-            data-testid="mobile-drawer-link-profile"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              handleNavigate('/profile');
-            }}
-            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
-              currentPath === '/profile'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <User size={16} className={currentPath === '/profile' ? 'text-white' : 'text-zinc-400'} />
-              <span>Tài khoản</span>
-            </div>
-            {currentPath === '/profile' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
+          <div className="border-t border-white/[0.08] my-1" />
 
           <button
             type="button"
@@ -953,37 +846,16 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/billing');
             }}
-            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
               currentPath === '/billing'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
+                ? 'bg-white/[0.10] text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <Gem size={16} className={currentPath === '/billing' ? 'text-white' : 'text-zinc-400'} />
-              <span>Gói &amp; Credits</span>
-            </div>
-            {currentPath === '/billing' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-          </button>
-
-          <button
-            type="button"
-            data-testid="mobile-drawer-link-security"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              handleNavigate('/account/security');
-            }}
-            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
-              currentPath === '/account/security' || currentPath === '/security'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <Lock size={16} className={currentPath === '/account/security' || currentPath === '/security' ? 'text-white' : 'text-zinc-400'} />
-              <span>Bảo mật</span>
-            </div>
-            {(currentPath === '/account/security' || currentPath === '/security') && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            <span className="flex items-center gap-2.5">
+              <CreditCard size={15} className={currentPath === '/billing' ? 'text-white' : 'text-zinc-400'} />
+              <span>Bảng giá</span>
+            </span>
           </button>
 
           <button
@@ -993,67 +865,84 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
               setIsMobileMenuOpen(false);
               handleNavigate('/download');
             }}
-            className={`w-full min-h-[44px] flex items-center justify-between py-2.5 px-3 rounded-xl text-sm font-medium transition cursor-pointer text-left ${
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
               isDownloadPage
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-zinc-100 hover:text-white hover:bg-white/[0.06]'
+                ? 'bg-white/[0.10] text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <Download size={16} className={isDownloadPage ? 'text-white' : 'text-zinc-400'} />
-              <span>Tải APK</span>
-            </div>
-            {isDownloadPage && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            <span className="flex items-center gap-2.5">
+              <Download size={15} className={isDownloadPage ? 'text-white' : 'text-zinc-400'} />
+              <span>Tải app</span>
+            </span>
           </button>
-        </nav>
 
-        {/* Chân menu: Nút Đăng Nhập / Đăng Ký hoặc Thẻ profile + Đăng xuất */}
-        {isAuthenticated && user ? (
-          <div className="pt-2 mt-1 border-t border-zinc-800/80 space-y-1.5">
-            <div className="p-2 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <UserAvatar
-                  user={user}
-                  size="sm"
-                  ring="ring-1 ring-zinc-700"
-                  alt={user.displayName}
-                  testId="drawer-user-avatar"
-                />
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-white truncate"><UiLabel text={user.displayName} /></div>
-                  <div className="text-[9px] text-zinc-400 font-mono truncate">{user.email}</div>
-                </div>
-              </div>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[8px] font-semibold border shrink-0 ${
-                  badgeInfo.tier === 'debug'
-                    ? 'bg-amber-500/15 text-amber-200 border-amber-400/40 font-mono'
-                    : isLifetimeAccount
-                    ? 'bg-zinc-950 text-zinc-300 border-zinc-400/40'
-                    : isProAccount
-                    ? 'bg-zinc-950 text-zinc-300 border-zinc-500/30'
-                    : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-help"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/help');
+            }}
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
+              currentPath === '/help'
+                ? 'bg-white/[0.10] text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <HelpCircle size={15} className={currentPath === '/help' ? 'text-white' : 'text-zinc-400'} />
+              <span>Trợ giúp</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-drawer-link-contact"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNavigate('/contact');
+            }}
+            className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
+              currentPath === '/contact'
+                ? 'bg-white/[0.10] text-white font-semibold'
+                : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Mail size={15} className={currentPath === '/contact' ? 'text-white' : 'text-zinc-400'} />
+              <span>Liên hệ</span>
+            </span>
+          </button>
+
+          {canAccessAdmin && (
+            <>
+              <div className="border-t border-white/[0.08] my-1" />
+              <button
+                type="button"
+                data-testid="mobile-drawer-link-admin"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  handleNavigate('/admin');
+                }}
+                className={`w-full min-h-[40px] md:min-h-0 md:h-9 flex items-center justify-between px-3 rounded-lg text-xs font-medium transition cursor-pointer text-left ${
+                  currentPath === '/admin'
+                    ? 'bg-white/[0.10] text-white font-semibold'
+                    : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
-                {effectiveBadge}
-              </span>
-            </div>
+                <span className="flex items-center gap-2.5">
+                  <Shield size={15} className={currentPath === '/admin' ? 'text-white' : 'text-[#60A5FA]'} />
+                  <span>Quản trị hệ thống</span>
+                </span>
+              </button>
+            </>
+          )}
+        </nav>
 
-            <button
-              type="button"
-              data-testid="drawer-logout-btn"
-              onClick={() => {
-                setIsMobileMenuOpen(false);
-                setIsLogoutModalOpen(true);
-              }}
-              className="w-full min-h-[44px] h-11 flex items-center justify-center gap-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-medium transition cursor-pointer active:scale-98"
-            >
-              <LogOut size={13} />
-              <span>Đăng xuất</span>
-            </button>
-          </div>
-        ) : (
-          <div className="pt-2 mt-1 border-t border-zinc-800/80">
+        {/* Khách chưa đăng nhập hiển thị nút Đăng nhập gọn ở đáy drawer */}
+        {!isAuthenticated && (
+          <div className="pt-1.5 mt-1 border-t border-white/[0.08]">
             <button
               type="button"
               id="mobile-menu-login-btn"
@@ -1062,9 +951,9 @@ export const PlatformHeader: React.FC<PlatformHeaderProps> = ({ isDownloadPage: 
                 setIsMobileMenuOpen(false);
                 handleNavigate('/login');
               }}
-              className="w-full min-h-[44px] h-11 flex items-center justify-center gap-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-900 font-semibold text-sm transition active:scale-98 shadow-md cursor-pointer"
+              className="w-full h-9 flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition active:scale-[0.98] cursor-pointer"
             >
-              <User size={15} className="shrink-0" />
+              <User size={14} className="shrink-0" />
               <span>Đăng nhập / đăng ký</span>
             </button>
           </div>
