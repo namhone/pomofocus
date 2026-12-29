@@ -359,6 +359,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   const screenStreamRef = useRef<MediaStream | null>(null);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
   const mediaRequestRef = useRef(0);
+  const hasInitializedMediaRef = useRef(false);
   const roomMountedRef = useRef(false);
   const attachPreJoinVideo = useCallback((node: HTMLVideoElement | null) => {
     if (preJoinVideoRef.current && preJoinVideoRef.current !== node) preJoinVideoRef.current.srcObject = null;
@@ -2686,6 +2687,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           ? 'Bạn đã tắt quyền Micro/Camera. Bạn vẫn có thể xem và nghe bạn học bình thường.'
           : 'Chưa cấp quyền truy cập thiết bị hoặc trình duyệt không tìm thấy camera.'
       );
+    } finally {
+      if (request === mediaRequestRef.current) {
+        hasInitializedMediaRef.current = true;
+      }
     }
   }, [selectedAudioDevice, selectedVideoDevice, videoQuality, echoCancellation, noiseSuppression]);
 
@@ -2697,7 +2702,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       liveAudioTracks.forEach((t) => { t.enabled = micEnabled; });
       return;
     }
-    if (!micEnabled || !navigator.mediaDevices?.getUserMedia) return;
+    if (!hasInitializedMediaRef.current || !micEnabled || !navigator.mediaDevices?.getUserMedia) return;
     let cancelled = false;
     navigator.mediaDevices.getUserMedia({
       audio: {
@@ -2745,7 +2750,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       }
       return;
     }
-    if (!cameraEnabled || !navigator.mediaDevices?.getUserMedia) return;
+    if (!hasInitializedMediaRef.current || !cameraEnabled || !navigator.mediaDevices?.getUserMedia) return;
     let cancelled = false;
     const profile = VIDEO_QUALITY_PROFILES[videoQuality] || VIDEO_QUALITY_PROFILES.standard;
     navigator.mediaDevices.getUserMedia({
@@ -2787,33 +2792,31 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     return () => { cancelled = true; };
   }, [cameraEnabled, selectedVideoDevice, videoQuality]);
 
-  // Load device list
+  // Load device list once on mount + on hardware devicechange (không tự ép deviceId để tránh gọi getUserMedia 6 lần lúc mở phòng!)
   useEffect(() => {
-    if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === 'function') {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+    const loadDevices = () => {
       try {
         const promise = navigator.mediaDevices.enumerateDevices();
         if (promise && typeof promise.then === 'function') {
           promise
             .then((devices) => {
               if (!Array.isArray(devices)) return;
-              const audioInputs = devices.filter((d) => d.kind === 'audioinput');
-              const videoInputs = devices.filter((d) => d.kind === 'videoinput');
-              setAudioDevices(audioInputs);
-              setVideoDevices(videoInputs);
-              if (audioInputs[0] && !selectedAudioDevice) {
-                setSelectedAudioDevice(audioInputs[0].deviceId);
-              }
-              if (videoInputs[0] && !selectedVideoDevice) {
-                setSelectedVideoDevice(videoInputs[0].deviceId);
-              }
+              setAudioDevices(devices.filter((d) => d.kind === 'audioinput'));
+              setVideoDevices(devices.filter((d) => d.kind === 'videoinput'));
             })
             .catch(() => {});
         }
       } catch {
         // Defensive for test/node environments
       }
-    }
-  }, [selectedAudioDevice, selectedVideoDevice]);
+    };
+    loadDevices();
+    navigator.mediaDevices.addEventListener?.('devicechange', loadDevices);
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.('devicechange', loadDevices);
+    };
+  }, []);
 
   // Initialize stream on mount or change
   useEffect(() => {
