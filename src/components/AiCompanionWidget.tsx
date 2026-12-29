@@ -906,7 +906,7 @@ export const AiCompanionWidget: React.FC = () => {
         {pendingConfirmation && (
           <div
             data-testid="ai-confirmation-box"
-            className="p-3.5 rounded-2xl bg-gradient-to-r from-zinc-700/10 to-zinc-700/10 border border-zinc-500/30 text-xs shadow-lg space-y-2.5 animate-in fade-in"
+            className="p-3.5 rounded-2xl bg-gradient-to-r bg-white/[0.05] border border-zinc-500/30 text-xs shadow-lg space-y-2.5 animate-in fade-in"
           >
             <div className="flex items-start gap-2">
               <Zap size={15} className="text-zinc-300 shrink-0 mt-0.5" />

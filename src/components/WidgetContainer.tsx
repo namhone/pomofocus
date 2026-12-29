@@ -374,7 +374,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               toggleCollapseWidget(id);
             }
           }}
-          className={`pointer-events-auto w-full max-w-xl mx-auto mb-3 cursor-pointer select-none bg-zinc-950/85 backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 shadow-2xl hover:border-white/25 transition-all duration-200 flex items-center justify-between gap-3 touch-pan-y group ${className}`}
+          className={`pointer-events-auto w-full max-w-xl mx-auto mb-3 cursor-pointer select-none bg-zinc-950/[0.85] backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 shadow-2xl hover:border-white/25 transition-all duration-200 flex items-center justify-between gap-3 touch-pan-y group ${className}`}
           title={`Bấm 1-chạm hoặc bấm ↗ để mở rộng ${widget.title}`}
         >
           <CollapsedWidgetCard id={id} isMobile={true} />
@@ -529,7 +529,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
                 timerStart();
               }
             }}
-            className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/22 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer"
+            className="w-7 h-7 rounded-full bg-white/[0.12] hover:bg-white/[0.22] active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer"
             title={timerStatus === 'running' ? 'Tạm dừng' : 'Bắt đầu'}
             aria-label={timerStatus === 'running' ? 'Tạm dừng' : 'Bắt đầu'}
           >
@@ -546,7 +546,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               e.stopPropagation();
               toggleMiniPill('timer');
             }}
-            className="w-7 h-7 rounded-full bg-white/6 hover:bg-white/16 active:scale-95 flex items-center justify-center text-neutral-300 hover:text-white transition-all cursor-pointer"
+            className="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.16] active:scale-95 flex items-center justify-center text-neutral-300 hover:text-white transition-all cursor-pointer"
             title="Mở rộng cửa sổ Pomodoro"
             aria-label="Mở rộng cửa sổ Pomodoro"
           >
@@ -587,7 +587,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           minWidth: '220px',
           maxWidth: '360px',
         }}
-        className={`pointer-events-auto cursor-pointer select-none bg-zinc-950/85 backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 shadow-2xl hover:border-white/25 transition-all duration-200 flex items-center justify-between gap-3 group ${
+        className={`pointer-events-auto cursor-pointer select-none bg-zinc-950/[0.85] backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 shadow-2xl hover:border-white/25 transition-all duration-200 flex items-center justify-between gap-3 group ${
           !widget.isLocked ? 'cursor-grab active:cursor-grabbing touch-none' : ''
         } ${isDragging ? 'ring-2 ring-zinc-400/40 shadow-zinc-950/40' : ''} ${className}`}
         title={`Bấm 1-chạm hoặc bấm ↗ để mở rộng ${widget.title}`}

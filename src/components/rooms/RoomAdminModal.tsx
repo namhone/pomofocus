@@ -74,7 +74,7 @@ export const RoomAdminModal: React.FC<RoomAdminModalProps> = ({
           <div className="w-full max-w-sm rounded-2xl bg-neutral-900 border border-white/15 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-700 flex items-center justify-center text-white font-bold text-base shadow">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-tr bg-zinc-700 flex items-center justify-center text-white font-bold text-base shadow">
                   {(selectedMemberForAdmin.name || 'K').charAt(0).toUpperCase()}
                 </div>
                 <div>

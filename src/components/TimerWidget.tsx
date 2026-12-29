@@ -120,7 +120,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
               aria-label={`Bắt đầu lại chu kỳ (Hiệp 1/${settings.roundsBeforeLongBreak})`}
               className="group relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 cursor-pointer focus-visible:outline-none"
             >
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] group-hover:bg-white/[0.12] group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/40 px-2 py-0.5 min-h-[24px] text-[10.5px] leading-snug font-medium text-white/65 group-hover:text-white transition-all whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] group-hover:bg-white/[0.12] group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/40 px-2 py-0.5 min-h-[24px] text-[10.5px] leading-snug font-medium text-white/[0.65] group-hover:text-white transition-all whitespace-nowrap">
                 <StepBack size={10} />
                 <span>Về hiệp 1</span>
               </span>
@@ -139,7 +139,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
         {linkedTaskTitle && (
           <div
             data-testid="linked-task-banner"
-            className="mb-2.5 flex items-center justify-between rounded-lg bg-white/[0.06] border border-white/12 px-2.5 py-1 text-xs text-neutral-200"
+            className="mb-2.5 flex items-center justify-between rounded-lg bg-white/[0.06] border border-white/[0.12] px-2.5 py-1 text-xs text-neutral-200"
           >
             <div className="flex items-center gap-1.5 truncate">
               <Target size={13} className="text-zinc-300 shrink-0" />
@@ -388,7 +388,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
                   soundEffects.playClick();
                   requestNotificationPermission();
                 }}
-                className="text-[11px] leading-snug text-white/65 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] rounded-full cursor-pointer inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 px-2.5 py-1 transition whitespace-nowrap shrink-0"
+                className="text-[11px] leading-snug text-white/[0.65] hover:text-white bg-white/[0.06] hover:bg-white/[0.12] rounded-full cursor-pointer inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 px-2.5 py-1 transition whitespace-nowrap shrink-0"
               >
                 <Bell size={11} />
                 <span>Thông báo</span>

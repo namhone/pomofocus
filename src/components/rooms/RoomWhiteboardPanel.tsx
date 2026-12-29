@@ -129,7 +129,7 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
                   </div>
                 </div>
               )}
-              <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-lg bg-black/85 backdrop-blur-xs text-[10px] text-white border border-white/5">
+              <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-lg bg-black/[0.85] backdrop-blur-xs text-[10px] text-white border border-white/5">
                 <span className="truncate max-w-[90px] sm:max-w-[105px] font-semibold" title={`${participantName} (Bạn)`}>
                   {participantName} (Bạn)
                 </span>
@@ -177,7 +177,7 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
 
                   {stream && <RoomStreamMedia kind="audio" stream={stream} />}
 
-                  <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-lg bg-black/85 backdrop-blur-xs text-[10px] text-white border border-white/5">
+                  <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-lg bg-black/[0.85] backdrop-blur-xs text-[10px] text-white border border-white/5">
                     <span className="truncate max-w-[90px] sm:max-w-[105px] font-semibold" title={peer.name}>
                       {peer.name}
                     </span>

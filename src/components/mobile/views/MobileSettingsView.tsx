@@ -502,7 +502,7 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = ({
                 {isPreviewingChime && (
                   <span
                     data-testid="mobile-settings-preview-indicator"
-                    className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"
                     aria-hidden="true"
                   />
                 )}

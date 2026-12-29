@@ -220,7 +220,7 @@ export const WebDownloadHub: React.FC = () => {
       {/* Background Zen Glow Accents */}
       <div
         aria-hidden="true"
-        className="fixed top-0 left-1/2 -translate-x-1/2 w-[700px] h-[450px] bg-gradient-to-b from-zinc-500/12 via-zinc-500/5 to-transparent blur-[140px] pointer-events-none -z-10"
+        className="fixed top-0 left-1/2 -translate-x-1/2 w-[700px] h-[450px] bg-gradient-to-b from-zinc-500/[0.12] via-zinc-500/5 to-transparent blur-[140px] pointer-events-none -z-10"
       />
       <div
         aria-hidden="true"
@@ -266,7 +266,7 @@ export const WebDownloadHub: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start mb-6">
           {/* Left Column: Direct Action & Download Highlights */}
           <div className="lg:col-span-7 flex flex-col justify-center space-y-4">
-            <div className="rounded-3xl bg-[#101319] border border-white/12 border-t-white/20 p-4 sm:p-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)] relative overflow-hidden space-y-3.5 sm:space-y-4">
+            <div className="rounded-3xl bg-[#101319] border border-white/[0.12] border-t-white/20 p-4 sm:p-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)] relative overflow-hidden space-y-3.5 sm:space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5">
                   <PomoFocusLogo size={28} />

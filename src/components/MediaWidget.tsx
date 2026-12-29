@@ -390,7 +390,7 @@ export const MediaWidget: React.FC = () => {
       <div className="min-h-11 py-1 px-3 flex flex-wrap items-center justify-between border-t border-white/5 bg-zinc-950/95 shrink-0 gap-2">
         {/* Bên trái: Thông tin trạm / Mix / Playlist */}
         <div className="flex items-center gap-1.5 min-w-0 max-w-[38%]">
-          <span className={`w-2 h-2 rounded-full shrink-0 ${isPlaying ? 'bg-zinc-700 animate-pulse' : 'bg-zinc-500'}`} />
+          <span className={`w-2 h-2 rounded-full shrink-0 ${isPlaying ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
           <span className="text-[11px] font-medium text-zinc-200 truncate" title={videoTitle || matchedFavorite?.name || currentStation.name}>
             {videoTitle || matchedFavorite?.name || currentStation.name}
           </span>
@@ -599,7 +599,7 @@ export const MediaWidget: React.FC = () => {
                     <button
                       type="submit"
                       data-testid="btn-save-fav-playlist"
-                      className="px-2.5 py-1 rounded text-xs font-medium bg-zinc-700 hover:bg-zinc-700 text-white transition cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded text-xs font-medium bg-zinc-700 hover:bg-zinc-600 text-white transition cursor-pointer shrink-0"
                     >
                       Lưu
                     </button>

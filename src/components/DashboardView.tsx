@@ -308,10 +308,7 @@ export const DashboardView: React.FC = () => {
   const lastBar = chartData[chartData.length - 1];
   const selectedRange = `${formatDate(chartData[0]?.dateKey)} – ${formatDate(lastBar?.endDateKey ?? lastBar?.dateKey)}`;
 
-  const formatHours = (minutes: number) => {
-    const hours = (minutes / 60).toFixed(1);
-    return `${hours} giờ (${minutes} phút)`;
-  };
+  const formatHoursValue = (minutes: number) => (minutes / 60).toFixed(1);
 
   return (
     <MobileSubViewLayout
@@ -354,12 +351,15 @@ export const DashboardView: React.FC = () => {
           <div className="p-4 sm:p-5 rounded-2xl border border-zinc-800 bg-zinc-900/40 space-y-2">
             <div className="flex items-center justify-between text-zinc-400">
               <span className="text-[11px]">Tổng giờ tập trung</span>
-              <Clock size={16} className="text-rose-400 shrink-0" />
+              <Clock size={16} className="text-zinc-300 shrink-0" />
             </div>
-            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono" data-testid="metric-total-minutes">
-              {stats ? formatHours(stats.totalFocusMinutes) : '...'}
+            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono flex items-baseline gap-1 whitespace-nowrap" data-testid="metric-total-minutes">
+              <span>{stats ? formatHoursValue(stats.totalFocusMinutes) : '...'}</span>
+              {stats && <span className="text-xs font-normal text-zinc-400">giờ</span>}
             </div>
-            <div className="text-[10px] text-zinc-400">Toàn bộ lịch sử</div>
+            <div className="text-[10px] text-zinc-400">
+              {stats ? `${stats.totalFocusMinutes} phút · Toàn bộ lịch sử` : 'Toàn bộ lịch sử'}
+            </div>
           </div>
 
           <div className="p-4 sm:p-5 rounded-2xl border border-zinc-800 bg-zinc-900/40 space-y-2">
@@ -481,7 +481,7 @@ export const DashboardView: React.FC = () => {
                       className={`w-full rounded-t-md motion-safe:transition-all motion-safe:duration-500 ${
                         item.isToday
                           ? 'bg-zinc-300'
-                          : 'bg-gradient-to-t from-zinc-700 to-zinc-500 group-hover:from-zinc-700 group-hover:to-zinc-700'
+                          : 'bg-gradient-to-t from-zinc-700 to-zinc-500 group-hover:from-zinc-500 group-hover:to-zinc-300'
                       }`}
                     />
                   </div>

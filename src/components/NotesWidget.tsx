@@ -62,7 +62,7 @@ export const NotesWidget: React.FC = () => {
             <div
               data-testid="note-conflict-banner"
               role="alert"
-              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-100 flex flex-col gap-1.5"
+              className="rounded-lg border border-amber-400/[0.35] bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-100 flex flex-col gap-1.5"
             >
               <span>Tab khác vừa cập nhật cùng mục này. Chọn giữ bản nháp của bạn hoặc tải bản mới nhất:</span>
               <div className="flex items-center gap-1.5">
@@ -85,11 +85,11 @@ export const NotesWidget: React.FC = () => {
               </div>
             </div>
           )}
-          <input data-testid="input-note-title" aria-label="Tiêu đề ghi chú" value={activeNote.title} onChange={event => updateNoteTitle(activeNote.id, event.target.value)} onBlur={() => saveNow(activeNote.id)} placeholder="Tiêu đề ghi chú" className="w-full min-w-0 border-0 bg-transparent px-1 py-1 text-[16px] font-semibold tracking-tight text-[#F5F5F7] placeholder-white/35 focus-visible:outline-none" />
+          <input data-testid="input-note-title" aria-label="Tiêu đề ghi chú" value={activeNote.title} onChange={event => updateNoteTitle(activeNote.id, event.target.value)} onBlur={() => saveNow(activeNote.id)} placeholder="Tiêu đề ghi chú" className="w-full min-w-0 border-0 bg-transparent px-1 py-1 text-[16px] font-semibold tracking-tight text-[#F5F5F7] placeholder-white/[0.35] focus-visible:outline-none" />
           {activeTab === 'edit' ? (
-            <textarea data-testid="textarea-note-content" aria-label="Nội dung ghi chú" value={activeNote.contentMarkdown} onChange={event => updateNoteBody(activeNote.id, event.target.value)} onBlur={() => saveNow(activeNote.id)} placeholder="Viết ghi chú của bạn..." className={`min-h-0 w-full flex-1 resize-none border-0 px-1 py-1 text-[13.5px] leading-relaxed placeholder-white/35 focus-visible:outline-none ${tone === 0 ? 'bg-transparent text-white/85' : `${tones[tone]} rounded-xl p-3`}`} />
+            <textarea data-testid="textarea-note-content" aria-label="Nội dung ghi chú" value={activeNote.contentMarkdown} onChange={event => updateNoteBody(activeNote.id, event.target.value)} onBlur={() => saveNow(activeNote.id)} placeholder="Viết ghi chú của bạn..." className={`min-h-0 w-full flex-1 resize-none border-0 px-1 py-1 text-[13.5px] leading-relaxed placeholder-white/[0.35] focus-visible:outline-none ${tone === 0 ? 'bg-transparent text-white/[0.85]' : `${tones[tone]} rounded-xl p-3`}`} />
           ) : (
-            <div data-testid="markdown-preview-container" aria-label="Bản xem trước ghi chú" className={`min-h-0 flex-1 overflow-y-auto px-1 py-1 text-[13.5px] ${tone === 0 ? 'bg-transparent text-white/85' : `${tones[tone]} rounded-xl p-3`}`} dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderSafeMarkdown(activeNote.contentMarkdown) || '<p>Nội dung ghi chú trống...</p>') }} />
+            <div data-testid="markdown-preview-container" aria-label="Bản xem trước ghi chú" className={`min-h-0 flex-1 overflow-y-auto px-1 py-1 text-[13.5px] ${tone === 0 ? 'bg-transparent text-white/[0.85]' : `${tones[tone]} rounded-xl p-3`}`} dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderSafeMarkdown(activeNote.contentMarkdown) || '<p>Nội dung ghi chú trống...</p>') }} />
           )}
           <button type="button" data-testid="btn-save-note" onClick={() => saveNow(activeNote.id)} className="sr-only focus:not-sr-only focus:self-start focus:px-2.5 focus:py-1 focus:rounded-lg focus:bg-white focus:text-zinc-950 focus:text-xs focus:font-medium">Lưu ngay</button>
           <div className="flex shrink-0 items-center justify-between pt-1 text-[11px] text-zinc-300">

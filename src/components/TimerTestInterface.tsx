@@ -114,7 +114,7 @@ export const TimerWidget: React.FC<TimerWidgetProps> = ({
         {linkedTaskTitle && (
           <div
             data-testid="linked-task-banner"
-            className="mb-2.5 flex items-center justify-between rounded-lg bg-white/[0.06] border border-white/12 px-2.5 py-1 text-xs text-neutral-200"
+            className="mb-2.5 flex items-center justify-between rounded-lg bg-white/[0.06] border border-white/[0.12] px-2.5 py-1 text-xs text-neutral-200"
           >
             <div className="flex items-center gap-1.5 truncate">
               <Target size={13} className="text-zinc-300 shrink-0" />

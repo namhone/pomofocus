@@ -13,7 +13,7 @@ const BORDER_BY_VARIANT = {
   info: 'border-white/15',
   success: 'border-emerald-500/30',
   warning: 'border-amber-500/30',
-  error: 'border-rose-500/35'
+  error: 'border-rose-500/[0.35]'
 };
 
 export const AppToastHost: React.FC = () => {

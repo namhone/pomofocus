@@ -283,7 +283,7 @@ export const DockBar: React.FC = () => {
         className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1.32,0.36,1)] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
           isOpen
             ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
-            : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
+            : 'text-zinc-200/[0.85] hover:text-white hover:bg-white/[0.10]'
         }`}
         title={`${isOpen ? 'Ẩn' : 'Hiện'} ${label}`}
         aria-label={`${isOpen ? 'Ẩn' : 'Hiện'} ${label}`}
@@ -370,7 +370,7 @@ export const DockBar: React.FC = () => {
           className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 active:scale-[0.94] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             isFocusMode
               ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
-              : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
+              : 'text-zinc-200/[0.85] hover:text-white hover:bg-white/[0.10]'
           }`}
           title={isFocusMode ? 'Tắt Focus Mode (quay lại bố cục đầy đủ)' : 'Bật Focus Mode (tập trung Timer + Công việc)'}
           aria-label="Chế độ tập trung"
@@ -391,7 +391,7 @@ export const DockBar: React.FC = () => {
           className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium active:scale-[0.94] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] cursor-pointer ${
             isZenMode
               ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
-              : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
+              : 'text-zinc-200/[0.85] hover:text-white hover:bg-white/[0.10]'
           }`}
           title={isZenMode ? "Tắt chế độ Zen (Phím Z)" : "Bật chế độ Zen (Phím Z)"}
           aria-label="Chế độ zen (phím z)"
@@ -478,7 +478,7 @@ export const DockBar: React.FC = () => {
           className={`dock__item relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 active:scale-[0.94] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] ${
             showQuickDockMenu || settingsOpen
               ? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
-              : 'text-zinc-200/85 hover:text-white hover:bg-white/[0.10]'
+              : 'text-zinc-200/[0.85] hover:text-white hover:bg-white/[0.10]'
           }`}
           title="Cài đặt & bố cục (vị trí, mật độ, reset)"
           aria-label="Cài đặt & bố cục"
@@ -698,7 +698,7 @@ export const DockBar: React.FC = () => {
     </nav>
 
     {showResetConfirm && (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/[0.55] p-4 backdrop-blur-sm">
         <section
           role="alertdialog"
           aria-modal="true"

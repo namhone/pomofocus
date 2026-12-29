@@ -220,7 +220,7 @@ export const FloatingVideoPiP: React.FC = () => {
       {/* Top Header Bar (100% Draggable & Hover Controls) */}
       <div
         data-drag-handle="true"
-        className="absolute inset-x-0 top-0 h-8 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80 flex items-center justify-between px-2.5 z-20 pointer-events-auto"
+        className="absolute inset-x-0 top-0 h-8 bg-zinc-950/[0.85] backdrop-blur-md border-b border-zinc-800/80 flex items-center justify-between px-2.5 z-20 pointer-events-auto"
       >
         <div className="flex items-center gap-1.5 text-zinc-300 pointer-events-none">
           <GripHorizontal size={13} className="text-zinc-400 shrink-0" />

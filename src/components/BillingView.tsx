@@ -659,32 +659,34 @@ export const BillingView: React.FC = () => {
               </p>
 
               {/* Billing Cycle Switch (2 chế độ: Tháng và Năm chuẩn Stripe/Linear) */}
-              <div className="mt-4 inline-flex items-center p-1 rounded-full border border-zinc-800 bg-zinc-900 text-xs shadow-inner">
+              <div className="mt-4 inline-flex items-center p-1 rounded-full border border-zinc-800 bg-zinc-900 text-xs shadow-inner max-w-full">
                 <button
                   type="button"
                   data-testid="billing-cycle-monthly"
                   onClick={() => setCycle('monthly')}
-                  className={`px-4 py-2 rounded-full font-semibold transition cursor-pointer ${
+                  className={`px-3 sm:px-4 py-2 rounded-full font-semibold transition cursor-pointer whitespace-nowrap ${
                     cycle === 'monthly'
                       ? 'bg-zinc-800 text-white shadow-sm font-bold border border-zinc-700/60'
                       : 'text-zinc-400 hover:text-white border border-transparent'
                   }`}
                 >
-                  Thanh toán theo tháng
+                  <span className="hidden sm:inline">Thanh toán theo tháng</span>
+                  <span className="sm:hidden">Theo tháng</span>
                 </button>
                 <button
                   type="button"
                   data-testid="billing-cycle-yearly"
                   onClick={() => setCycle('yearly')}
-                  className={`px-4 py-2 rounded-full font-semibold transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 sm:px-4 py-2 rounded-full font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                     cycle === 'yearly' || cycle === 'lifetime'
                       ? 'bg-zinc-800 text-white shadow-sm font-bold border border-zinc-700/60'
                       : 'text-zinc-400 hover:text-white border border-transparent'
                   }`}
                 >
-                  <span>Thanh toán theo năm</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-zinc-700/20 text-zinc-300 font-bold">
-                    Tiết kiệm 34%
+                  <span className="hidden sm:inline">Thanh toán theo năm</span>
+                  <span className="sm:hidden">Theo năm</span>
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] bg-white/[0.08] text-zinc-200 font-bold">
+                    -34%
                   </span>
                 </button>
               </div>
@@ -770,7 +772,7 @@ export const BillingView: React.FC = () => {
               {/* THẺ 2: GÓI PRO (TÂM ĐIỂM - CHUYỂN ĐỔI THEO TOGGLE) */}
               <div className="relative rounded-2xl border-2 border-zinc-500/70 bg-gradient-to-b from-zinc-950/40 via-zinc-900/90 to-zinc-950 p-6 flex flex-col justify-between shadow-2xl shadow-zinc-500/10 ring-1 ring-zinc-500/30 scale-100 lg:scale-[1.02] z-10 transition-all">
                 {/* Nhãn nổi bật */}
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-0.5 rounded-full bg-gradient-to-r from-zinc-700 to-zinc-700 text-white text-[10px] font-extrabold shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-zinc-800 border border-white/15 text-white text-[10px] font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap">
                   <Flame size={12} className="fill-white" />
                   <span>Gói phổ biến nhất</span>
                 </div>
@@ -817,7 +819,7 @@ export const BillingView: React.FC = () => {
                             : `Đã áp dụng mã ${appliedDiscount.code}: ${Math.round(468000 * (100 - appliedDiscount.percent) / 100).toLocaleString('vi-VN')} VNĐ / năm`)
                         : (cycle === 'monthly'
                             ? '59.000đ / tháng • Hủy bất kỳ lúc nào'
-                            : '39.000đ / tháng (Tiết kiệm 34%)')}
+                            : 'Thanh toán 468.000đ / năm • Tiết kiệm 34%')}
                     </p>
                   </div>
 
@@ -904,7 +906,7 @@ export const BillingView: React.FC = () => {
                   type="button"
                   data-testid="billing-cycle-lifetime"
                   onClick={() => setCycle('lifetime')}
-                  className="absolute -top-5 left-1/2 -translate-x-1/2 min-h-[44px] px-4 py-1.5 rounded-full bg-[#1D2B44] border border-[#60A5FA] text-[#93C5FD] text-[10px] font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer hover:bg-[#29303D] active:scale-95 transition"
+                  className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-[#1D2B44] border border-[#60A5FA]/80 text-[#93C5FD] text-[10px] font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap cursor-pointer hover:bg-[#29303D] active:scale-95 transition"
                 >
                   <Crown size={12} className="text-[#60A5FA]" />
                   <span>Founder VIP độc quyền</span>
@@ -937,7 +939,7 @@ export const BillingView: React.FC = () => {
                           -{appliedDiscount.percent}%
                         </span>
                       )}
-                      <span className="text-xs text-zinc-300/90 font-mono">/ một lần duy nhất</span>
+                      <span className="text-xs text-zinc-300/90 font-mono whitespace-nowrap">/ trọn đời</span>
                     </div>
                     <p className="text-[11px] text-zinc-300/80 mt-1 font-mono leading-tight">
                       {appliedDiscount
@@ -1150,7 +1152,7 @@ export const BillingView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleSelectPlanAndCheckout('yearly')}
-                              className="px-2.5 py-1.5 rounded-full bg-zinc-700 hover:bg-zinc-700 text-[11px] text-white font-bold transition cursor-pointer shadow-xs"
+                              className="px-2.5 py-1.5 rounded-full bg-[#60A5FA] hover:bg-[#93C5FD] text-[11px] text-[#0B1120] font-bold transition cursor-pointer shadow-xs"
                             >
                               Gói năm (-34%)
                             </button>
@@ -1319,7 +1321,7 @@ export const BillingView: React.FC = () => {
                 <button
                   type="submit"
                   data-testid="btn-redeem-coupon-universal"
-                  className="px-5 py-2 rounded-full bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer shrink-0"
+                  className="px-5 py-2 rounded-full bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs transition cursor-pointer shrink-0"
                 >
                   Áp dụng
                 </button>

@@ -487,7 +487,7 @@ export const SettingsView: React.FC = () => {
                 type="button"
                 data-testid="btn-revoke-consent"
                 onClick={handleRevokeConsent}
-                className="h-9 min-w-[140px] px-3.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="h-9 min-w-[140px] px-3.5 rounded-lg border border-rose-500/[0.35] bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <RotateCcw size={13} />
                 <span>Rút lại sự đồng ý</span>

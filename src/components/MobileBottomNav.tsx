@@ -553,7 +553,7 @@ export const MobileBottomNav: React.FC = () => {
         onOpenQuickSettings={() => setShowQuickSettings(true)}
       />
       {showResetConfirm && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/[0.55] p-4 backdrop-blur-sm">
           <section
             role="alertdialog"
             aria-modal="true"

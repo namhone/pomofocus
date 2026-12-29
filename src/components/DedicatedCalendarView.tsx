@@ -297,10 +297,10 @@ export const DedicatedCalendarView: React.FC = () => {
                   return (
                     <div
                       key={dateStr}
-                      className={`p-3 text-center ${isToday ? 'bg-zinc-700/10 text-zinc-300 font-bold' : ''}`}
+                      className={`p-3 text-center ${isToday ? 'bg-[#60A5FA]/[0.08] text-white font-bold border-b-2 border-[#60A5FA]' : ''}`}
                     >
-                      <div className="text-[11px] text-neutral-400">{dayNames[i]}</div>
-                      <div className={`text-sm mt-0.5 ${isToday ? 'text-zinc-300 font-extrabold' : 'text-white'}`}>
+                      <div className={`text-[11px] ${isToday ? 'text-[#93C5FD]' : 'text-neutral-400'}`}>{dayNames[i]}</div>
+                      <div className={`text-sm mt-0.5 ${isToday ? 'text-white font-extrabold' : 'text-white'}`}>
                         {d.getDate()}/{d.getMonth() + 1}
                       </div>
                     </div>

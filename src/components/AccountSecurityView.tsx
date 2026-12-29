@@ -769,7 +769,7 @@ export const AccountSecurityView: React.FC = () => {
                     type="submit"
                     disabled={isChangingPass}
                     data-testid="btn-submit-change-password-otp"
-                    className="px-5 py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer shadow-sm active:scale-98 disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-xs transition cursor-pointer shadow-sm active:scale-98 disabled:opacity-50"
                   >
                     {isChangingPass ? 'Đang cập nhật...' : 'Xác Nhận & Đổi Mật Khẩu'}
                   </button>

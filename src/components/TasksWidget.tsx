@@ -232,7 +232,7 @@ export const TasksWidget: React.FC = () => {
       {showConfirmClearCompleted && (
         <div
           data-testid="confirm-clear-completed-dialog"
-          className="p-2.5 rounded-xl bg-[#171A21] border border-white/12 mb-2 flex items-center justify-between gap-2 shadow-lg"
+          className="p-2.5 rounded-xl bg-[#171A21] border border-white/[0.12] mb-2 flex items-center justify-between gap-2 shadow-lg"
         >
           <span className="text-xs text-neutral-200">Xóa tất cả {completedTasksCount} việc đã xong?</span>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -259,7 +259,7 @@ export const TasksWidget: React.FC = () => {
       {showUndoSnackbar && (
         <div
           data-testid="tasks-undo-snackbar"
-          className="fixed bottom-4 right-4 z-50 p-2.5 px-3.5 rounded-xl bg-[#171A21] border border-white/12 shadow-2xl flex items-center gap-3 text-xs text-white"
+          className="fixed bottom-4 right-4 z-50 p-2.5 px-3.5 rounded-xl bg-[#171A21] border border-white/[0.12] shadow-2xl flex items-center gap-3 text-xs text-white"
         >
           <span>Đã dọn {lastClearedTasks.length} việc hoàn thành</span>
           <button
@@ -321,7 +321,7 @@ export const TasksWidget: React.FC = () => {
             data-testid="filter-status-all"
             onClick={() => setStatusFilter('all')}
             className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition cursor-pointer h-7 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
-              statusFilter === 'all' ? 'bg-white/[0.16] text-white font-semibold shadow-sm' : 'text-white/55 hover:text-white'
+              statusFilter === 'all' ? 'bg-white/[0.16] text-white font-semibold shadow-sm' : 'text-white/[0.55] hover:text-white'
             }`}
           >
             Tất cả
@@ -331,7 +331,7 @@ export const TasksWidget: React.FC = () => {
             data-testid="filter-status-todo"
             onClick={() => setStatusFilter('todo')}
             className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition cursor-pointer h-7 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
-              statusFilter === 'todo' ? 'bg-white/[0.16] text-white font-semibold shadow-sm' : 'text-white/55 hover:text-white'
+              statusFilter === 'todo' ? 'bg-white/[0.16] text-white font-semibold shadow-sm' : 'text-white/[0.55] hover:text-white'
             }`}
           >
             Cần làm
@@ -341,7 +341,7 @@ export const TasksWidget: React.FC = () => {
             data-testid="filter-status-completed"
             onClick={() => setStatusFilter('completed')}
             className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition cursor-pointer h-7 flex items-center justify-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
-              statusFilter === 'completed' ? 'bg-white/[0.16] text-white font-semibold shadow-sm' : 'text-white/55 hover:text-white'
+              statusFilter === 'completed' ? 'bg-white/[0.16] text-white font-semibold shadow-sm' : 'text-white/[0.55] hover:text-white'
             }`}
           >
             Đã xong
@@ -379,7 +379,7 @@ export const TasksWidget: React.FC = () => {
                   className={`px-2 py-1 rounded-full text-[9px] normal-case font-semibold transition cursor-pointer active:scale-95 flex items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 shrink-0 ${
                     priority === p
                       ? 'bg-white/[0.20] text-white'
-                      : 'bg-white/[0.06] text-white/55 hover:text-white hover:bg-white/[0.11]'
+                      : 'bg-white/[0.06] text-white/[0.55] hover:text-white hover:bg-white/[0.11]'
                   }`}
                 >
                   {p}
@@ -481,7 +481,7 @@ export const TasksWidget: React.FC = () => {
                       className={`w-4 h-4 rounded-full border transition-all flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-[#60A5FA] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#09090b] ${
                         isCompleted
                           ? 'bg-zinc-200 border-zinc-200 shadow-[0_0_8px_rgba(255,255,255,0.5)] animate-jade-burst'
-                          : 'border-white/35 bg-white/[0.04] hover:border-zinc-400 hover:bg-white/[0.08]'
+                          : 'border-white/[0.35] bg-white/[0.04] hover:border-zinc-400 hover:bg-white/[0.08]'
                       }`}
                     >
                       {isCompleted && (
@@ -600,7 +600,7 @@ export const TasksWidget: React.FC = () => {
                         isCompleted
                           ? 'opacity-30 cursor-not-allowed bg-white/5 text-zinc-400 border border-white/5'
                           : isLinked
-                          ? 'bg-rose-500/20 text-rose-200 border border-rose-500/35 shadow-xs cursor-pointer'
+                          ? 'bg-rose-500/20 text-rose-200 border border-rose-500/[0.35] shadow-xs cursor-pointer'
                           : 'bg-white/8 hover:bg-white/15 text-neutral-300 hover:text-white border border-white/5 cursor-pointer'
                       }`}
                       title={isCompleted ? 'Không thể gắn việc đã xong' : isLinked ? 'Đang gắn đồng hồ' : 'Gắn với đồng hồ Pomodoro'}

@@ -261,7 +261,7 @@ export const MobileAuthBottomSheet: React.FC<MobileAuthBottomSheetProps> = ({
       <div
         data-testid="mobile-auth-sheet-backdrop"
         onClick={onClose}
-        className="fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 z-[60] bg-black/[0.65] backdrop-blur-sm transition-opacity"
         aria-hidden="true"
       />
 

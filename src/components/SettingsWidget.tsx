@@ -448,7 +448,7 @@ export const SettingsWidget: React.FC = () => {
             type="button"
             data-testid="btn-tile-windows"
             onClick={() => tileWidgets()}
-            className="flex min-h-[36px] items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/6 hover:bg-white/12 text-neutral-200 text-xs transition-all cursor-pointer border border-white/5"
+            className="flex min-h-[36px] items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 text-xs transition-all cursor-pointer border border-white/5"
             title="Tự động xếp các cửa sổ mở song song (alt+t)"
           >
             <Grid size={13} className="text-zinc-300" />
@@ -458,7 +458,7 @@ export const SettingsWidget: React.FC = () => {
             type="button"
             data-testid="btn-cascade-windows"
             onClick={() => cascadeWidgets()}
-            className="flex min-h-[36px] items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/6 hover:bg-white/12 text-neutral-200 text-xs transition-all cursor-pointer border border-white/5"
+            className="flex min-h-[36px] items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 text-xs transition-all cursor-pointer border border-white/5"
             title="Xếp so le các cửa sổ đang mở (alt+c)"
           >
             <Layers size={13} className="text-zinc-300" />

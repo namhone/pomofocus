@@ -1424,6 +1424,22 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
   const handleAdminActionReceived = useCallback((data: any) => {
     if (!data) return;
+    // Xác minh người gửi là Host / Master Admin hợp lệ (chặn khách thường giả mạo gói Broadcast kick/mute/tặng PRO!)
+    const issuerPeer = data.issuerPeerId ? presenceUsersRef.current[data.issuerPeerId] : null;
+    const isIssuerMaster = Boolean(
+      data.issuerEmail && (isMasterAdmin(data.issuerEmail) || isOwnerEmail(data.issuerEmail) || isLadyBoss(data.issuerEmail))
+    );
+    const isIssuerHost = Boolean(
+      (data.issuerId && roomRef.current?.hostUserId && data.issuerId === roomRef.current.hostUserId) ||
+      (data.issuerId && roomRef.current?.owner_id && data.issuerId === roomRef.current.owner_id) ||
+      (data.issuerEmail && roomRef.current?.hostEmail && data.issuerEmail.toLowerCase() === roomRef.current.hostEmail.toLowerCase()) ||
+      (issuerPeer && issuerPeer.role === 'host')
+    );
+    if (!isIssuerMaster && !isIssuerHost) {
+      console.warn('[StudyRoom Security] Bỏ qua lệnh room-admin-action không có quyền hợp lệ:', data.action);
+      return;
+    }
+
     const isTargetMe =
       data.targetId === 'all' ||
       data.targetId === participantId ||
@@ -1480,6 +1496,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       showAppToast('Bạn đã bị mời ra khỏi phòng học bởi Quản trị viên.', 'warning', 5000);
       router.navigate('/rooms');
     } else if (data.action === 'GIVEAWAY_PRO') {
+      if (!isIssuerMaster) {
+        console.warn('[StudyRoom Security] Từ chối GIVEAWAY_PRO không đến từ Master Admin.');
+        return;
+      }
       const months = data.durationMonths || 1;
       authService.upgradeToPro(months);
       setAdminNotice(`🎉 Bạn vừa được Chủ phòng tặng gói PRO ${months === 999 ? 'Trọn Đời' : months + ' Tháng'}!`);
@@ -1495,7 +1515,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       action: 'GIVEAWAY_PRO',
       targetId: target.id,
       targetUserId: target.userId,
-      durationMonths
+      durationMonths,
+      issuerId: user?.id,
+      issuerPeerId: participantId,
+      issuerEmail: user?.email
     };
     if (channelRef.current) {
       channelRef.current.send({
@@ -1562,7 +1585,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     const eventPayload = {
       action: 'FORCE_MUTE',
       targetId: target.id,
-      targetUserId: target.userId
+      targetUserId: target.userId,
+      issuerId: user?.id,
+      issuerPeerId: participantId,
+      issuerEmail: user?.email
     };
     if (channelRef.current) {
       channelRef.current.send({
@@ -1587,7 +1613,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     const eventPayload = {
       action: 'KICK',
       targetId: target.id,
-      targetUserId: target.userId
+      targetUserId: target.userId,
+      issuerId: user?.id,
+      issuerPeerId: participantId,
+      issuerEmail: user?.email
     };
     if (channelRef.current) {
       channelRef.current.send({
@@ -2314,10 +2343,15 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       }
     });
 
-    // Lắng nghe sự kiện vòng đời phòng học (Host đóng phòng hoặc xóa vĩnh viễn)
+    // Lắng nghe sự kiện vòng đời phòng học (Host đóng phòng hoặc xóa vĩnh viễn) — xác minh hostUserId hợp lệ!
     channel.on('broadcast', { event: 'room-lifecycle-action' }, async (payload: any) => {
       const data = payload?.payload || payload;
       if (data?.action === 'ROOM_CLOSED' || data?.action === 'ROOM_DELETED') {
+        const expectedHost = roomRef.current?.hostUserId;
+        if (expectedHost && data.hostUserId && data.hostUserId !== expectedHost) {
+          console.warn('[StudyRoom Security] Bỏ qua room-lifecycle-action sai hostUserId.');
+          return;
+        }
         await studyRoomService.teardownRoomSession({
           stream: localStreamRef.current,
           screenStream: screenStreamRef.current,
@@ -3344,7 +3378,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               <button
                 type="button"
                 onClick={() => router.navigate('/login')}
-                className="w-full py-2.5 rounded-full bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-full bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-xs transition cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
               >
                 <span>Đăng nhập tài khoản</span>
               </button>
@@ -3468,7 +3502,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
       {/* Heart Rain Notification Banner */}
       {heartRainSender && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-gradient-to-r from-zinc-700/95 via-rose-500/95 to-zinc-700/95 text-white font-bold text-xs sm:text-sm shadow-2xl flex items-center gap-2 border border-zinc-300/40 animate-bounce backdrop-blur-md">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-gradient-to-r from-rose-600/95 via-pink-500/95 to-rose-600/95 text-white font-bold text-xs sm:text-sm shadow-2xl flex items-center gap-2 border border-zinc-300/40 animate-bounce backdrop-blur-md">
           <Heart size={16} className="text-white fill-white animate-pulse" />
           <span>{heartRainSender} vừa thả cơn mưa tim ngập tràn yêu thương!</span>
           <Sparkles size={16} className="text-zinc-200" />
@@ -3511,7 +3545,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             <AlertTriangle size={18} className="text-amber-300 shrink-0" />
             <span className="font-semibold truncate">
               Phòng học Free sẽ đóng sau{' '}
-              <span className="font-mono font-bold tabular-nums bg-black/35 px-2 py-0.5 rounded text-amber-200">
+              <span className="font-mono font-bold tabular-nums bg-black/[0.35] px-2 py-0.5 rounded text-amber-200">
                 {formatCountdown(remainingFreeSeconds)}
               </span>
               . Nâng cấp PRO để học không giới hạn!
@@ -3544,7 +3578,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       {isDebugMode && (
         <div
           data-testid="meet-debug-panel"
-          className="fixed bottom-20 left-3 sm:bottom-auto sm:top-16 z-40 max-w-xs rounded-xl bg-black/85 border border-white/15 p-3 text-[10px] font-mono text-zinc-200 shadow-xl backdrop-blur-md space-y-1"
+          className="fixed bottom-20 left-3 sm:bottom-auto sm:top-16 z-40 max-w-xs rounded-xl bg-black/[0.85] border border-white/15 p-3 text-[10px] font-mono text-zinc-200 shadow-xl backdrop-blur-md space-y-1"
         >
           <div className="font-bold text-white flex items-center justify-between gap-2">
             <span>Meet Debug · {roomId}</span>
@@ -3570,7 +3604,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       {(roomRecorder.isRecording || Object.keys(remoteRecorders).length > 0) && (
         <div
           data-testid="room-recording-banner"
-          className="shrink-0 z-30 w-full bg-rose-950/85 border-b border-rose-500/30 px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 text-xs text-rose-100 backdrop-blur-md"
+          className="shrink-0 z-30 w-full bg-rose-950/[0.85] border-b border-rose-500/30 px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 text-xs text-rose-100 backdrop-blur-md"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse shrink-0" />
@@ -3789,7 +3823,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   <span className="hidden sm:inline xl:hidden">Bảng vẽ</span>
                   {whiteboardDrawerInfo.isDrawing && activeTab !== 'whiteboard' && (
                     <span className="flex items-center gap-1 text-[10px] text-zinc-300 font-normal">
-                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-ping" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                       <span className="hidden lg:inline">{whiteboardDrawerInfo.name || 'Bạn học'} đang vẽ</span>
                     </span>
                   )}
@@ -4587,7 +4621,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                             type="button"
                             data-testid="btn-copy-free-invite-link"
                             onClick={handleCopyInviteLink}
-                            className="flex-1 py-2 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            className="flex-1 py-2 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
                             {copiedLink ? <Check size={14} /> : <Copy size={14} />}
                             <span>{copiedLink ? 'Đã Sao Chép Link' : 'Sao Chép Link Mời'}</span>
@@ -4984,7 +5018,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="free-room-expired-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/[0.85] backdrop-blur-md"
         >
           <div className="w-full max-w-md rounded-2xl bg-neutral-900 border border-zinc-500/30 p-6 shadow-2xl text-center space-y-4">
             <div className="w-14 h-14 mx-auto rounded-full bg-zinc-700/20 border border-zinc-500/40 flex items-center justify-center text-zinc-300">

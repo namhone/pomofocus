@@ -706,7 +706,7 @@ const NavTabButton: React.FC<NavTabButtonProps> = ({
         {id === 'spaces' && isSoundPlaying && (
           <span
             data-testid="spaces-sound-playing-dot"
-            className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse"
+            className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"
             title="Đang phát âm thanh"
           />
         )}
@@ -1528,7 +1528,7 @@ const MobileSpacesSubView: React.FC = () => {
                     className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold transition active:scale-95 cursor-pointer ${
                       active
                         ? 'bg-white text-zinc-950'
-                        : 'bg-zinc-900/85 text-zinc-300 border border-white/10'
+                        : 'bg-zinc-900/[0.85] text-zinc-300 border border-white/10'
                     }`}
                   >
                     {t.label}
@@ -1553,7 +1553,7 @@ const MobileSpacesSubView: React.FC = () => {
               className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation ${
                 selectedTags.length === 0
                   ? 'bg-[#60A5FA] text-[#0B1120] shadow-md shadow-[#60A5FA]/20'
-                  : 'bg-zinc-900/85 text-zinc-300 border border-white/10 hover:text-white'
+                  : 'bg-zinc-900/[0.85] text-zinc-300 border border-white/10 hover:text-white'
               }`}
             >
               Tất cả chủ đề
@@ -1571,7 +1571,7 @@ const MobileSpacesSubView: React.FC = () => {
                   className={`min-h-[44px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation ${
                     active
                       ? 'bg-[#60A5FA] text-[#0B1120] shadow-md shadow-[#60A5FA]/20'
-                      : 'bg-zinc-900/85 text-zinc-300 border border-white/10 hover:text-white'
+                      : 'bg-zinc-900/[0.85] text-zinc-300 border border-white/10 hover:text-white'
                   }`}
                 >
                   {tag.label} ({count})
@@ -1623,7 +1623,7 @@ const MobileSpacesSubView: React.FC = () => {
                   className={`relative rounded-2xl overflow-hidden border p-2.5 flex flex-col items-start text-left transition-transform duration-150 active:scale-[0.97] cursor-pointer touch-manipulation ${
                     isActive
                       ? 'border-[#60A5FA] ring-2 ring-[#60A5FA]/30 bg-zinc-900/95 shadow-lg shadow-[#60A5FA]/10'
-                      : 'border-white/10 bg-zinc-900/85 hover:border-white/20'
+                      : 'border-white/10 bg-zinc-900/[0.85] hover:border-white/20'
                   }`}
                 >
                   <div
@@ -1681,7 +1681,7 @@ const MobileSpacesSubView: React.FC = () => {
 
           {/* Bundled Offline Anime & Ghibli Collection */}
           {(selectedTags.length === 0 || selectedTags.includes('anime')) && !searchQuery.trim() && (
-          <div className="p-4 rounded-2xl bg-zinc-900/85 border border-white/10 space-y-3">
+          <div className="p-4 rounded-2xl bg-zinc-900/[0.85] border border-white/10 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-100">Tranh nền anime & studio Ghibli</h3>
               <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-700/15 text-zinc-300 border border-zinc-500/30">
@@ -1871,7 +1871,7 @@ const MobileSpacesSubView: React.FC = () => {
                 data-testid={`mobile-mixer-track-${track.id}`}
                 className={`p-3 rounded-2xl border transition-all ${
                   track.isPlaying
-                    ? 'bg-zinc-800/80 border-zinc-400/45 shadow-md shadow-zinc-500/10'
+                    ? 'bg-zinc-800/80 border-zinc-400/[0.45] shadow-md shadow-zinc-500/10'
                     : 'bg-white/[0.04] border-white/[0.08]'
                 }`}
               >
@@ -2210,7 +2210,7 @@ const MobileAiSubView: React.FC<{ onKeyboardVisibilityChange?: (open: boolean) =
                         await handleSend(lastUserMsg.content);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/40 text-rose-100 font-semibold text-[11px] transition active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/[0.35] border border-rose-400/40 text-rose-100 font-semibold text-[11px] transition active:scale-95 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-rose-300" />
                     <span>Thử lại câu hỏi</span>
@@ -2285,7 +2285,7 @@ const MobileAiSubView: React.FC<{ onKeyboardVisibilityChange?: (open: boolean) =
 
         {isLoading && !isStreaming && (
           <div className="flex items-center gap-2 text-xs text-zinc-400">
-            <div className="w-2 h-2 rounded-full bg-zinc-700 animate-pulse" />
+            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>AI đang suy nghĩ...</span>
           </div>
         )}

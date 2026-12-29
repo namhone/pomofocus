@@ -34,6 +34,8 @@ export interface AdminActionPayload {
   targetUserId?: string;
   settings?: Partial<RoomSettings>;
   issuerName?: string;
+  issuerId?: string;
+  issuerEmail?: string;
   durationMonths?: number;
 }
 
@@ -212,7 +214,9 @@ export const roomService = {
     const eventPayload: AdminActionPayload = {
       action: 'SETTINGS_UPDATED',
       settings: mergedSettings,
-      issuerName: currentUser.displayName || currentUser.email
+      issuerName: currentUser.displayName || currentUser.email,
+      issuerId: currentUser.id,
+      issuerEmail: currentUser.email
     };
 
     if (channel) {
@@ -268,7 +272,9 @@ export const roomService = {
     const payload: AdminActionPayload = {
       action: 'FORCE_MUTE',
       targetId,
-      issuerName: currentUser.displayName || currentUser.email
+      issuerName: currentUser.displayName || currentUser.email,
+      issuerId: currentUser.id,
+      issuerEmail: currentUser.email
     };
 
     if (channel) {
@@ -300,7 +306,9 @@ export const roomService = {
     const payload: AdminActionPayload = {
       action: 'FORCE_STOP_SCREEN_SHARE',
       targetId,
-      issuerName: currentUser.displayName || currentUser.email
+      issuerName: currentUser.displayName || currentUser.email,
+      issuerId: currentUser.id,
+      issuerEmail: currentUser.email
     };
 
     if (channel) {
@@ -334,7 +342,9 @@ export const roomService = {
       action: 'KICK',
       targetId,
       targetUserId,
-      issuerName: currentUser.displayName || currentUser.email
+      issuerName: currentUser.displayName || currentUser.email,
+      issuerId: currentUser.id,
+      issuerEmail: currentUser.email
     };
 
     if (channel) {

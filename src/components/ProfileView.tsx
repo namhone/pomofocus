@@ -672,7 +672,7 @@ export const ProfileView: React.FC = () => {
                         data-testid="btn-apply-avatar-url"
                         disabled={!urlInput.trim() || isProcessingAvatar}
                         onClick={() => handleApplyUrlAvatar()}
-                        className="px-3 py-1.5 rounded-lg bg-zinc-700 hover:bg-zinc-700 disabled:bg-zinc-800 disabled:text-zinc-400 text-white text-xs font-medium transition cursor-pointer shrink-0 whitespace-nowrap"
+                        className="px-3 py-1.5 rounded-lg bg-zinc-700 hover:bg-zinc-600 disabled:bg-zinc-800 disabled:text-zinc-400 text-white text-xs font-medium transition cursor-pointer shrink-0 whitespace-nowrap"
                       >
                         {isProcessingAvatar ? 'Đang Tải...' : 'Áp Dụng'}
                       </button>
@@ -823,7 +823,7 @@ export const ProfileView: React.FC = () => {
             <div className="p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60 space-y-1">
               <div className="text-[11px] text-zinc-400">Trạng thái gói</div>
               <div className="font-semibold text-white flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-zinc-700 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>{effectiveBadge}</span>
               </div>
             </div>

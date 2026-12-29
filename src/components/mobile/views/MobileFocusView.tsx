@@ -709,7 +709,7 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
           data-testid="mobile-pocket-lock-overlay"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-[70] w-screen h-[100dvh] min-h-[100dvh] bg-zinc-950/98 backdrop-blur-3xl flex flex-col items-center justify-between p-6 select-none touch-none text-white pointer-events-auto"
+          className="fixed inset-0 z-[70] w-screen h-[100dvh] min-h-[100dvh] bg-zinc-950/[0.98] backdrop-blur-3xl flex flex-col items-center justify-between p-6 select-none touch-none text-white pointer-events-auto"
           style={{
             minHeight: '100dvh',
             paddingTop: 'calc(env(safe-area-inset-top, 0px) + 24px)',
@@ -890,7 +890,7 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
               />
               <div
                 data-testid="mobile-task-picker-dropdown"
-                className="relative z-10 w-full max-h-[60vh] overflow-y-auto bg-zinc-950/98 backdrop-blur-2xl border-t border-white/10 rounded-t-3xl p-4 shadow-2xl space-y-2 pb-8 animate-slide-up-fast"
+                className="relative z-10 w-full max-h-[60vh] overflow-y-auto bg-zinc-950/[0.98] backdrop-blur-2xl border-t border-white/10 rounded-t-3xl p-4 shadow-2xl space-y-2 pb-8 animate-slide-up-fast"
               >
                 <div className="w-10 h-1 bg-zinc-700/60 rounded-full mx-auto mb-1.5" />
                 <div className="flex items-center justify-between px-1 pb-2 border-b border-white/10 text-xs font-semibold text-zinc-300">
@@ -940,7 +940,7 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
                         type="submit"
                         data-testid="mobile-quick-task-submit-btn"
                         disabled={!quickTaskTitle.trim()}
-                        className="px-3 py-2 bg-zinc-700 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl text-xs flex items-center gap-1 transition active:scale-95 cursor-pointer shrink-0"
+                        className="px-3 py-2 bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl text-xs flex items-center gap-1 transition active:scale-95 cursor-pointer shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Thêm</span>
@@ -1339,7 +1339,7 @@ export const MobileFocusView: React.FC<MobileFocusViewProps> = ({
           />
           <div
             data-testid="session-log-drawer"
-            className="relative z-10 w-full max-h-[70vh] overflow-y-auto bg-zinc-950/98 backdrop-blur-2xl border-t border-white/10 rounded-t-3xl p-4 shadow-2xl space-y-3 pb-8 animate-slide-up-fast"
+            className="relative z-10 w-full max-h-[70vh] overflow-y-auto bg-zinc-950/[0.98] backdrop-blur-2xl border-t border-white/10 rounded-t-3xl p-4 shadow-2xl space-y-3 pb-8 animate-slide-up-fast"
           >
             <div className="w-10 h-1 bg-zinc-700/60 rounded-full mx-auto mb-1" />
             <div className="flex items-center justify-between px-1 pb-2 border-b border-white/10">

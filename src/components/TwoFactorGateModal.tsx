@@ -35,7 +35,7 @@ export const TwoFactorGateModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="totp-gate-title"
-      className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none animate-in fade-in duration-200"
+      className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/[0.85] backdrop-blur-md select-none animate-in fade-in duration-200"
     >
       <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-neutral-900/95 p-6 shadow-2xl backdrop-blur-2xl">
         <div className="flex flex-col items-center text-center">
@@ -78,7 +78,7 @@ export const TwoFactorGateModal: React.FC = () => {
               type="submit"
               data-testid="btn-submit-gate-2fa"
               disabled={isVerifying || !totpCode.trim()}
-              className="w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs tracking-wide transition-all shadow-lg shadow-zinc-500/20 active:scale-98 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs tracking-wide transition-all shadow-lg shadow-[#60A5FA]/20 active:scale-98 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
             >
               {isVerifying ? (
                 <>

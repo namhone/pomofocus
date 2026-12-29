@@ -976,31 +976,38 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       }
     };
 
-    // 5. Nhận yêu cầu đồng bộ từ người mới vào
+    // 5. Nhận yêu cầu đồng bộ từ người mới vào (đọc từ strokesRef ngoài state updater, tránh StrictMode gửi trùng)
+    let syncReplyTimer: ReturnType<typeof setTimeout> | null = null;
     const handleSyncRequest = (event: WhiteboardSyncRequestPayload | { payload: WhiteboardSyncRequestPayload }) => {
       const { requesterId } = 'payload' in event ? event.payload : event;
-      if (requesterId !== currentUserId) {
-        setStrokes((currentStrokes) => {
-          if (currentStrokes.length > 0) {
-            channel.send({
-              type: 'broadcast',
-              event: 'WHITEBOARD_SYNC_SNAPSHOT',
-              payload: {
-                targetId: requesterId,
-                strokes: currentStrokes
-              }
-            });
-          }
-          return currentStrokes;
-        });
-      }
+      if (requesterId === currentUserId) return;
+      const delay = isHost ? 0 : 120 + Math.floor(Math.random() * 180);
+      if (syncReplyTimer) clearTimeout(syncReplyTimer);
+      syncReplyTimer = setTimeout(() => {
+        const snapshot = strokesRef.current;
+        if (snapshot && snapshot.length > 0) {
+          channel.send({
+            type: 'broadcast',
+            event: 'WHITEBOARD_SYNC_SNAPSHOT',
+            payload: {
+              targetId: requesterId,
+              strokes: snapshot
+            }
+          });
+        }
+      }, delay);
     };
 
-    // 6. Nhận snapshot đồng bộ cho chính mình
+    // 6. Nhận snapshot đồng bộ cho chính mình (gộp theo stroke.id thay vì ghi đè mất nét vừa vẽ)
     const handleSyncSnapshot = (event: WhiteboardSyncSnapshotPayload | { payload: WhiteboardSyncSnapshotPayload }) => {
       const { targetId, strokes: syncedStrokes } = 'payload' in event ? event.payload : event;
-      if (targetId === currentUserId) {
-        setStrokes(syncedStrokes);
+      if (targetId === currentUserId && Array.isArray(syncedStrokes) && syncedStrokes.length > 0) {
+        setStrokes((prev) => {
+          if (prev.length === 0) return syncedStrokes;
+          const existingIds = new Set(prev.map((s) => s.id));
+          const missing = syncedStrokes.filter((s) => s?.id && !existingIds.has(s.id));
+          return missing.length > 0 ? [...missing, ...prev] : prev;
+        });
       }
     };
 
@@ -1020,6 +1027,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
     });
 
     return () => {
+      if (syncReplyTimer) {
+        clearTimeout(syncReplyTimer);
+        syncReplyTimer = null;
+      }
       if (typeof (channel as any).off === 'function') {
         (channel as any).off('broadcast', { event: 'WHITEBOARD_DRAW' }, handleDraw);
         (channel as any).off('broadcast', { event: 'WHITEBOARD_DRAW_STREAM' }, handleDrawStream);
@@ -2043,9 +2054,9 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       {activeDrawers.length > 0 && (
         <div
           data-testid="whiteboard-live-drawing-indicator"
-          className="absolute top-16 left-6 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-950/85 border border-zinc-500/40 text-zinc-300 text-xs shadow-2xl backdrop-blur-md animate-pulse"
+          className="absolute top-16 left-6 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-950/[0.85] border border-zinc-500/40 text-zinc-300 text-xs shadow-2xl backdrop-blur-md animate-pulse"
         >
-          <span className="w-2 h-2 rounded-full bg-zinc-700 animate-ping" />
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
           <span>
             <strong>{activeDrawers.join(', ')}</strong> đang vẽ trên bảng...
           </span>

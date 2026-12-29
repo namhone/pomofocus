@@ -245,7 +245,7 @@ export const RoomControlBar: React.FC<RoomControlBarProps> = ({
               <>
                 <Square size={13} className="fill-rose-400 text-rose-400 shrink-0" />
                 {recordingDurationLabel && (
-                  <span className="font-mono text-[11px] tabular-nums">{recordingDurationLabel}</span>
+                  <span className="hidden sm:inline font-mono text-[11px] tabular-nums">{recordingDurationLabel}</span>
                 )}
               </>
             ) : (

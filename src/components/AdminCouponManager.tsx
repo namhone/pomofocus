@@ -220,7 +220,7 @@ export const AdminCouponManager: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-800">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-zinc-700/20 to-zinc-700/10 border border-zinc-500/30 flex items-center justify-center text-zinc-300 shadow-inner">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br bg-white/[0.06] border border-zinc-500/30 flex items-center justify-center text-zinc-300 shadow-inner">
             <Ticket size={20} />
           </div>
           <div>
@@ -387,7 +387,7 @@ export const AdminCouponManager: React.FC = () => {
         <div className="flex items-center justify-between text-xs font-semibold text-zinc-400 px-1">
           <span>Danh sách mã khuyến mãi trên cloud ({coupons.length})</span>
           <span className="flex items-center gap-1.5 text-[11px] text-zinc-300">
-            <span className="w-2 h-2 rounded-full bg-zinc-700 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             Đồng bộ đám mây realtime
           </span>
         </div>
@@ -579,7 +579,7 @@ export const AdminCouponManager: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer shadow-md"
+                  className="px-4 py-1.5 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white font-bold text-xs transition cursor-pointer shadow-md"
                 >
                   Lưu lên cloud
                 </button>

@@ -754,7 +754,7 @@ export const AiCreditsTopupModal: React.FC<AiCreditsTopupModalProps> = ({ isOpen
                   type="button"
                   onClick={onClose}
                   data-testid="ai-credits-success-done-btn"
-                  className="px-6 py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs tracking-wide transition shadow-lg shadow-zinc-500/20 cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs tracking-wide transition shadow-lg shadow-[#60A5FA]/20 cursor-pointer"
                 >
                   Xong & tiếp tục học tập
                 </button>
