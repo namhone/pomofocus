@@ -1469,6 +1469,9 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     }
   }, [participantId, user?.id, canManage, router]);
 
+  const handleAdminActionReceivedRef = useRef(handleAdminActionReceived);
+  handleAdminActionReceivedRef.current = handleAdminActionReceived;
+
   const handleGiveawayPro = (target: { id: string; userId?: string; name: string }, durationMonths: number) => {
     const eventPayload = {
       action: 'GIVEAWAY_PRO',
@@ -1598,10 +1601,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     }
   }, [roomId, participantId]);
 
-  // Tự động dọn dẹp và gửi tín hiệu rời phòng khi unmount hoặc tắt tab
+  // Tự động dọn dẹp và gửi tín hiệu rời phòng khi unmount hoặc tắt tab (chống gửi peer-left trùng lặp)
+  const hasLeftRef = useRef(false);
   useEffect(() => {
     const handleLeave = () => {
-      if (hasJoined && roomId && participantId) {
+      if (hasJoined && roomId && participantId && !hasLeftRef.current) {
+        hasLeftRef.current = true;
         try {
           channelRef.current?.send({
             type: 'broadcast',
@@ -1707,16 +1712,20 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     if (channelRef.current.state === 'closed' || channelRef.current.state === 'errored') {
       try {
-        if (import.meta.env.DEV) console.log('[Meet Background Recovery] Kênh bị ngắt khi chạy nền -> Re-subscribing...');
-        await channelRef.current.subscribe();
+        if (import.meta.env.DEV) console.log('[Meet Background Recovery] Kênh bị ngắt khi chạy nền -> Reconnecting...');
+        if (typeof channelRef.current.forceReconnect === 'function') {
+          channelRef.current.forceReconnect();
+        } else {
+          await channelRef.current.subscribe();
+        }
         await channelRef.current.track({
-          userId: user?.id || 'guest',
+          userId: userRef.current?.id || 'guest',
           clientSessionId,
-          displayName: participantName,
-          avatar: user?.avatarUrl || '',
-          role: userRole,
-          isMicOn: micEnabled,
-          isVideoOn: cameraEnabled,
+          displayName: participantNameRef.current,
+          avatar: userRef.current?.avatarUrl || '',
+          role: userRoleRef.current,
+          isMicOn: micEnabledRef.current,
+          isVideoOn: cameraEnabledRef.current,
           deviceType,
           deviceLabel,
           joinedAt: Date.now()
@@ -2146,19 +2155,20 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         (payload: any) => {
           const row = payload?.new;
           if (!row?.content) return;
-          const senderProfile = Object.values(presenceUsers).find((u: any) => u?.userId === row.sender_user_id);
+          const senderProfile = Object.values(presenceUsersRef.current).find((u: any) => u?.userId === row.sender_user_id);
+          const currentUserId = userRef.current?.id;
           const time = row.created_at
             ? new Date(row.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
             : new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
           appendMessageSafe({
             id: row.id,
             clientMessageId: row.client_message_id,
-            sender: (senderProfile as any)?.name || (row.sender_user_id === user?.id ? participantName : 'Bạn học'),
+            sender: (senderProfile as any)?.name || (row.sender_user_id === currentUserId ? participantNameRef.current : 'Bạn học'),
             senderId: (senderProfile as any)?.id || row.sender_user_id,
             text: row.content,
             time
           });
-          if (!isChatOpenRef.current && row.sender_user_id !== user?.id) {
+          if (!isChatOpenRef.current && row.sender_user_id !== currentUserId) {
             setHasUnreadChat(true);
           }
         }
@@ -2236,12 +2246,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
 
     channel.on('broadcast', { event: 'room-admin-action' }, (payload: any) => {
       const data = payload?.payload || payload;
-      handleAdminActionReceived(data);
+      handleAdminActionReceivedRef.current(data);
     });
 
     // Lắng nghe yêu cầu đồng bộ lại đồng hồ phòng học khi có bạn học quay lại từ background
     channel.on('broadcast', { event: 'room-timer-sync-request' }, () => {
-      if (userRole === 'host' || isRoomRunningRef.current) {
+      if (userRoleRef.current === 'host' || isRoomRunningRef.current) {
         broadcastRoomTimer({
           action: 'SYNC',
           senderId: participantId,
@@ -2258,7 +2268,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     channel.on('broadcast', { event: 'room-timer-sync' }, (payload: any) => {
       const data: RoomTimerSyncPayload = payload?.payload || payload;
       if (!data) return;
-      const currentUserId = user?.id || participantId;
+      const currentUserId = userRef.current?.id || participantId;
       if (data.senderId && data.senderId !== currentUserId && data.senderId !== participantId) {
         if (typeof data.remainingSeconds === 'number') {
           const now = getServerTime();
@@ -2587,72 +2597,87 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     };
   }, [hasJoined, roomId, participantId, user?.id, participantName, userRole, micEnabled, cameraEnabled]);
 
-  // Request & manage local media stream (camera + mic)
+  // Request & manage local media stream (chỉ re-acquire khi đổi thiết bị/chất lượng/xử lý âm thanh; bật/tắt mic/cam chỉ đổi track.enabled!)
   const initLocalStream = useCallback(async () => {
     const request = ++mediaRequestRef.current;
-    try {
-      if (localStreamRef.current) {
+    const wantVideo = cameraEnabledRef.current;
+    const wantAudio = micEnabledRef.current;
+    const profile = VIDEO_QUALITY_PROFILES[videoQuality] || VIDEO_QUALITY_PROFILES.standard;
+
+    const videoConstraints: MediaTrackConstraints | boolean = wantVideo
+      ? {
+          ...(selectedVideoDevice ? { deviceId: { exact: selectedVideoDevice } } : {}),
+          width: profile.width,
+          height: profile.height,
+          frameRate: profile.frameRate,
+        }
+      : false;
+
+    const audioConstraints: MediaTrackConstraints | boolean = wantAudio
+      ? {
+          ...(selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : {}),
+          echoCancellation,
+          noiseSuppression,
+          autoGainControl: true,
+        }
+      : false;
+
+    if (!videoConstraints && !audioConstraints) {
+      return;
+    }
+
+    const applyAcquiredStream = (stream: MediaStream, videoFallbackFailed = false) => {
+      if (request !== mediaRequestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (localStreamRef.current && localStreamRef.current !== stream) {
         localStreamRef.current.getTracks().forEach((track) => track.stop());
       }
-
-      const profile = VIDEO_QUALITY_PROFILES[videoQuality] || VIDEO_QUALITY_PROFILES.standard;
-
-      const videoConstraints: MediaTrackConstraints | boolean = cameraEnabled
-        ? {
-            ...(selectedVideoDevice ? { deviceId: { exact: selectedVideoDevice } } : {}),
-            width: profile.width,
-            height: profile.height,
-            frameRate: profile.frameRate,
-          }
-        : false;
-
-      const audioConstraints: MediaTrackConstraints | boolean = micEnabled
-        ? {
-            ...(selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : {}),
-            echoCancellation,
-            noiseSuppression,
-            autoGainControl: true,
-          }
-        : false;
-
-      const constraints: MediaStreamConstraints = {
-        video: videoConstraints,
-        audio: audioConstraints,
-      };
-
-      if (!constraints.video && !constraints.audio) {
-        localStreamRef.current = null;
-        if (preJoinVideoRef.current) preJoinVideoRef.current.srcObject = null;
-        localVideoNodesRef.current.forEach((el) => { el.srcObject = null; });
-        return;
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      if (request !== mediaRequestRef.current) {
-        stream.getTracks().forEach(track => track.stop());
-        return;
-      }
+      stream.getAudioTracks().forEach((t) => { t.enabled = micEnabledRef.current; });
+      stream.getVideoTracks().forEach((t) => { t.enabled = cameraEnabledRef.current; });
       localStreamRef.current = stream;
-      setMediaError(null);
+
+      if (videoFallbackFailed) {
+        setCameraEnabled(false);
+        setMediaError('Không tìm thấy camera hoặc camera đang bận. Đã tự động kết nối bằng Micro.');
+      } else {
+        setMediaError(null);
+      }
 
       if (rtcManagerRef.current) {
         rtcManagerRef.current.setLocalStream(stream);
         rtcManagerRef.current.setVideoBitrate(profile.bitrateKbps);
       }
 
-      if (preJoinVideoRef.current && cameraEnabled) {
+      if (preJoinVideoRef.current && cameraEnabledRef.current && !videoFallbackFailed) {
         preJoinVideoRef.current.srcObject = stream;
       }
-      if (cameraEnabled) {
+      if (cameraEnabledRef.current && !videoFallbackFailed) {
         localVideoNodesRef.current.forEach((el) => {
           el.srcObject = stream;
           el.play?.()?.catch(() => {});
         });
       }
+    };
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: videoConstraints,
+        audio: audioConstraints,
+      });
+      applyAcquiredStream(stream, false);
     } catch (err: any) {
       if (request !== mediaRequestRef.current) return;
+      // Fallback thông minh: máy bàn không có webcam hoặc cam bận -> vẫn giữ Micro hoạt động!
+      if (videoConstraints && audioConstraints && err?.name !== 'NotAllowedError' && err?.name !== 'PermissionDeniedError') {
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ video: false, audio: audioConstraints });
+          applyAcquiredStream(audioOnly, true);
+          return;
+        } catch {}
+      }
       console.warn('Không thể truy cập camera hoặc micro cục bộ:', err);
-      // Fallback mượt mà: Tắt switch và hiển thị avatar tròn thay thế
       setCameraEnabled(false);
       setMicEnabled(false);
       const isDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
@@ -2662,7 +2687,105 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           : 'Chưa cấp quyền truy cập thiết bị hoặc trình duyệt không tìm thấy camera.'
       );
     }
-  }, [cameraEnabled, micEnabled, selectedAudioDevice, selectedVideoDevice, videoQuality, echoCancellation, noiseSuppression]);
+  }, [selectedAudioDevice, selectedVideoDevice, videoQuality, echoCancellation, noiseSuppression]);
+
+  // Bật/tắt Micro bằng track.enabled tức thì (không giật hardware / không làm đứt WebRTC!)
+  useEffect(() => {
+    const stream = localStreamRef.current;
+    const liveAudioTracks = stream?.getAudioTracks().filter((t) => t.readyState === 'live') ?? [];
+    if (liveAudioTracks.length > 0) {
+      liveAudioTracks.forEach((t) => { t.enabled = micEnabled; });
+      return;
+    }
+    if (!micEnabled || !navigator.mediaDevices?.getUserMedia) return;
+    let cancelled = false;
+    navigator.mediaDevices.getUserMedia({
+      audio: {
+        ...(selectedAudioDevice ? { deviceId: { exact: selectedAudioDevice } } : {}),
+        echoCancellation,
+        noiseSuppression,
+        autoGainControl: true,
+      },
+      video: false,
+    }).then((audioStream) => {
+      if (cancelled || !roomMountedRef.current) {
+        audioStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const nextTrack = audioStream.getAudioTracks()[0];
+      if (!nextTrack) return;
+      nextTrack.enabled = micEnabledRef.current;
+      const base = localStreamRef.current || new MediaStream();
+      if (typeof base.addTrack === 'function') base.addTrack(nextTrack);
+      localStreamRef.current = base;
+      setMediaError(null);
+      rtcManagerRef.current?.setLocalStream(base);
+    }).catch((err: any) => {
+      if (cancelled) return;
+      setMicEnabled(false);
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        setMediaError('Bạn đã tắt quyền Micro. Vui lòng cấp lại quyền trong cài đặt trình duyệt.');
+      }
+    });
+    return () => { cancelled = true; };
+  }, [micEnabled, selectedAudioDevice, echoCancellation, noiseSuppression]);
+
+  // Bật/tắt Camera bằng track.enabled tức thì (không tắt mic / không re-acquire khi đã có track!)
+  useEffect(() => {
+    const stream = localStreamRef.current;
+    const liveVideoTracks = stream?.getVideoTracks().filter((t) => t.readyState === 'live') ?? [];
+    if (liveVideoTracks.length > 0) {
+      liveVideoTracks.forEach((t) => { t.enabled = cameraEnabled; });
+      if (cameraEnabled && stream) {
+        if (preJoinVideoRef.current) preJoinVideoRef.current.srcObject = stream;
+        localVideoNodesRef.current.forEach((el) => {
+          el.srcObject = stream;
+          el.play?.()?.catch(() => {});
+        });
+      }
+      return;
+    }
+    if (!cameraEnabled || !navigator.mediaDevices?.getUserMedia) return;
+    let cancelled = false;
+    const profile = VIDEO_QUALITY_PROFILES[videoQuality] || VIDEO_QUALITY_PROFILES.standard;
+    navigator.mediaDevices.getUserMedia({
+      video: {
+        ...(selectedVideoDevice ? { deviceId: { exact: selectedVideoDevice } } : {}),
+        width: profile.width,
+        height: profile.height,
+        frameRate: profile.frameRate,
+      },
+      audio: false,
+    }).then((videoStream) => {
+      if (cancelled || !roomMountedRef.current) {
+        videoStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const nextTrack = videoStream.getVideoTracks()[0];
+      if (!nextTrack) return;
+      nextTrack.enabled = cameraEnabledRef.current;
+      const base = localStreamRef.current || new MediaStream();
+      if (typeof base.addTrack === 'function') base.addTrack(nextTrack);
+      localStreamRef.current = base;
+      setMediaError(null);
+      if (preJoinVideoRef.current) preJoinVideoRef.current.srcObject = base;
+      localVideoNodesRef.current.forEach((el) => {
+        el.srcObject = base;
+        el.play?.()?.catch(() => {});
+      });
+      if (!screenStreamRef.current) {
+        rtcManagerRef.current?.setLocalStream(base);
+        rtcManagerRef.current?.setVideoBitrate(profile.bitrateKbps);
+      }
+    }).catch((err: any) => {
+      if (cancelled) return;
+      setCameraEnabled(false);
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        setMediaError('Bạn đã tắt quyền Camera. Vui lòng cấp lại quyền trong cài đặt trình duyệt.');
+      }
+    });
+    return () => { cancelled = true; };
+  }, [cameraEnabled, selectedVideoDevice, videoQuality]);
 
   // Load device list
   useEffect(() => {
@@ -2747,7 +2870,18 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     return () => clearInterval(interval);
   }, [micEnabled]);
 
-  // Handle Screen Sharing
+  // Handle Screen Sharing (chỉ thay thế video sender track để không làm rớt mic, và luôn khôi phục camera khi dừng!)
+  const restoreCameraVideoTrack = () => {
+    const camTrack = localStreamRef.current?.getVideoTracks().find((t) => t.readyState === 'live') || null;
+    if (rtcManagerRef.current) {
+      if (typeof rtcManagerRef.current.replaceVideoTrack === 'function') {
+        rtcManagerRef.current.replaceVideoTrack(camTrack);
+      } else if (localStreamRef.current) {
+        rtcManagerRef.current.setLocalStream(localStreamRef.current);
+      }
+    }
+  };
+
   const handleToggleScreenShare = async () => {
     if (isScreenSharing) {
       if (screenStreamRef.current) {
@@ -2755,6 +2889,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         screenStreamRef.current = null;
       }
       setIsScreenSharing(false);
+      restoreCameraVideoTrack();
       return;
     }
 
@@ -2771,22 +2906,24 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       screenStreamRef.current = stream;
       setIsScreenSharing(true);
 
-      if (rtcManagerRef.current) {
-        rtcManagerRef.current.setLocalStream(stream);
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack && rtcManagerRef.current) {
+        if (typeof rtcManagerRef.current.replaceVideoTrack === 'function') {
+          rtcManagerRef.current.replaceVideoTrack(videoTrack);
+        } else {
+          rtcManagerRef.current.setLocalStream(stream);
+        }
       }
 
       if (screenVideoRef.current) {
         screenVideoRef.current.srcObject = stream;
       }
 
-      const videoTrack = stream.getVideoTracks()[0];
       if (videoTrack) {
         videoTrack.onended = () => {
           setIsScreenSharing(false);
           screenStreamRef.current = null;
-          if (localStreamRef.current && rtcManagerRef.current) {
-            rtcManagerRef.current.setLocalStream(localStreamRef.current);
-          }
+          restoreCameraVideoTrack();
         };
       }
     } catch (err) {
@@ -3029,11 +3166,17 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     if (res.room) {
       setRoom(res.room);
     }
+    hasLeftRef.current = false;
     setHasJoined(true);
   };
 
   // Rời phòng chủ động
   const handleLeaveRoom = async () => {
+    if (hasLeftRef.current) {
+      router.navigate('/rooms');
+      return;
+    }
+    hasLeftRef.current = true;
     if (channelRef.current) {
       try {
         await channelRef.current.send({
@@ -3058,7 +3201,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
     });
     setTimeout(() => {
       router.navigate('/rooms');
-    }, 250);
+    }, 150);
   };
 
   // =========================================================================
@@ -4794,7 +4937,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               <p className="text-xs text-neutral-300 leading-relaxed">
                 {expiredReason}{' '}
                 Bạn sẽ được tự động đưa ra sảnh sau{' '}
-                <span className="text-zinc-300 font-bold font-mono text-sm">[{graceCountdown}s...]</span>
+                <span className="text-zinc-200 font-semibold font-mono tabular-nums">{graceCountdown} giây</span>
               </p>
             </div>
             <div className="flex flex-col gap-2 pt-2">

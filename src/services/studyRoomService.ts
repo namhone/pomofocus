@@ -1692,7 +1692,8 @@ export const studyRoomService = {
     // Khóa sức chứa nguyên tử: Ngăn chặn Race Condition khi nhiều client join đồng thời
     const maxCapacity = room.maxParticipants || 10;
     const isAlreadyMember = Boolean(room.participants[participant.id]);
-    if (!isAlreadyMember && Object.keys(room.participants).length >= maxCapacity && !isOwnerEmail(participant.userId)) {
+    const isHostJoining = Boolean(participant.userId && room.hostUserId === participant.userId);
+    if (!isAlreadyMember && Object.keys(room.participants).length >= maxCapacity && !isHostJoining) {
       return { success: false };
     }
 

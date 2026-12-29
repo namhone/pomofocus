@@ -51,7 +51,7 @@ export interface P2PSignalPayload {
   signalId?: string;
   fromPeerId: string;
   targetPeerId: string; // ID của máy đích cần bắt tay
-  signalType: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE';
+  signalType: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE' | 'RECONNECT_REQUEST';
   data: any;
 }
 
@@ -67,6 +67,8 @@ const buildIceServers = (): RTCIceServer[] => {
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'turn:openrelay.metered.ca:80', username: 'openrelay', credential: 'openrelay' },
     { urls: 'turn:openrelay.metered.ca:443', username: 'openrelay', credential: 'openrelay' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelay', credential: 'openrelay' },
+    { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelay', credential: 'openrelay' },
   ];
   try {
     const env = (import.meta as any)?.env;
@@ -188,10 +190,35 @@ export class WebRTCConnectionManager {
     });
   }
 
+  /** Thay thế riêng track video (dùng cho bật/tắt chia sẻ màn hình mà không làm mất mic audio) */
+  public replaceVideoTrack(track: MediaStreamTrack | null) {
+    this.peerConnections.forEach((pc, peerId) => {
+      if (pc.signalingState === 'closed') return;
+      const senders = pc.getSenders();
+      const videoSender = senders.find((s) => s.track?.kind === 'video');
+      if (videoSender) {
+        videoSender.replaceTrack(track).catch((err) => {
+          console.warn('[WebRTC] Lỗi replaceVideoTrack:', err);
+        });
+        this.applyBitrateLimit(pc);
+      } else if (track && this.localStream) {
+        try {
+          pc.addTrack(track, this.localStream);
+          if (pc.signalingState === 'stable') {
+            void this.callPeer(peerId, true);
+          }
+        } catch (err) {
+          console.warn('[WebRTC] Lỗi addTrack video:', err);
+        }
+      }
+    });
+  }
+
   /** Cập nhật luồng hình ảnh/âm thanh của máy mình cho toàn bộ ma trận P2P */
   public setLocalStream(stream: MediaStream) {
     this.localStream = stream;
     this.peerConnections.forEach((pc, peerId) => {
+      if (pc.signalingState === 'closed') return;
       const senders = pc.getSenders();
       let needsRenegotiation = false;
       stream.getTracks().forEach((track) => {
@@ -222,7 +249,7 @@ export class WebRTCConnectionManager {
    * Hỗ trợ đồng thời cả format mới `p2p-signal` và legacy events để tương thích tối đa.
    */
   private sendTargetedSignal(
-    signalType: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE',
+    signalType: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE' | 'RECONNECT_REQUEST',
     targetPeerId: string,
     data: any
   ) {
@@ -318,6 +345,8 @@ export class WebRTCConnectionManager {
           await this.handleAnswer(from, data);
         } else if (type === 'ICE_CANDIDATE') {
           await this.handleCandidate(from, data);
+        } else if (type === 'RECONNECT_REQUEST') {
+          await this.performCallPeer(from, true);
         }
       });
     };
@@ -418,20 +447,28 @@ export class WebRTCConnectionManager {
    * Kích hoạt ICE Restart để tự động đục lỗ lại mạng khi bị ngắt kết nối (4G/Wi-Fi jitter)
    */
   public async restartIceForPeer(peerId: string) {
-    const pc = this.peerConnections.get(peerId);
-    if (!pc || pc.signalingState === 'closed' || this.makingOfferMap.get(peerId)) return;
-    if (pc.signalingState !== 'stable') return;
-    try {
-      if (import.meta.env.DEV) console.log(`[WebRTC] Kích hoạt ICE Restart cho peer ${peerId}`);
-      this.makingOfferMap.set(peerId, true);
-      const offer = await pc.createOffer({ iceRestart: true });
-      await pc.setLocalDescription(offer);
-      if (!this.destroyed && this.peerConnections.get(peerId) === pc) this.sendTargetedSignal('OFFER', peerId, offer);
-    } catch (err) {
-      console.warn(`[WebRTC] Lỗi createOffer với iceRestart cho ${peerId}:`, err);
-    } finally {
-      this.makingOfferMap.set(peerId, false);
-    }
+    return this.enqueuePeerTask(peerId, async () => {
+      const pc = this.peerConnections.get(peerId);
+      if (!pc || pc.signalingState === 'closed' || this.makingOfferMap.get(peerId)) return;
+      if (pc.signalingState !== 'stable') {
+        // Nếu kết nối đang kẹt ở trạng thái signaling lỗi và failed -> tái tạo sạch
+        if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
+          this.recreatePeerConnection(peerId);
+        }
+        return;
+      }
+      try {
+        if (import.meta.env.DEV) console.log(`[WebRTC] Kích hoạt ICE Restart cho peer ${peerId}`);
+        this.makingOfferMap.set(peerId, true);
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        if (!this.destroyed && this.peerConnections.get(peerId) === pc) this.sendTargetedSignal('OFFER', peerId, offer);
+      } catch (err) {
+        console.warn(`[WebRTC] Lỗi createOffer với iceRestart cho ${peerId}:`, err);
+      } finally {
+        this.makingOfferMap.set(peerId, false);
+      }
+    });
   }
 
   /**
@@ -471,9 +508,11 @@ export class WebRTCConnectionManager {
     if (import.meta.env.DEV) console.log(`[WebRTC] Tái tạo PeerConnection sạch mới cho ${peerId}`);
     this.releasePeerResources(peerId);
     if (this.myUserId > peerId) {
-      void this.callPeer(peerId);
+      void this.callPeer(peerId, true);
     } else {
       this.peerConnections.set(peerId, this.createPeerConnection(peerId));
+      // Báo cho peer có ID lớn hơn biết để chủ động gửi Offer mới thay vì treo im lặng
+      this.sendTargetedSignal('RECONNECT_REQUEST', peerId, { reason: 'recreate' });
     }
   }
 
@@ -504,13 +543,11 @@ export class WebRTCConnectionManager {
     this.updateMeshBandwidth(activePeerIds.length + 1);
   }
 
-  /** Khởi tạo kết nối tới một peer cụ thể (Tạo SDP Offer) */
-  public async callPeer(peerId: string, forceRenegotiate: boolean = false) {
+  private async performCallPeer(peerId: string, forceRenegotiate: boolean = false) {
     if (this.destroyed || !peerId || peerId === this.myUserId) return;
     const existing = this.peerConnections.get(peerId);
     if (existing && existing.signalingState !== 'closed') {
       if (existing.signalingState === 'stable' && !forceRenegotiate) {
-        // Đã kết nối ổn định
         return;
       }
       if (existing.signalingState !== 'stable') {
@@ -531,12 +568,20 @@ export class WebRTCConnectionManager {
       });
       await pc.setLocalDescription(offer);
 
-      this.sendTargetedSignal('OFFER', peerId, offer);
+      if (!this.destroyed && this.peerConnections.get(peerId) === pc) {
+        this.sendTargetedSignal('OFFER', peerId, offer);
+      }
     } catch (err) {
       console.warn(`[WebRTC] Lỗi tạo offer tới ${peerId}:`, err);
     } finally {
       this.makingOfferMap.set(peerId, false);
     }
+  }
+
+  /** Khởi tạo kết nối tới một peer cụ thể (Tạo SDP Offer tuần tự qua hàng đợi để triệt tiêu glare/InvalidStateError) */
+  public async callPeer(peerId: string, forceRenegotiate: boolean = false) {
+    if (this.destroyed || !peerId || peerId === this.myUserId) return;
+    return this.enqueuePeerTask(peerId, () => this.performCallPeer(peerId, forceRenegotiate));
   }
 
   private createPeerConnection(peerId: string): RTCPeerConnection {
@@ -726,7 +771,10 @@ export class WebRTCConnectionManager {
           try {
             await pc.setLocalDescription({ type: 'rollback' });
           } catch {
-            // Không hỗ trợ rollback hoặc đã reset
+            // Không hỗ trợ rollback hoặc kẹt state -> tái tạo kết nối sạch
+            try { pc.close(); } catch {}
+            pc = this.createPeerConnection(peerId);
+            this.peerConnections.set(peerId, pc);
           }
         }
       }

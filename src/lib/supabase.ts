@@ -82,16 +82,44 @@ export class RealtimeChannel {
   public isDisposed = false;
   private hasFiredSubscribed = false;
   private reconnectDelayMs = 2000;
-  private handleOnline = () => this.scheduleReconnect();
+  private static readonly MAX_OUTBOUND_QUEUE = 40;
+  private static readonly EPHEMERAL_EVENTS = new Set(['p2p-keepalive', 'peer-heartbeat', 'user-speaking']);
+  private handleOnline = () => {
+    this.reconnectDelayMs = 2000;
+    this.scheduleReconnect();
+  };
 
   private scheduleReconnect() {
-    if (!this.isSubscribed || this.socket || this.reconnectTimer || navigator.onLine === false) return;
+    if (!this.isSubscribed || this.isDisposed || this.socket || this.reconnectTimer || navigator.onLine === false) return;
     const delay = this.reconnectDelayMs;
     this.reconnectDelayMs = Math.min(delay * 2, 30000);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.isSubscribed && navigator.onLine !== false) this.initWebSocket();
+      if (this.isSubscribed && !this.isDisposed && navigator.onLine !== false) this.initWebSocket();
     }, delay);
+  }
+
+  public forceReconnect(): void {
+    if (!this.isSubscribed || this.isDisposed || navigator.onLine === false) return;
+    if (this.socket && this.socket.readyState === WebSocket.OPEN && this.isJoined) return;
+    this.reconnectDelayMs = 2000;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.socket && this.socket.readyState !== WebSocket.CONNECTING) {
+      try { this.socket.close(); } catch {}
+      this.socket = null;
+      this.isJoined = false;
+    }
+    if (!this.socket) {
+      this.state = 'joining';
+      this.initWebSocket(this.onSubscribedCallback);
+    }
   }
 
   constructor(topic: string, opts?: ChannelConfig) {
@@ -440,8 +468,16 @@ export class RealtimeChannel {
   }
 
   subscribe(callback?: (status: string) => void): this {
-    if (this.isSubscribed || this.isDisposed) return this;
-    this.onSubscribedCallback = callback;
+    if (this.isDisposed) return this;
+    if (callback) {
+      this.onSubscribedCallback = callback;
+    }
+    if (this.isSubscribed) {
+      if (this.state === 'closed' || this.state === 'errored') {
+        this.forceReconnect();
+      }
+      return this;
+    }
     window.addEventListener('online', this.handleOnline);
     this.isSubscribed = true;
     this.state = 'joining';
@@ -481,9 +517,15 @@ export class RealtimeChannel {
     }
 
     this.trackDebounceTimer = setTimeout(() => {
+      this.trackDebounceTimer = null;
+      if (this.isDisposed) return;
+      const latestState = this.pendingTrackState ?? this.lastTrackState ?? state;
+      const latestJson = JSON.stringify(latestState);
+      if (this.lastTrackedJson === latestJson && this.isJoined) return;
       // Gửi qua Supabase WebSocket Cloud để toàn bộ mạng thấy
       if (this.isJoined && this.socket && this.socket.readyState === WebSocket.OPEN) {
-        this.lastTrackedJson = currentJson;
+        this.lastTrackedJson = latestJson;
+        this.pendingTrackState = null;
         this.socket.send(
           JSON.stringify({
             topic: `realtime:${this.topic}`,
@@ -491,7 +533,7 @@ export class RealtimeChannel {
             payload: {
               type: 'presence',
               event: 'track',
-              payload: state
+              payload: latestState
             },
             ref: String(++this.refCounter)
           })
@@ -522,7 +564,10 @@ export class RealtimeChannel {
           ref: String(++this.refCounter)
         })
       );
-    } else {
+    } else if (!RealtimeChannel.EPHEMERAL_EVENTS.has(params.event)) {
+      if (this.outboundQueue.length >= RealtimeChannel.MAX_OUTBOUND_QUEUE) {
+        this.outboundQueue.shift();
+      }
       this.outboundQueue.push(params);
     }
 
