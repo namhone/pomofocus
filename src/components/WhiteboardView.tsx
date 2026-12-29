@@ -976,7 +976,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       }
     };
 
-    // 5. Nhận yêu cầu đồng bộ từ người mới vào (đọc từ strokesRef ngoài state updater, tránh StrictMode gửi trùng)
+    // 5. Nhận yêu cầu đồng bộ từ người mới vào (đọc từ prevStrokesRef ngoài state updater, tránh StrictMode gửi trùng)
     let syncReplyTimer: ReturnType<typeof setTimeout> | null = null;
     const handleSyncRequest = (event: WhiteboardSyncRequestPayload | { payload: WhiteboardSyncRequestPayload }) => {
       const { requesterId } = 'payload' in event ? event.payload : event;
@@ -984,7 +984,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
       const delay = isHost ? 0 : 120 + Math.floor(Math.random() * 180);
       if (syncReplyTimer) clearTimeout(syncReplyTimer);
       syncReplyTimer = setTimeout(() => {
-        const snapshot = strokesRef.current;
+        const snapshot = prevStrokesRef.current;
         if (snapshot && snapshot.length > 0) {
           channel.send({
             type: 'broadcast',
