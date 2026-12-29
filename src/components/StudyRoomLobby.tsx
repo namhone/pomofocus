@@ -45,7 +45,8 @@ export const StudyRoomLobby: React.FC = () => {
   const [roomTitle, setRoomTitle] = useState('');
   const [roomSlug, setRoomSlug] = useState('');
   const [inputCode, setInputCode] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [createErrorMsg, setCreateErrorMsg] = useState<string | null>(null);
+  const [joinErrorMsg, setJoinErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [, setRefreshTick] = useState(0);
 
@@ -122,24 +123,19 @@ export const StudyRoomLobby: React.FC = () => {
     channel.subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      // Chỉ gỡ listener của Lobby thay vì removeChannel thẳng tay (tránh phá vỡ kênh lobby:public-pods nếu StudyRoomView vừa dùng chung singleton)
+      channel.off?.('presence', { event: 'sync' }, syncLobbyCounts);
+      channel.off?.('presence', { event: 'join' }, syncLobbyCounts);
+      channel.off?.('presence', { event: 'leave' }, syncLobbyCounts);
     };
   }, [isOnline]);
 
-  // 2. Lắng nghe cập nhật sĩ số phòng từ BroadcastChannel và storage nội bộ
+  // 2. Lắng nghe cập nhật sĩ số phòng từ đúng bus BroadcastChannel của studyRoomService và storage nội bộ
   useEffect(() => {
     const handleStorage = () => setRefreshTick((t) => t + 1);
+    const handleBusMessage = () => setRefreshTick((t) => t + 1);
     window.addEventListener('storage', handleStorage);
-
-    let bc: BroadcastChannel | null = null;
-    try {
-      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-        bc = new BroadcastChannel('pomofocus_study_room_channel');
-        bc.onmessage = () => setRefreshTick((t) => t + 1);
-      }
-    } catch {
-      // Bỏ qua lỗi khởi tạo BroadcastChannel
-    }
+    studyRoomService.broadcastChannel?.addEventListener('message', handleBusMessage);
 
     const interval = setInterval(() => {
       setRefreshTick((t) => t + 1);
@@ -147,8 +143,8 @@ export const StudyRoomLobby: React.FC = () => {
 
     return () => {
       window.removeEventListener('storage', handleStorage);
+      studyRoomService.broadcastChannel?.removeEventListener('message', handleBusMessage);
       clearInterval(interval);
-      bc?.close();
     };
   }, []);
 
@@ -207,7 +203,7 @@ export const StudyRoomLobby: React.FC = () => {
       });
 
       if (!result.success) {
-        setErrorMsg(result.error);
+        setCreateErrorMsg(result.error);
         return;
       }
 
@@ -298,10 +294,10 @@ export const StudyRoomLobby: React.FC = () => {
 
   const handleJoinByCode = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
+    setJoinErrorMsg(null);
     const raw = inputCode.trim();
     if (!raw) {
-      setErrorMsg('Vui lòng nhập mã phòng hoặc đường dẫn mời tham gia.');
+      setJoinErrorMsg('Vui lòng nhập mã phòng hoặc đường dẫn mời tham gia.');
       return;
     }
 
@@ -369,9 +365,9 @@ export const StudyRoomLobby: React.FC = () => {
                 Mời bạn bè và bắt đầu phiên học chung. Bạn quản lý thành viên và đồng hồ của phòng.
               </p>
 
-              {errorMsg && (
+              {createErrorMsg && (
                 <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex flex-col gap-2">
-                  <span>{errorMsg}</span>
+                  <span>{createErrorMsg}</span>
                   {!isProUser && user && (
                     <button
                       type="button"
@@ -490,8 +486,8 @@ export const StudyRoomLobby: React.FC = () => {
                           <option value={4}>4 người</option>
                           <option value={6}>6 người</option>
                           <option value={10}>10 người</option>
-                          <option value={25}>25 người (PRO)</option>
-                          <option value={50}>50 người (VIP)</option>
+                          <option value={25} disabled={!isProUser}>25 người (PRO)</option>
+                          <option value={50} disabled={!isProUser}>50 người (VIP)</option>
                         </select>
                       </div>
                     </div>
@@ -597,13 +593,13 @@ export const StudyRoomLobby: React.FC = () => {
                     value={inputCode}
                     onChange={(e) => {
                       setInputCode(e.target.value);
-                      setErrorMsg(null);
+                      setJoinErrorMsg(null);
                     }}
                     placeholder="VD: pomo-a1b2-c3d4 hoặc dán toàn bộ link..."
                     className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-600"
                   />
-                  {errorMsg && (
-                    <p className="mt-1 text-[11px] text-rose-400">{errorMsg}</p>
+                  {joinErrorMsg && (
+                    <p data-testid="join-room-error" className="mt-1 text-[11px] text-rose-400">{joinErrorMsg}</p>
                   )}
                 </div>
                 <button
@@ -648,7 +644,12 @@ export const StudyRoomLobby: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
             {PUBLIC_FREE_PODS.map((pod) => {
               const room = allRooms[pod.roomId];
-              const storageCount = room ? Object.keys(room.participants || {}).length : 0;
+              const nowMs = Date.now();
+              const storageCount = room
+                ? Object.values(room.participants || {}).filter(
+                    (p) => nowMs - (p?.lastSeen || p?.joinedAt || 0) <= 90000
+                  ).length
+                : 0;
               const participantCount = Math.max(realtimeCounts[pod.roomId] || 0, storageCount);
               const isFull = participantCount >= pod.maxParticipants;
               const percent = Math.min(100, Math.round((participantCount / pod.maxParticipants) * 100));
@@ -799,11 +800,14 @@ export const StudyRoomLobby: React.FC = () => {
           ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {filteredActiveRooms.map((r) => {
-              const participantCount = Object.keys(r.participants || {}).length;
+              const nowMs = Date.now();
+              const participantCount = Object.values(r.participants || {}).filter(
+                (p) => nowMs - (p?.lastSeen || p?.joinedAt || 0) <= 90000
+              ).length;
               const isMyRoom = Boolean(
                 user && (
                   r.hostUserId === user.id ||
-                  (user.email && r.hostEmail.toLowerCase() === user.email.toLowerCase()) ||
+                  (user.email && r.hostEmail?.toLowerCase() === user.email.toLowerCase()) ||
                   isOwnerEmail(user.email)
                 )
               );
@@ -836,7 +840,7 @@ export const StudyRoomLobby: React.FC = () => {
                           </span>
                         )}
                         <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">
-                          <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                           Trực tiếp
                         </span>
                       </div>
@@ -1101,7 +1105,7 @@ export const StudyRoomLobby: React.FC = () => {
                 <button
                   type="submit"
                   data-testid="btn-save-edit-room"
-                  className="px-5 py-2 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white text-xs font-bold transition cursor-pointer shadow-lg shadow-zinc-950/50"
+                  className="px-5 py-2 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-bold transition cursor-pointer shadow-lg shadow-zinc-950/50"
                 >
                   Lưu cài đặt phòng
                 </button>
@@ -1158,7 +1162,7 @@ export const StudyRoomLobby: React.FC = () => {
                 <button
                   type="submit"
                   data-testid="btn-submit-passcode"
-                  className="px-5 py-2 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white text-xs font-bold transition cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] text-xs font-bold transition cursor-pointer"
                 >
                   Vào phòng
                 </button>

@@ -119,7 +119,7 @@ export const RoomAdminModal: React.FC<RoomAdminModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onGiveawayPro(selectedMemberForAdmin, 999)}
-                    className="py-1.5 px-2 rounded-lg bg-gradient-to-r from-zinc-700 to-zinc-700 hover:from-zinc-600 hover:to-zinc-600 text-white font-bold text-[11px] shadow transition cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-[11px] shadow transition cursor-pointer"
                   >
                     Trọn đời
                   </button>

@@ -816,6 +816,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   }, [roomId]);
 
   const handleToggleRoomTimer = useCallback(() => {
+    if (roomRef.current?.hostOnlyTimer && !isMaster && userRoleRef.current !== 'host') {
+      setAdminNotice('Chế độ phòng này chỉ cho phép chủ phòng điều khiển đồng hồ Pomodoro.');
+      setTimeout(() => setAdminNotice(null), 3000);
+      return;
+    }
     const nextRunning = !isRoomRunning;
     setIsRoomRunning(nextRunning);
     broadcastRoomTimer({
@@ -830,6 +835,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   }, [isRoomRunning, roomRemainingSeconds, roomPhase, user?.id, participantId, broadcastRoomTimer]);
 
   const handleResetRoomTimer = useCallback(() => {
+    if (roomRef.current?.hostOnlyTimer && !isMaster && userRoleRef.current !== 'host') {
+      setAdminNotice('Chế độ phòng này chỉ cho phép chủ phòng đặt lại đồng hồ.');
+      setTimeout(() => setAdminNotice(null), 3000);
+      return;
+    }
     const resetSeconds = getRoomPhaseDuration(roomPhase);
     setIsRoomRunning(false);
     setRoomRemainingSeconds(resetSeconds);
@@ -845,6 +855,11 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   }, [roomPhase, user?.id, participantId, broadcastRoomTimer]);
 
   const handlePhaseChange = useCallback((newPhase: RoomTimerPhase) => {
+    if (roomRef.current?.hostOnlyTimer && !isMaster && userRoleRef.current !== 'host') {
+      setAdminNotice('Chế độ phòng này chỉ cho phép chủ phòng đổi chế độ đồng hồ.');
+      setTimeout(() => setAdminNotice(null), 3000);
+      return;
+    }
     const newSeconds = getRoomPhaseDuration(newPhase);
     setRoomPhase(newPhase);
     setIsRoomRunning(false);
@@ -998,6 +1013,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
   }, [speakingMap[participantId], micEnabled, hasJoined, participantId]);
 
   // Phân quyền 3 cấp bậc: Master Admin > Room Host > Participant
+  const roomRef = useRef<StudyRoom | null>(room);
+  roomRef.current = room;
   const isMaster = Boolean(user && (isMasterAdmin(user.email) || isOwnerEmail(user.email) || isLadyBoss(user.email)));
   const isHostUser = Boolean(user && (
     (room?.owner_id && room.owner_id === user.id) ||
@@ -2271,6 +2288,13 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
       if (!data) return;
       const currentUserId = userRef.current?.id || participantId;
       if (data.senderId && data.senderId !== currentUserId && data.senderId !== participantId) {
+        if (roomRef.current?.hostOnlyTimer) {
+          const senderPeer = Object.values(presenceUsersRef.current).find((p: any) => p?.id === data.senderId || p?.userId === data.senderId);
+          const isAuth =
+            studyRoomService.isTimerActionAuthorized(roomRef.current, { id: data.senderId, userId: (senderPeer as any)?.userId || data.senderId }) ||
+            (senderPeer as any)?.role === 'host';
+          if (!isAuth) return;
+        }
         if (typeof data.remainingSeconds === 'number') {
           const now = getServerTime();
           const rawSentAt = data.serverSentAt || data.timestamp || now;
@@ -3270,7 +3294,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               <button
                 type="submit"
                 data-testid="btn-submit-passcode-view"
-                className="w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs transition cursor-pointer"
               >
                 Xác nhận pin &amp; vào phòng
               </button>
@@ -3305,6 +3329,8 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
             {accessResult.code === 'INVALID_CODE' && 'Mã Phòng Không Hợp Lệ'}
             {accessResult.code === 'TOKEN_EXPIRED_OR_REVOKED' && 'Liên Kết Mời Đã Hết Hiệu Lực'}
             {accessResult.code === 'INSUFFICIENT_PERMISSIONS' && 'Phòng Chỉ Dành Cho Thành Viên PRO'}
+            {accessResult.code === 'ROOM_FULL' && 'Phòng Học Đã Đầy'}
+            {accessResult.code === 'ROOM_LOCKED' && 'Phòng Học Đang Bị Khóa'}
           </h2>
 
           <p className="text-xs text-neutral-300 leading-relaxed mb-6">
@@ -3336,10 +3362,10 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
               type="button"
               data-testid="room-not-found-create-btn"
               onClick={() => router.navigate('/rooms')}
-              className="w-full py-2.5 px-4 rounded-full bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer shadow-lg shadow-zinc-500/20 active:scale-95 flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs transition cursor-pointer shadow-lg shadow-[#60A5FA]/20 active:scale-95 flex items-center justify-center gap-1.5"
             >
               <Plus size={15} />
-              <span><UiSymbol name="➕" /> Tạo phòng mới</span>
+              <span>Tạo phòng mới</span>
             </button>
 
             <button
@@ -3479,21 +3505,25 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         <aside
           aria-label="Cảnh báo hết hạn phòng"
           data-testid="free-room-warning-banner"
-          className="sticky top-0 z-50 w-full bg-gradient-to-r from-zinc-700 via-zinc-700 to-zinc-700 text-white shadow-lg border-b border-zinc-400/30 px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
+          className="sticky top-0 z-50 w-full bg-amber-950/90 text-amber-50 shadow-lg border-b border-amber-400/30 px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm backdrop-blur-md"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle size={18} className="text-zinc-200 shrink-0" />
+            <AlertTriangle size={18} className="text-amber-300 shrink-0" />
             <span className="font-semibold truncate">
-              Phòng học Free sẽ đóng sau <span className="font-mono font-bold bg-black/30 px-2 py-0.5 rounded text-zinc-200">[{formatCountdown(remainingFreeSeconds)}]</span>. Nâng cấp PRO để học không giới hạn!
+              Phòng học Free sẽ đóng sau{' '}
+              <span className="font-mono font-bold tabular-nums bg-black/35 px-2 py-0.5 rounded text-amber-200">
+                {formatCountdown(remainingFreeSeconds)}
+              </span>
+              . Nâng cấp PRO để học không giới hạn!
             </span>
           </div>
           <button
             type="button"
             data-testid="btn-upgrade-pro-banner"
             onClick={() => router.navigate('/billing')}
-            className="shrink-0 px-3.5 py-1.5 rounded-lg bg-white text-zinc-700 hover:bg-neutral-100 font-bold text-xs shadow-md transition cursor-pointer active:scale-95 flex items-center gap-1.5"
+            className="shrink-0 px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 font-bold text-xs shadow-md transition cursor-pointer active:scale-95 flex items-center gap-1.5"
           >
-            <Sparkles size={14} className="text-zinc-300" />
+            <Sparkles size={14} className="text-zinc-700" />
             <span>Nâng cấp PRO</span>
           </button>
         </aside>
@@ -3505,7 +3535,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
           data-testid="peer-join-toast"
           className="fixed top-16 right-4 z-50 px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-zinc-800 shadow-2xl text-xs text-zinc-200 flex items-center gap-2.5 animate-in slide-in-from-top duration-300 backdrop-blur-md pointer-events-none"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
           <span className="font-medium">{peerJoinToast}</span>
         </div>
       )}
@@ -3649,7 +3679,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   {copiedCode && <Check size={11} className="text-zinc-300 shrink-0" />}
                 </button>
                 <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-zinc-700/20 text-zinc-300 shrink-0 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span>Trực tiếp</span>
                 </span>
               </div>
@@ -3784,17 +3814,17 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-bold tabular-nums">
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isRoomRunning ? 'bg-zinc-700 animate-pulse' : 'bg-neutral-500'
+                      isRoomRunning ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'
                     }`}
                   />
                   <span>{formatTimer(roomRemainingSeconds)}</span>
                 </div>
                 <div
                   data-testid="room-timer-sync-badge"
-                  className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-zinc-700/20 text-zinc-300 border border-zinc-500/30 select-none"
-                  title="Đồng bộ nhóm "
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-white/[0.06] text-zinc-300 border border-white/10 select-none"
+                  title="Đồng bộ nhóm"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="hidden xl:inline">Đồng bộ nhóm <UiSymbol name="⏱️" /></span>
                   <span className="xl:hidden">Nhóm</span>
                 </div>
@@ -3806,9 +3836,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   <button
                     type="button"
                     data-testid="room-timer-phase-work"
+                    disabled={Boolean(room?.hostOnlyTimer && !canManage)}
                     onClick={() => handlePhaseChange('work')}
-                    className={`px-1.5 py-0.5 rounded transition cursor-pointer ${
-                      roomPhase === 'work' ? 'bg-zinc-700/20 text-zinc-300 font-bold' : 'text-neutral-400 hover:text-white'
+                    className={`px-1.5 py-0.5 rounded transition ${
+                      room?.hostOnlyTimer && !canManage ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                    } ${
+                      roomPhase === 'work' ? 'bg-white/15 text-white font-bold' : 'text-neutral-400 hover:text-white'
                     }`}
                   >
                     Học
@@ -3816,9 +3849,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   <button
                     type="button"
                     data-testid="room-timer-phase-shortBreak"
+                    disabled={Boolean(room?.hostOnlyTimer && !canManage)}
                     onClick={() => handlePhaseChange('shortBreak')}
-                    className={`px-1.5 py-0.5 rounded transition cursor-pointer ${
-                      roomPhase === 'shortBreak' ? 'bg-zinc-700/20 text-zinc-300 font-bold' : 'text-neutral-400 hover:text-white'
+                    className={`px-1.5 py-0.5 rounded transition ${
+                      room?.hostOnlyTimer && !canManage ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                    } ${
+                      roomPhase === 'shortBreak' ? 'bg-white/15 text-white font-bold' : 'text-neutral-400 hover:text-white'
                     }`}
                   >
                     Nghỉ ngắn
@@ -3826,9 +3862,12 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   <button
                     type="button"
                     data-testid="room-timer-phase-longBreak"
+                    disabled={Boolean(room?.hostOnlyTimer && !canManage)}
                     onClick={() => handlePhaseChange('longBreak')}
-                    className={`px-1.5 py-0.5 rounded transition cursor-pointer ${
-                      roomPhase === 'longBreak' ? 'bg-zinc-700/20 text-zinc-300 font-bold' : 'text-neutral-400 hover:text-white'
+                    className={`px-1.5 py-0.5 rounded transition ${
+                      room?.hostOnlyTimer && !canManage ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                    } ${
+                      roomPhase === 'longBreak' ? 'bg-white/15 text-white font-bold' : 'text-neutral-400 hover:text-white'
                     }`}
                   >
                     Nghỉ dài
@@ -3838,13 +3877,22 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 <button
                   type="button"
                   data-testid="btn-room-timer-toggle"
+                  disabled={Boolean(room?.hostOnlyTimer && !canManage)}
                   onClick={handleToggleRoomTimer}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer ${
-                    isRoomRunning
-                      ? 'bg-zinc-700/20 text-zinc-300 hover:bg-zinc-700/30 border border-zinc-500/30'
-                      : 'bg-zinc-700 text-white hover:bg-zinc-700'
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1 ${
+                    room?.hostOnlyTimer && !canManage
+                      ? 'bg-white/5 text-zinc-500 border border-white/5 cursor-not-allowed opacity-60'
+                      : isRoomRunning
+                      ? 'bg-white/15 hover:bg-white/25 text-white border border-white/15 cursor-pointer'
+                      : 'bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] cursor-pointer'
                   }`}
-                  title={isRoomRunning ? 'Tạm dừng đồng hồ' : 'Bắt đầu đếm giờ'}
+                  title={
+                    room?.hostOnlyTimer && !canManage
+                      ? 'Chỉ chủ phòng được điều khiển đồng hồ Pomodoro'
+                      : isRoomRunning
+                      ? 'Tạm dừng đồng hồ'
+                      : 'Bắt đầu đếm giờ'
+                  }
                 >
                   {isRoomRunning ? <Pause size={10} /> : <Play size={10} />}
                   <span className="hidden sm:inline">{isRoomRunning ? 'Tạm dừng' : 'Bắt đầu'}</span>
@@ -3862,9 +3910,18 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 <button
                   type="button"
                   data-testid="btn-room-timer-reset"
+                  disabled={Boolean(room?.hostOnlyTimer && !canManage)}
                   onClick={handleResetRoomTimer}
-                  className="p-1 rounded-md text-neutral-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                  title="Đặt lại đồng hồ phòng"
+                  className={`p-1 rounded-md text-neutral-400 transition ${
+                    room?.hostOnlyTimer && !canManage
+                      ? 'opacity-40 cursor-not-allowed'
+                      : 'hover:text-white hover:bg-white/10 cursor-pointer'
+                  }`}
+                  title={
+                    room?.hostOnlyTimer && !canManage
+                      ? 'Chỉ chủ phòng được đặt lại đồng hồ'
+                      : 'Đặt lại đồng hồ phòng'
+                  }
                 >
                   <RotateCcw size={11} />
                 </button>
@@ -4444,7 +4501,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDeviceModalOpen(false)}
-                  className="mt-6 w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
+                  className="mt-6 w-full py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs transition cursor-pointer"
                 >
                   Lưu cài đặt
                 </button>
@@ -4681,7 +4738,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                         type="button"
                         data-testid="btn-save-room-customization"
                         onClick={handleSaveRoomCustomization}
-                        className="w-full py-2 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
+                        className="w-full py-2 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs transition cursor-pointer"
                       >
                         Lưu thay đổi phòng học
                       </button>
@@ -4948,7 +5005,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                 type="button"
                 data-testid="btn-modal-upgrade-pro"
                 onClick={() => router.navigate('/billing')}
-                className="w-full py-2.5 rounded-xl bg-zinc-700 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-lg shadow-zinc-500/20"
+                className="w-full py-2.5 rounded-xl bg-[#60A5FA] hover:bg-[#93C5FD] text-[#0B1120] font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-lg shadow-[#60A5FA]/20"
               >
                 <Sparkles size={15} />
                 <span>Nâng cấp PRO để học không giới hạn</span>
