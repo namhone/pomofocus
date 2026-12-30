@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useRouter } from '../services/router';
 import { PlatformHeader } from './PlatformHeader';
 import { SharedFooter } from './SharedFooter';
+import { HeroWorkspaceShowcase } from './HeroWorkspaceShowcase';
 import { PRICING_PLANS } from '../config/pricing';
 import {
   Clock,
@@ -111,88 +112,8 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 3. Product Mockup Preview */}
-        <div className="mt-6 sm:mt-8 w-full rounded-2xl border border-[#2A303C] bg-[#171A21] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
-          <div className="rounded-xl overflow-hidden border border-[#2A303C] bg-[#1F242D] relative aspect-video flex flex-col items-center justify-center">
-            {/* Visual Workspace Wireframe Simulation */}
-            <div className="absolute inset-0 bg-gradient-to-br from-[#1F242D] via-[#171A21] to-[#0F1115] flex flex-col p-3 sm:p-6 justify-between select-none">
-              <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#A1A9B8] font-mono gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#5F697A] shrink-0" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2A303C] shrink-0" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2A303C] shrink-0" />
-                  <span className="ml-1 sm:ml-2 text-[#A1A9B8] whitespace-nowrap">PomoFocus Workspace</span>
-                </div>
-                <div className="flex items-center gap-1.5 whitespace-nowrap text-[10px] sm:text-xs">
-                  <span>Không gian tinh tuyển</span>
-                  <span>•</span>
-                  <span>Âm thanh thiên nhiên</span>
-                </div>
-              </div>
-
-              {/* Floating Demo Widgets Center */}
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 my-auto">
-                {/* Clock Card with SVG Progress Arc */}
-                <div className="rounded-2xl border border-white/10 bg-[#101319]/95 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_16px_40px_rgba(0,0,0,0.45)] text-center w-64 flex flex-col items-center">
-                  <div className="text-[10px] font-semibold text-[#A1A9B8] mb-2">
-                    Hiệp tập trung #1
-                  </div>
-                  <div className="relative w-32 h-32 flex items-center justify-center mb-2">
-                    <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-                      <circle cx="60" cy="60" r="52" fill="none" stroke="#2A303C" strokeWidth="6" />
-                      <circle
-                        cx="60"
-                        cy="60"
-                        r="52"
-                        fill="none"
-                        stroke="#60A5FA"
-                        strokeWidth="6"
-                        strokeLinecap="round"
-                        strokeDasharray="326.7"
-                        strokeDashoffset="82"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center text-3xl font-bold text-[#ECEFF4] tracking-tight tabular-nums">
-                      25:00
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-center gap-2 text-[11px] text-[#A1A9B8]">
-                    <span className="w-2 h-2 rounded-full bg-[#34D399] shrink-0" />
-                    <span>Giải tích &amp; IELTS Task 2</span>
-                  </div>
-                </div>
-
-                {/* Sounds & Ambient Card */}
-                <div className="rounded-2xl border border-white/10 bg-[#101319]/95 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] w-56 text-left hidden md:block">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#ECEFF4] mb-2">
-                    <span>Âm thanh nền</span>
-                    <span className="text-[10px] text-[#34D399] font-medium">Đang phát</span>
-                  </div>
-                  <div className="space-y-1.5 text-[11px] text-[#A1A9B8]">
-                    <div className="flex justify-between">
-                      <span>Mưa rào rừng thông</span>
-                      <span className="text-[#ECEFF4] tabular-nums">60%</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Bàn phím cơ thao tác</span>
-                      <span className="text-[#ECEFF4] tabular-nums">40%</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-center gap-3 text-xs text-[#A1A9B8]">
-                <button
-                  type="button"
-                  onClick={() => router.navigate('/app')}
-                  className="min-h-[44px] px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#ECEFF4] font-medium transition cursor-pointer"
-                >
-                  Khám phá Workspace
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* 3. Product Live Preview (Real atmospheric wallpaper + interactive Liquid Glass widgets) */}
+        <HeroWorkspaceShowcase onOpenWorkspace={() => router.navigate('/app')} />
       </section>
 
       {/* 4. Core Features Grid */}
