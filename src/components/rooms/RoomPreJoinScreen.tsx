@@ -96,37 +96,39 @@ export const RoomPreJoinScreen: React.FC<RoomPreJoinScreenProps> = ({
     <div className="min-h-screen w-full flex items-center justify-center p-3 sm:p-4 bg-zinc-950 text-white select-none overflow-y-auto">
       <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-zinc-800 bg-zinc-900/90 p-5 sm:p-8 shadow-2xl backdrop-blur-2xl">
         {/* Header Prejoin */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <button
             type="button"
             data-testid="btn-prejoin-back"
             onClick={onNavigateLobby}
-            className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <ArrowLeft size={14} />
-            <span>Sảnh phòng</span>
+            <ArrowLeft size={14} className="shrink-0" />
+            <span className="hidden sm:inline">Sảnh phòng</span>
+            <span className="sm:hidden">Sảnh</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Badge vai trò */}
             {isLadyBoss(user?.email) ? (
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold shadow-sm">
+              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold shadow-sm whitespace-nowrap shrink-0">
                 <UiSymbol name="👑" /> Nóc nhà Pro
               </span>
             ) : userRole === 'host' ? (
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold">
-                <Crown size={11} className="text-zinc-400" />
+              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-bold whitespace-nowrap shrink-0">
+                <Crown size={11} className="text-zinc-400 shrink-0" />
                 Chủ phòng
               </span>
             ) : userRole === 'member' ? (
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 text-[10px] font-bold">
-                <Sparkles size={11} className="text-zinc-400" />
-                Thành viên Pro
+              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 text-[10px] font-bold whitespace-nowrap shrink-0">
+                <Sparkles size={11} className="text-zinc-400 shrink-0" />
+                Pro
               </span>
             ) : (
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400 text-[10px] font-bold">
-                <UserCheck size={11} className="text-zinc-400" />
-                Khách mời Free
+              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400 text-[10px] font-bold whitespace-nowrap shrink-0">
+                <UserCheck size={11} className="text-zinc-400 shrink-0" />
+                <span className="hidden sm:inline">Khách mời Free</span>
+                <span className="sm:hidden">Free</span>
               </span>
             )}
 
@@ -135,12 +137,12 @@ export const RoomPreJoinScreen: React.FC<RoomPreJoinScreenProps> = ({
               type="button"
               data-testid="btn-copy-room-id-prejoin"
               onClick={onCopyRoomId}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-zinc-200 text-xs font-semibold hover:bg-white/15 transition cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-white/10 border border-white/15 text-zinc-200 text-[11px] sm:text-xs font-semibold hover:bg-white/15 transition cursor-pointer whitespace-nowrap shrink-0"
               title="Sao chép mã phòng"
             >
-              <Radio size={12} className="animate-pulse" />
+              <Radio size={12} className="animate-pulse shrink-0" />
               <span>#{roomId}</span>
-              {copiedCode ? <Check size={12} className="text-zinc-300" /> : <Copy size={12} />}
+              {copiedCode ? <Check size={12} className="text-emerald-400 shrink-0" /> : <Copy size={12} className="shrink-0" />}
             </button>
           </div>
         </div>
