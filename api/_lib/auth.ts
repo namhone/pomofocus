@@ -39,20 +39,31 @@ function isAllowedOrigin(origin: string): boolean {
   return false;
 }
 
+export function buildServiceHeaders(key: string, extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { apikey: key, ...extra };
+  if (key && !key.startsWith('sb_secret_') && !key.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
 export function getServiceRoleConfig(): {
   supabaseUrl: string;
   serviceRoleKey: string;
+  secretKey: string;
   anonKey: string;
   configured: boolean;
 } {
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const secretKey = (process.env.SUPABASE_SECRET_KEY || '').trim();
   const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
   return {
     supabaseUrl,
     serviceRoleKey,
+    secretKey,
     anonKey,
-    configured: Boolean(supabaseUrl && serviceRoleKey),
+    configured: Boolean(supabaseUrl && (serviceRoleKey || secretKey)),
   };
 }
 

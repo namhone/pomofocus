@@ -507,13 +507,11 @@ export const studyRoomService = {
     if (supabase) {
       try {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanId);
-        if (isUuid) {
-          const closedAt = status === 'closed' ? new Date().toISOString() : null;
-          await supabase
-            .from('study_rooms')
-            .update({ status, closed_at: closedAt })
-            .eq('id', cleanId);
-        }
+        const closedAt = status === 'closed' ? new Date().toISOString() : null;
+        await supabase
+          .from('study_rooms')
+          .update({ status, closed_at: closedAt, updated_at: new Date().toISOString() })
+          .eq(isUuid ? 'id' : 'slug', cleanId);
       } catch (sbErr) {
         console.warn('[studyRoomService] syncRoomStatusToCloud Supabase error:', sbErr);
       }
@@ -610,40 +608,51 @@ export const studyRoomService = {
       }
     }
 
-    // 5. Fallback trực tiếp Supabase Cloud study_rooms nếu có client
+    // 5. Fallback trực tiếp Supabase Cloud study_rooms nếu có client (hỗ trợ cả UUID lẫn slug)
     if (supabase) {
       try {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanId);
-        if (isUuid) {
-          const { data: row, error } = await supabase
-            .from('study_rooms')
-            .select('id, host_user_id, title, status, capacity_limit, created_at, closed_at')
-            .eq('id', cleanId)
-            .maybeSingle();
+        const { data: row, error } = await supabase
+          .from('study_rooms')
+          .select('id, slug, host_user_id, owner_id, title, status, capacity_limit, settings, created_at, closed_at, updated_at')
+          .eq(isUuid ? 'id' : 'slug', cleanId)
+          .maybeSingle();
 
-          if (error) {
-            console.warn('[studyRoomService] Supabase fallback query error:', error.message);
-          } else if (row) {
-            const cloudRoom: StudyRoom = {
-              roomId: row.id,
-              slug: row.id,
-              owner_id: row.host_user_id,
-              title: row.title,
-              hostUserId: row.host_user_id,
-              hostEmail: '',
-              createdAt: new Date(row.created_at).getTime(),
-              status: row.status,
-              allowFreeGuests: true,
-              maxParticipants: row.capacity_limit || 10,
-              activeInviteToken: null,
-              inviteTokens: {},
-              participants: {},
-              guestPermissions: { canChat: true, canMic: true, canCam: true, canShareScreen: false },
-              settings: { allow_mic: true, allow_screen_share: true, is_locked: false }
-            };
-            this.saveRoom(cloudRoom);
-            return cloudRoom;
-          }
+        if (error) {
+          console.warn('[studyRoomService] Supabase fallback query error:', error.message);
+        } else if (row) {
+          const s = row.settings && typeof row.settings === 'object' ? row.settings : {};
+          const canonicalSlug = typeof row.slug === 'string' && row.slug.trim() ? row.slug.trim().toLowerCase() : row.id;
+          const cloudRoom: StudyRoom = {
+            roomId: canonicalSlug,
+            slug: canonicalSlug,
+            owner_id: row.owner_id || row.host_user_id,
+            title: row.title,
+            hostUserId: row.host_user_id,
+            hostEmail: '',
+            createdAt: new Date(row.created_at).getTime(),
+            status: row.status,
+            allowFreeGuests: s.allow_free_guests !== undefined ? Boolean(s.allow_free_guests) : true,
+            maxParticipants: row.capacity_limit || 10,
+            isFreeRoom: Boolean(s.is_free_room),
+            maxDurationMinutes: typeof s.max_duration_minutes === 'number' ? s.max_duration_minutes : undefined,
+            roomGoal: typeof s.room_goal === 'string' ? s.room_goal : null,
+            roomCategory: typeof s.room_category === 'string' ? s.room_category : null,
+            silentMode: Boolean(s.silent_mode),
+            requireCam: Boolean(s.require_cam),
+            hostOnlyTimer: Boolean(s.host_only_timer),
+            activeInviteToken: null,
+            inviteTokens: {},
+            participants: {},
+            guestPermissions: { canChat: true, canMic: true, canCam: true, canShareScreen: false },
+            settings: {
+              allow_mic: s.allow_mic !== undefined ? Boolean(s.allow_mic) : true,
+              allow_screen_share: s.allow_screen_share !== undefined ? Boolean(s.allow_screen_share) : true,
+              is_locked: Boolean(s.is_locked),
+            }
+          };
+          this.saveRoom(cloudRoom);
+          return cloudRoom;
         }
       } catch (sbErr) {
         console.warn('[studyRoomService] Supabase fallback error:', sbErr);

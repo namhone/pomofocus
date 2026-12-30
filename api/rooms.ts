@@ -2,6 +2,7 @@ import {
   OWNER_EMAILS,
   VerifiedSupabaseUser,
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
 } from './_lib/auth.js';
@@ -105,38 +106,59 @@ function findCachedRoom(rawId: string): StudyRoomData | null {
   return null;
 }
 
+function buildRoomFilter(rawId: string): string {
+  const clean = rawId.trim().toLowerCase();
+  const col = UUID_REGEX.test(clean) ? 'id' : 'slug';
+  return `${col}=eq.${encodeURIComponent(clean)}`;
+}
+
+function mapCloudRowToRoom(row: Record<string, any>): StudyRoomData {
+  const settings = row.settings && typeof row.settings === 'object' ? row.settings : {};
+  const canonicalSlug = typeof row.slug === 'string' && row.slug.trim() ? row.slug.trim().toLowerCase() : row.id;
+  return {
+    roomId: canonicalSlug,
+    slug: canonicalSlug,
+    owner_id: row.owner_id || row.host_user_id,
+    title: row.title,
+    hostUserId: row.host_user_id,
+    hostEmail: '',
+    createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    status: row.status === 'closed' ? 'closed' : 'active',
+    allowFreeGuests: settings.allow_free_guests !== undefined ? Boolean(settings.allow_free_guests) : true,
+    maxParticipants: row.capacity_limit || 10,
+    isFreeRoom: Boolean(settings.is_free_room),
+    maxDurationMinutes: typeof settings.max_duration_minutes === 'number' ? settings.max_duration_minutes : undefined,
+    roomGoal: typeof settings.room_goal === 'string' ? settings.room_goal : null,
+    roomCategory: typeof settings.room_category === 'string' ? settings.room_category : null,
+    silentMode: Boolean(settings.silent_mode),
+    requireCam: Boolean(settings.require_cam),
+    hostOnlyTimer: Boolean(settings.host_only_timer),
+    settings: {
+      allow_mic: settings.allow_mic !== undefined ? Boolean(settings.allow_mic) : true,
+      allow_screen_share: settings.allow_screen_share !== undefined ? Boolean(settings.allow_screen_share) : true,
+      is_locked: Boolean(settings.is_locked),
+    },
+    updated_at: row.updated_at ? new Date(row.updated_at).getTime() : undefined,
+  };
+}
+
 async function fetchCloudRoom(
   rawId: string,
   supabaseUrl: string,
   readKey: string
 ): Promise<StudyRoomData | null> {
-  if (!supabaseUrl || !readKey || !UUID_REGEX.test(rawId)) return null;
+  const cleanId = rawId.trim().toLowerCase();
+  if (!supabaseUrl || !readKey || !cleanId) return null;
   try {
-    const fetchUrl = `${supabaseUrl}/rest/v1/study_rooms?id=eq.${encodeURIComponent(rawId)}&select=id,host_user_id,title,status,capacity_limit,created_at,closed_at&limit=1`;
+    const filter = buildRoomFilter(cleanId);
+    const fetchUrl = `${supabaseUrl}/rest/v1/study_rooms?${filter}&select=id,slug,host_user_id,owner_id,title,status,capacity_limit,settings,created_at,closed_at,updated_at&limit=1`;
     const sbRes = await fetch(fetchUrl, {
-      headers: {
-        apikey: readKey,
-        Authorization: `Bearer ${readKey}`,
-      },
+      headers: buildServiceHeaders(readKey),
     });
     if (!sbRes.ok) return null;
     const rows = await sbRes.json();
     if (!Array.isArray(rows) || rows.length === 0) return null;
-    const row = rows[0];
-    return {
-      roomId: row.id,
-      slug: row.id,
-      owner_id: row.host_user_id,
-      title: row.title,
-      hostUserId: row.host_user_id,
-      hostEmail: '',
-      createdAt: new Date(row.created_at).getTime(),
-      status: row.status,
-      allowFreeGuests: true,
-      maxParticipants: row.capacity_limit || 10,
-      isFreeRoom: false,
-      settings: { allow_mic: true, allow_screen_share: true, is_locked: false },
-    };
+    return mapCloudRowToRoom(rows[0]);
   } catch {
     return null;
   }
@@ -147,7 +169,8 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const { supabaseUrl, serviceRoleKey, anonKey } = getServiceRoleConfig();
+  const { supabaseUrl, serviceRoleKey, secretKey, anonKey } = getServiceRoleConfig();
+  const writeKey = secretKey || serviceRoleKey;
   const authHeader = req.headers?.authorization || req.headers?.Authorization;
 
   // 1. GET: Tra cứu phòng theo ID hoặc Slug
@@ -172,7 +195,7 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, room: sanitizeRoomForCaller(cached, caller) });
     }
 
-    const readKey = serviceRoleKey || anonKey;
+    const readKey = writeKey || anonKey;
     const cloudRoom = await fetchCloudRoom(rawId, supabaseUrl, readKey);
     if (cloudRoom) {
       setCacheRoom(cloudRoom);
@@ -190,7 +213,7 @@ export default async function handler(req: any, res: any) {
         return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Yêu cầu đăng nhập để tạo hoặc cập nhật phòng.' });
       }
 
-      if (supabaseUrl && !serviceRoleKey) {
+      if (supabaseUrl && !writeKey) {
         return res.status(500).json({
           success: false,
           error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
@@ -203,7 +226,7 @@ export default async function handler(req: any, res: any) {
         return res.status(400).json({ success: false, error: 'INVALID_ROOM_ID', message: 'Mã phòng phải có ít nhất 3 ký tự.' });
       }
 
-      const existing = findCachedRoom(roomId) || (await fetchCloudRoom(roomId, supabaseUrl, serviceRoleKey));
+      const existing = findCachedRoom(roomId) || (await fetchCloudRoom(roomId, supabaseUrl, writeKey));
       if (existing && !isRoomOwnerOrAdmin(existing, caller)) {
         return res.status(403).json({
           success: false,
@@ -243,33 +266,78 @@ export default async function handler(req: any, res: any) {
 
       setCacheRoom(roomData);
 
-      if (supabaseUrl && serviceRoleKey) {
+      let cloudPersisted = false;
+      if (supabaseUrl && writeKey) {
         try {
+          const cleanSlug = (roomData.slug || roomData.roomId).trim().toLowerCase();
           const isUuid = UUID_REGEX.test(roomData.roomId);
+          const mergedSettings = {
+            ...(roomData.settings || { allow_mic: true, allow_screen_share: true, is_locked: false }),
+            allow_free_guests: roomData.allowFreeGuests,
+            silent_mode: Boolean(roomData.silentMode),
+            require_cam: Boolean(roomData.requireCam),
+            host_only_timer: Boolean(roomData.hostOnlyTimer),
+            room_goal: roomData.roomGoal || null,
+            room_category: roomData.roomCategory || null,
+            is_free_room: Boolean(roomData.isFreeRoom),
+            max_duration_minutes: roomData.maxDurationMinutes ?? null,
+          };
           const postPayload: Record<string, any> = {
+            slug: cleanSlug,
             title: roomData.title,
             status: roomData.status || 'active',
-            capacity_limit: roomData.maxParticipants || 10,
+            capacity_limit: Math.min(50, Math.max(2, roomData.maxParticipants || 10)),
             host_user_id: resolvedHostId,
+            owner_id: resolvedOwnerId,
+            settings: mergedSettings,
+            updated_at: new Date().toISOString(),
           };
           if (isUuid) {
             postPayload.id = roomData.roomId;
           }
 
-          await fetch(`${supabaseUrl}/rest/v1/study_rooms`, {
-            method: 'POST',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-              'Content-Type': 'application/json',
-              Prefer: 'resolution=merge-duplicates',
-            },
-            body: JSON.stringify(postPayload),
-          });
-        } catch {}
+          let sbRes: Response;
+          if (isUuid) {
+            sbRes = await fetch(`${supabaseUrl}/rest/v1/study_rooms?on_conflict=id`, {
+              method: 'POST',
+              headers: buildServiceHeaders(writeKey, {
+                'Content-Type': 'application/json',
+                Prefer: 'resolution=merge-duplicates',
+              }),
+              body: JSON.stringify(postPayload),
+            });
+          } else if (existing) {
+            sbRes = await fetch(`${supabaseUrl}/rest/v1/study_rooms?slug=eq.${encodeURIComponent(cleanSlug)}`, {
+              method: 'PATCH',
+              headers: buildServiceHeaders(writeKey, {
+                'Content-Type': 'application/json',
+                Prefer: 'return=minimal',
+              }),
+              body: JSON.stringify(postPayload),
+            });
+          } else {
+            sbRes = await fetch(`${supabaseUrl}/rest/v1/study_rooms`, {
+              method: 'POST',
+              headers: buildServiceHeaders(writeKey, {
+                'Content-Type': 'application/json',
+                Prefer: 'return=minimal',
+              }),
+              body: JSON.stringify(postPayload),
+            });
+          }
+
+          if (sbRes.ok) {
+            cloudPersisted = true;
+          } else {
+            const errText = await sbRes.text().catch(() => '');
+            console.warn('[api/rooms] Supabase persist failed:', sbRes.status, errText.slice(0, 200));
+          }
+        } catch (sbErr: any) {
+          console.warn('[api/rooms] Supabase persist error:', sbErr?.message || sbErr);
+        }
       }
 
-      return res.status(200).json({ success: true, room: roomData });
+      return res.status(200).json({ success: true, room: roomData, cloudPersisted });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Server error' });
     }
@@ -282,7 +350,7 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Yêu cầu đăng nhập để đóng phòng.' });
     }
 
-    if (supabaseUrl && !serviceRoleKey) {
+    if (supabaseUrl && !writeKey) {
       return res.status(500).json({
         success: false,
         error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
@@ -294,7 +362,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ success: false, error: 'INVALID_ROOM_ID', message: 'Thiếu mã phòng.' });
     }
 
-    const existing = findCachedRoom(rawId) || (await fetchCloudRoom(rawId, supabaseUrl, serviceRoleKey));
+    const existing = findCachedRoom(rawId) || (await fetchCloudRoom(rawId, supabaseUrl, writeKey));
     if (existing && !isRoomOwnerOrAdmin(existing, caller)) {
       return res.status(403).json({
         success: false,
@@ -314,25 +382,25 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    const isUuid = UUID_REGEX.test(rawId);
-    if (supabaseUrl && serviceRoleKey && isUuid) {
+    if (supabaseUrl && writeKey) {
       try {
-        const closedAt = new Date().toISOString();
-        const patchUrl = `${supabaseUrl}/rest/v1/study_rooms?id=eq.${encodeURIComponent(rawId)}`;
+        const nowIso = new Date().toISOString();
+        const patchUrl = `${supabaseUrl}/rest/v1/study_rooms?${buildRoomFilter(rawId)}`;
         await fetch(patchUrl, {
           method: 'PATCH',
-          headers: {
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
+          headers: buildServiceHeaders(writeKey, {
             'Content-Type': 'application/json',
             Prefer: 'return=minimal',
-          },
+          }),
           body: JSON.stringify({
             status: 'closed',
-            closed_at: closedAt,
+            closed_at: nowIso,
+            updated_at: nowIso,
           }),
         });
-      } catch {}
+      } catch (sbErr: any) {
+        console.warn('[api/rooms] DELETE Supabase error:', sbErr?.message || sbErr);
+      }
     }
 
     return res.status(200).json({ success: true, message: 'Đã đóng phòng.' });
