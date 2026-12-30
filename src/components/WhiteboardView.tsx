@@ -1678,10 +1678,10 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
         }}
       />
 
-      {/* Floating Minimalist Monochrome Toolbar (Co giãn gọn vừa khung bảng vẽ, không tràn ra ngoài khi mở chat) */}
+      {/* Floating Minimalist Monochrome Toolbar (Co giãn gọn vừa khung bảng vẽ, không tràn viền hay cắt popover) */}
       <div
         data-testid="whiteboard-floating-toolbar"
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 h-12 w-auto max-w-[calc(100%-24px)] gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-zinc-900/95 border border-white/[0.10] shadow-2xl backdrop-blur-md overflow-x-auto xl:overflow-visible scrollbar-none"
+        className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center flex-nowrap shrink-0 h-12 w-auto max-w-[calc(100%-24px)] gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-zinc-900/95 border border-white/[0.10] shadow-2xl backdrop-blur-md overflow-x-auto overflow-y-hidden scrollbar-none"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {/* Nút Upload Tài Liệu / Đề Cương */}
@@ -1693,7 +1693,7 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
           title="Tải lên tài liệu PDF, word (.docx) hoặc ảnh đề thi để cùng giải"
         >
           <FileUp size={14} className="text-zinc-300 shrink-0" />
-          <span className="hidden xl:inline whitespace-nowrap">Tài liệu</span>
+          <span className="hidden 2xl:inline whitespace-nowrap">Tài liệu</span>
         </button>
 
         <span className="w-px h-5 bg-white/10 shrink-0" />
@@ -1858,14 +1858,14 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
           </button>
         </div>
 
-        {/* Style Popover Button (Gom Màu sắc & Nét vẽ chuẩn Figma / Excalidraw) */}
+        {/* Style Popover Button (Popover được render bên ngoài toolbar để không bị clip bởi overflow-x-auto) */}
         {activeTool !== 'eraser' && activeTool !== 'whiteout' && !isPanMode && (
-          <div className="relative shrink-0">
+          <div className="shrink-0">
             <button
               type="button"
               data-testid="btn-style-popover"
               onClick={() => setIsStylePickerOpen(!isStylePickerOpen)}
-              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border transition cursor-pointer whitespace-nowrap ${
                 isStylePickerOpen
                   ? 'bg-white text-black font-semibold border-white shadow-md'
                   : 'bg-white/5 border-white/10 text-zinc-300 hover:text-white hover:bg-white/10'
@@ -1873,75 +1873,12 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
               title="Tùy chỉnh màu sắc & độ dày nét vẽ"
             >
               <span
-                className="w-3.5 h-3.5 rounded-full border border-white/40 block shadow-xs"
+                className="w-3.5 h-3.5 rounded-full border border-white/40 block shadow-xs shrink-0"
                 style={{ backgroundColor: currentColor }}
               />
-              <span className="hidden xl:inline text-xs font-medium">Nét & màu</span>
-              <Sliders size={12} className="opacity-75" />
+              <span className="hidden 2xl:inline text-xs font-medium">Nét & màu</span>
+              <Sliders size={12} className="opacity-75 shrink-0" />
             </button>
-
-            {/* Popover Menu: Màu sắc & Độ dày nét */}
-            {isStylePickerOpen && (
-              <div
-                data-testid="whiteboard-style-popover"
-                className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-40 p-3 rounded-2xl bg-zinc-900/95 border border-zinc-800 shadow-2xl backdrop-blur-xl flex flex-col gap-2.5 min-w-[210px]"
-              >
-                <div>
-                  <div className="text-[10px] font-semibold text-zinc-400 mb-1.5 normal-case tracking-wider">
-                    Màu sắc
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {COLOR_PALETTE.map((c) => (
-                      <button
-                        key={c.hex}
-                        type="button"
-                        data-testid={`color-${c.hex}`}
-                        onClick={() => {
-                          setCurrentColor(c.hex);
-                        }}
-                        className={`w-6 h-6 rounded-full transition-transform cursor-pointer border ${
-                          currentColor === c.hex
-                            ? 'scale-125 border-white ring-2 ring-white/30'
-                            : 'border-transparent hover:scale-110 opacity-75 hover:opacity-100'
-                        }`}
-                        style={{ backgroundColor: c.hex }}
-                        title={c.name}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-white/10">
-                  <div className="text-[10px] font-semibold text-zinc-400 mb-1.5 normal-case tracking-wider">
-                    Độ dày nét
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {STROKE_SIZES.map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        data-testid={`size-${item.size}`}
-                        onClick={() => {
-                          setCurrentSize(item.size);
-                        }}
-                        className={`flex-1 py-1 px-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer text-xs ${
-                          currentSize === item.size
-                            ? 'bg-white text-black font-bold'
-                            : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'
-                        }`}
-                        title={`Độ dày nét: ${item.label}`}
-                      >
-                        <span
-                          className="rounded-full bg-current block"
-                          style={{ width: item.dotPx, height: item.dotPx }}
-                        />
-                        <span className="text-[10px]">{item.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -1984,20 +1921,83 @@ export const WhiteboardView: React.FC<WhiteboardViewProps> = React.memo(({
             type="button"
             data-testid="btn-export-png"
             onClick={handleExportPNG}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition cursor-pointer ml-1 shrink-0 whitespace-nowrap"
+            className="flex items-center gap-1.5 px-2.5 2xl:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition cursor-pointer ml-0.5 shrink-0 whitespace-nowrap"
             title="Lưu ảnh bài học về máy"
           >
             <Download size={13} className="shrink-0" />
-            <span className="hidden xl:inline whitespace-nowrap">Lưu ảnh</span>
+            <span className="hidden 2xl:inline whitespace-nowrap">Lưu ảnh</span>
           </button>
         </div>
       </div>
+
+      {/* Style Popover Menu: Render bên ngoài toolbar để không bao giờ bị overflow-x-auto cắt mất trên mobile / laptop */}
+      {isStylePickerOpen && activeTool !== 'eraser' && activeTool !== 'whiteout' && !isPanMode && (
+        <div
+          data-testid="whiteboard-style-popover"
+          className="absolute top-[68px] left-1/2 -translate-x-1/2 z-40 p-3 rounded-2xl bg-zinc-900/95 border border-white/[0.12] shadow-2xl backdrop-blur-xl flex flex-col gap-2.5 min-w-[220px] max-w-[calc(100%-24px)]"
+        >
+          <div>
+            <div className="text-[10px] font-semibold text-zinc-400 mb-1.5 normal-case tracking-wider">
+              Màu sắc
+            </div>
+            <div className="flex items-center gap-2">
+              {COLOR_PALETTE.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  data-testid={`color-${c.hex}`}
+                  onClick={() => {
+                    setCurrentColor(c.hex);
+                  }}
+                  className={`w-6 h-6 rounded-full transition-transform cursor-pointer border ${
+                    currentColor === c.hex
+                      ? 'scale-125 border-white ring-2 ring-white/30'
+                      : 'border-transparent hover:scale-110 opacity-75 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={c.name}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-white/10">
+            <div className="text-[10px] font-semibold text-zinc-400 mb-1.5 normal-case tracking-wider">
+              Độ dày nét
+            </div>
+            <div className="flex items-center gap-1.5">
+              {STROKE_SIZES.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  data-testid={`size-${item.size}`}
+                  onClick={() => {
+                    setCurrentSize(item.size);
+                  }}
+                  className={`flex-1 py-1 px-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer text-xs ${
+                    currentSize === item.size
+                      ? 'bg-white text-black font-bold'
+                      : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                  title={`Độ dày nét: ${item.label}`}
+                >
+                  <span
+                    className="rounded-full bg-current block"
+                    style={{ width: item.dotPx, height: item.dotPx }}
+                  />
+                  <span className="text-[10px]">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Central Material Bar (Khi có tài liệu đang chiếu — Căn giữa dưới thanh toolbar, giải phóng góc phải cho Camera) */}
       {material && (
         <div
           data-testid="active-material-indicator"
-          className="absolute top-16 left-1/2 -translate-x-1/2 z-[25] flex items-center flex-nowrap shrink-0 gap-2 p-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 shadow-xl backdrop-blur-md text-xs text-white max-w-[calc(100vw-32px)]"
+          className="absolute top-[72px] left-1/2 -translate-x-1/2 z-[25] flex items-center flex-nowrap shrink-0 gap-2 p-1.5 rounded-xl bg-zinc-900/90 border border-zinc-800 shadow-xl backdrop-blur-md text-xs text-white max-w-[calc(100%-24px)]"
         >
           <div className="flex items-center gap-1.5 px-2 py-1 max-w-[200px] truncate">
             <FileText size={13} className="text-zinc-300 shrink-0" />

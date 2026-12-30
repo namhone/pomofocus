@@ -264,8 +264,8 @@ export const RoomControlBar: React.FC<RoomControlBarProps> = ({
           aria-label="Mở trợ lý AI companion"
         >
           <Sparkles size={18} />
-          <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 px-0.5 items-center justify-center rounded-full bg-zinc-700 text-white shadow-xs">
-            <Zap size={10} strokeWidth={1.5} className="text-neutral-950" />
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-0.5 items-center justify-center rounded-full bg-white text-zinc-950 ring-2 ring-zinc-950 shadow-xs">
+            <Zap size={9} strokeWidth={2.5} className="text-zinc-950 fill-zinc-950" />
           </span>
         </button>
 

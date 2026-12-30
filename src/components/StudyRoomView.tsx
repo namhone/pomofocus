@@ -188,9 +188,6 @@ const RemotePeerTile: React.FC<RemotePeerTileProps> = React.memo(({
             testId="peer-tile-avatar"
           />
           <div className="text-center px-3">
-            <div className="text-xs font-semibold text-white truncate max-w-[150px]">
-              {peer.name || 'Bạn học'}
-            </div>
             <div className="text-[10px] text-zinc-400 flex items-center justify-center gap-1 mt-0.5">
               <VideoOff size={11} className="text-zinc-400" />
               <span>Camera tắt</span>
@@ -3563,14 +3560,14 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
         </aside>
       )}
 
-      {/* Toast thông báo bạn học mới vào phòng */}
+      {/* Toast thông báo bạn học mới vào phòng (căn giữa để không che nút đóng Chat) */}
       {peerJoinToast && (
         <div
           data-testid="peer-join-toast"
-          className="fixed top-16 right-4 z-50 px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-zinc-800 shadow-2xl text-xs text-zinc-200 flex items-center gap-2.5 animate-in slide-in-from-top duration-300 backdrop-blur-md pointer-events-none"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-white/[0.12] shadow-2xl text-xs text-zinc-200 flex items-center gap-2.5 animate-in slide-in-from-top duration-300 backdrop-blur-md pointer-events-none max-w-[calc(100%-32px)] whitespace-nowrap"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-          <span className="font-medium">{peerJoinToast}</span>
+          <span className="font-medium truncate">{peerJoinToast}</span>
         </div>
       )}
 
@@ -3859,7 +3856,7 @@ export const StudyRoomView: React.FC<StudyRoomViewProps> = ({
                   title="Đồng bộ nhóm"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="hidden xl:inline">Đồng bộ nhóm <UiSymbol name="⏱️" /></span>
+                  <span className="hidden xl:inline whitespace-nowrap">Đồng bộ nhóm</span>
                   <span className="xl:hidden">Nhóm</span>
                 </div>
                 {/* Mini badge alias for whiteboard tests */}

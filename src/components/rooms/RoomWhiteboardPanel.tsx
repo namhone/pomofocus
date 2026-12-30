@@ -78,7 +78,7 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
               }
             : {
                 position: 'absolute',
-                top: '72px',
+                top: '76px',
                 right: '12px',
                 zIndex: 25
               }
@@ -105,7 +105,7 @@ export const RoomWhiteboardPanel: React.FC<RoomWhiteboardPanelProps> = ({
         </button>
 
         {isWhiteboardVideoExpanded && (
-          <div className="flex items-center gap-2 overflow-x-auto max-w-[calc(100%-100px)] scrollbar-none p-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto flex-1 min-w-0 max-w-full scrollbar-none p-0.5">
             {/* CURRENT USER COMPACT TILE */}
             <div
               className={`relative w-28 h-[68px] sm:w-32 sm:h-[74px] rounded-xl bg-black/95 overflow-hidden flex flex-col items-center justify-center shrink-0 shadow-xl transition-all duration-200 ${
