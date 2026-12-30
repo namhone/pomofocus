@@ -13,10 +13,10 @@ describe('Three independent application environments', () => {
     expect(getAppEnvironment(false, true, '?desktop=1')).toBe('desktop-web');
     expect(getAppEnvironment(false, true, '?desktop=0')).toBe('mobile-web');
   });
-  it.each(['/app', '/calendar', '/dashboard', '/stats', '/history', '/settings'])('protects learning route %s', path => {
+  it.each(['/app', '/rooms', '/rooms/', '/rooms/invite', '/room/invite', '/meet', '/calendar', '/dashboard', '/stats', '/history', '/settings'])('protects learning route %s', path => {
     expect(isLearningRoute(path)).toBe(true);
   });
-  it.each(['/', '/download', '/billing', '/profile', '/login', '/signup', '/account-security', '/account/security', '/privacy', '/terms', '/contact', '/rooms', '/rooms/', '/rooms/invite', '/room/invite', '/meet', '/rooms-other'])('keeps public/account and Meet route %s outside the portal guard', path => {
+  it.each(['/', '/download', '/billing', '/profile', '/login', '/signup', '/account-security', '/account/security', '/privacy', '/terms', '/contact', '/rooms-other'])('keeps public/account route %s outside the portal guard', path => {
     expect(isLearningRoute(path)).toBe(false);
   });
 });

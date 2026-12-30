@@ -9,6 +9,6 @@ export function getAppEnvironment(native: boolean, compact: boolean, search = ''
 
 export function isLearningRoute(path: string): boolean {
   const normalized = path.replace(/\/+$/, '') || '/';
-  // Cho phép mở trực tiếp sảnh /rooms và link mời Meet /rooms/* trên trình duyệt điện thoại (<768px)
-  return ['/app', '/calendar', '/dashboard', '/history', '/stats', '/settings'].includes(normalized);
+  return ['/app', '/rooms', '/room', '/meet', '/calendar', '/dashboard', '/history', '/stats', '/settings'].includes(normalized)
+    || normalized.startsWith('/rooms/') || normalized.startsWith('/room/');
 }
