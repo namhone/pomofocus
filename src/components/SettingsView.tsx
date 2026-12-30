@@ -45,11 +45,21 @@ export const SettingsView: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
-  const syncSettingsCloud = () => {
+  const syncSettingsCloud = (label?: string) => {
     if (isAuthenticated && user?.id && user.id !== 'guest') {
-      userSettingsService.saveSettings(user.id).catch(() => {});
+      void userSettingsService.saveSettings(user.id).then((ok) => {
+        if (!ok && label) {
+          showToast('Đã lưu tạm trên thiết bị (chưa đồng bộ được lên đám mây)');
+        }
+      });
     }
   };
+
+  React.useEffect(() => {
+    return () => {
+      void userSettingsService.flushPendingSave();
+    };
+  }, []);
 
   // Consent & Privacy state (BUG-75)
   const [consentStatus, setConsentStatus] = useState<string | null>(() => {
@@ -342,6 +352,7 @@ export const SettingsView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSelectedChime(c.id);
+                      syncSettingsCloud(c.name);
                       showToast(`Đã chọn chuông ${c.name}`);
                     }}
                     className={`py-2 px-3 rounded-xl border text-xs transition cursor-pointer flex items-center justify-between ${
@@ -376,6 +387,7 @@ export const SettingsView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setGlassPreset(preset);
+                      syncSettingsCloud(preset);
                       showToast('Đã đổi kiểu khung kính');
                     }}
                     className={`py-2.5 px-3 rounded-xl border text-xs transition cursor-pointer whitespace-nowrap ${

@@ -400,12 +400,27 @@ export const ProfileView: React.FC = () => {
         </div>
 
         {/* Status Toast */}
-        {saveStatus && (
-          <div role="status" aria-live="polite" className="p-3.5 rounded-xl border border-zinc-500/30 bg-zinc-950/40 text-zinc-300 text-xs flex items-center gap-2 shadow-lg animate-in fade-in">
-            <CheckCircle2 size={16} className="shrink-0 text-zinc-300" />
-            <span className="font-medium">{saveStatus}</span>
-          </div>
-        )}
+        {saveStatus && (() => {
+          const isErrorStatus = /thất bại|vui lòng|lỗi|không thể/i.test(saveStatus);
+          return (
+            <div
+              role={isErrorStatus ? 'alert' : 'status'}
+              aria-live="polite"
+              className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 shadow-lg animate-in fade-in ${
+                isErrorStatus
+                  ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
+                  : 'border-emerald-500/30 bg-emerald-950/30 text-emerald-200'
+              }`}
+            >
+              {isErrorStatus ? (
+                <AlertCircle size={16} className="shrink-0 text-rose-400" />
+              ) : (
+                <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />
+              )}
+              <span className="font-medium">{saveStatus}</span>
+            </div>
+          );
+        })()}
 
         {/* Profile Card Header */}
         <div className="p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-zinc-900/40 relative">
@@ -711,7 +726,7 @@ export const ProfileView: React.FC = () => {
                           {geo.name.split(' (')[0]}
                         </span>
                         {avatarUrl === geo.svgDataUri && (
-                          <div className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-zinc-700 text-black flex items-center justify-center text-[8px]">
+                          <div className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-white text-zinc-950 font-bold flex items-center justify-center text-[8px] shadow">
                             ✓
                           </div>
                         )}

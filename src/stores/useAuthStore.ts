@@ -653,6 +653,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
               hasCustomAvatar: isCustom,
               username: cloudProf.handle || state.user.username,
               bio: cloudProf.bio || state.user.bio,
+              ...(typeof cloudProf.settings?.hideEmailInRoom === 'boolean'
+                ? { hideEmailInRoom: cloudProf.settings.hideEmailInRoom }
+                : {}),
+              ...(typeof cloudProf.settings?.incognitoJoinRoom === 'boolean'
+                ? { incognitoJoinRoom: cloudProf.settings.incognitoJoinRoom }
+                : {}),
               role: state.user.app_metadata?.role || 'user',
               plan: (cloudProf.plan as any) || state.user.plan,
               credits: typeof cloudProf.ai_credits_balance === 'number' ? cloudProf.ai_credits_balance : state.user.credits,

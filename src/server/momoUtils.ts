@@ -79,6 +79,14 @@ export function buildIpnSignature(params: {
   return computeHmacSha256Node(params.secretKey, rawSignature);
 }
 
+function buildMomoSbHeaders(key: string, extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', apikey: key, ...extra };
+  if (key && !key.startsWith('sb_secret_') && !key.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
 export async function callSupabaseActivatePro(params: {
   userId: string;
   orderId: string;
@@ -87,7 +95,7 @@ export async function callSupabaseActivatePro(params: {
   durationDays: number | null;
 }): Promise<{ success: boolean; data?: unknown; error?: string }> {
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   if (!supabaseUrl || !serviceRoleKey) {
     return {
@@ -99,12 +107,9 @@ export async function callSupabaseActivatePro(params: {
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/rpc/activate_pro_subscription`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+      headers: buildMomoSbHeaders(serviceRoleKey, {
         Prefer: 'return=representation',
-      },
+      }),
       body: JSON.stringify({
         p_user_id: params.userId,
         p_order_id: params.orderId,
@@ -134,7 +139,7 @@ export async function savePendingOrder(params: {
   planType: string;
 }): Promise<{ success: boolean; error?: string }> {
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   if (!supabaseUrl || !serviceRoleKey || !params.userId || params.userId === 'guest_user') {
     return {
@@ -146,12 +151,9 @@ export async function savePendingOrder(params: {
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/payment_transactions`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+      headers: buildMomoSbHeaders(serviceRoleKey, {
         Prefer: 'resolution=merge-duplicates',
-      },
+      }),
       body: JSON.stringify({
         order_id: params.orderId,
         user_id: params.userId,

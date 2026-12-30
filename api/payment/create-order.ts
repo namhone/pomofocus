@@ -1,5 +1,6 @@
 import {
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
 } from '../_lib/auth.js';
@@ -40,7 +41,8 @@ export default async function handler(req: any, res: any) {
     const effectiveUserId = trimmedUserId;
     const effectiveUserEmail = (userEmail || email || '').trim().toLowerCase();
 
-    const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+    const { supabaseUrl, serviceRoleKey: _legacySrk, secretKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || _legacySrk;
     const hasServiceRoleKey = Boolean(serviceRoleKey);
 
     if (supabaseUrl && !hasServiceRoleKey) {
@@ -73,11 +75,7 @@ export default async function handler(req: any, res: any) {
       try {
         const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/get_or_create_payment_order`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
-          },
+          headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             p_user_id: effectiveUserId,
             p_amount: numAmount,
@@ -105,10 +103,7 @@ export default async function handler(req: any, res: any) {
           const existingRes = await fetch(
             `${supabaseUrl}/rest/v1/payment_orders?${filter}&status=eq.pending&amount=eq.${numAmount}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=created_at.desc&limit=1`,
             {
-              headers: {
-                apikey: serviceRoleKey,
-                Authorization: `Bearer ${serviceRoleKey}`,
-              },
+              headers: buildServiceHeaders(serviceRoleKey),
             }
           );
           if (existingRes.ok) {
@@ -133,12 +128,7 @@ export default async function handler(req: any, res: any) {
           try {
             const insertRes = await fetch(`${supabaseUrl}/rest/v1/payment_orders`, {
               method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                apikey: serviceRoleKey,
-                Authorization: `Bearer ${serviceRoleKey}`,
-                Prefer: 'return=minimal',
-              },
+              headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
               body: JSON.stringify({
                 order_code: orderCode,
                 user_id: effectiveUserId,

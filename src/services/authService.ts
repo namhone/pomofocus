@@ -990,7 +990,18 @@ export const authService = {
     if (updates.bio !== undefined || updates.focusGoal !== undefined) {
       fieldsToSync.bio = updatedProfile.bio || updatedProfile.focusGoal;
     }
-    if (updates.settings !== undefined) fieldsToSync.settings = updatedProfile.settings;
+    if (updates.settings !== undefined) {
+      fieldsToSync.settings = updates.settings;
+    }
+    if (updates.hideEmailInRoom !== undefined || updates.incognitoJoinRoom !== undefined) {
+      fieldsToSync.settings = {
+        ...((current.settings && typeof current.settings === 'object' ? current.settings : {}) as Record<string, any>),
+        ...((fieldsToSync.settings && typeof fieldsToSync.settings === 'object' ? fieldsToSync.settings : {}) as Record<string, any>),
+        hideEmailInRoom: Boolean(updatedProfile.hideEmailInRoom),
+        incognitoJoinRoom: Boolean(updatedProfile.incognitoJoinRoom),
+      };
+      updatedProfile.settings = fieldsToSync.settings;
+    }
     if (updates.twoFactorEnabled !== undefined) {
       fieldsToSync.two_factor_enabled = updatedProfile.twoFactorEnabled;
       fieldsToSync.is_2fa_enabled = updatedProfile.twoFactorEnabled;

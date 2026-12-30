@@ -1,5 +1,6 @@
 import {
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
 } from '../_lib/auth.js';
@@ -24,7 +25,8 @@ export default async function handler(req: any, res: any) {
         ? rawUserId.trim()
         : null;
 
-    const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+    const { supabaseUrl, serviceRoleKey: _legacySrk, secretKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || _legacySrk;
     if (supabaseUrl && !serviceRoleKey) {
       return res.status(500).json({
         success: false,
@@ -74,10 +76,7 @@ export default async function handler(req: any, res: any) {
         const orderRes = await fetch(
           `${supabaseUrl}/rest/v1/payment_orders?order_code=eq.${encodeURIComponent(code)}&select=*`,
           {
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-            },
+            headers: buildServiceHeaders(serviceRoleKey),
           }
         );
 
@@ -132,10 +131,7 @@ export default async function handler(req: any, res: any) {
           const txRes = await fetch(
             `${supabaseUrl}/rest/v1/payment_transactions?order_id=eq.${encodeURIComponent(rawOrderCode.trim())}&select=*`,
             {
-              headers: {
-                apikey: serviceRoleKey,
-                Authorization: `Bearer ${serviceRoleKey}`,
-              },
+              headers: buildServiceHeaders(serviceRoleKey),
             }
           );
           if (txRes.ok) {
@@ -181,10 +177,7 @@ export default async function handler(req: any, res: any) {
         const historyRes = await fetch(
           `${supabaseUrl}/rest/v1/payment_orders?user_id=eq.${encodeURIComponent(historyTargetUserId)}&select=*&order=created_at.desc&limit=10`,
           {
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-            },
+            headers: buildServiceHeaders(serviceRoleKey),
           }
         );
         if (historyRes.ok) {

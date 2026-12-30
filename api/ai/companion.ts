@@ -1,6 +1,7 @@
 import {
   OWNER_EMAILS,
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
 } from '../_lib/auth.js';
@@ -264,28 +265,25 @@ export function solveBasicMath(prompt: string): string | null {
 
 export async function syncServerCreditsDeduction(userId?: string, cost = 1) {
   if (!userId || cost <= 0) return;
-  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+  const { supabaseUrl, serviceRoleKey: legacyRoleKey, secretKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || legacyRoleKey;
   if (!supabaseUrl || !serviceRoleKey) return;
 
   try {
     const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/commit_ai_charge`, {
       method: 'POST',
-      headers: {
+      headers: buildServiceHeaders(serviceRoleKey, {
         'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      }),
       body: JSON.stringify({ p_user_id: userId, p_actual_cost: cost }),
     });
     if (rpcRes.ok) return;
 
     await fetch(`${supabaseUrl}/rest/v1/rpc/deduct_ai_credits`, {
       method: 'POST',
-      headers: {
+      headers: buildServiceHeaders(serviceRoleKey, {
         'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      }),
       body: JSON.stringify({ p_user_id: userId, p_cost: cost }),
     });
   } catch (err) {
@@ -294,7 +292,8 @@ export async function syncServerCreditsDeduction(userId?: string, cost = 1) {
 }
 
 async function runPreflightCheck(userId: string, cost: number): Promise<{ allowed: boolean; isOwner?: boolean; message?: string }> {
-  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+  const { supabaseUrl, serviceRoleKey: legacyRoleKey, secretKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || legacyRoleKey;
   if (!supabaseUrl || !serviceRoleKey || !userId) {
     return { allowed: true, isOwner: false };
   }
@@ -302,11 +301,9 @@ async function runPreflightCheck(userId: string, cost: number): Promise<{ allowe
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/rpc/preflight_ai_check`, {
       method: 'POST',
-      headers: {
+      headers: buildServiceHeaders(serviceRoleKey, {
         'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      }),
       body: JSON.stringify({ p_user_id: userId, p_estimated_cost: cost }),
     });
 

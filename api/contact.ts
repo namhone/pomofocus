@@ -1,4 +1,4 @@
-import { applyCorsHeaders, getServiceRoleConfig, verifySupabaseUser } from './_lib/auth.js';
+import { applyCorsHeaders, buildServiceHeaders, getServiceRoleConfig, verifySupabaseUser } from './_lib/auth.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -36,18 +36,17 @@ async function saveSupportTicket(payload: {
   orderCode: string | null;
   message: string;
 }): Promise<string | null> {
-  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
-  if (!supabaseUrl || !serviceRoleKey) return null;
+  const { supabaseUrl, serviceRoleKey, secretKey } = getServiceRoleConfig();
+  const writeKey = secretKey || serviceRoleKey;
+  if (!supabaseUrl || !writeKey) return null;
 
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/support_tickets`, {
       method: 'POST',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+      headers: buildServiceHeaders(writeKey, {
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
-      },
+      }),
       body: JSON.stringify({
         user_id: payload.userId,
         name: payload.name,

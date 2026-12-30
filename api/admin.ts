@@ -1,6 +1,7 @@
 import {
   VerifiedSupabaseUser,
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifyAdminOrOwner,
 } from './_lib/auth.js';
@@ -9,12 +10,10 @@ import { callSupabaseActivatePro } from '../src/server/momoUtils.js';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sbHeaders(serviceRoleKey: string, extra?: Record<string, string>): Record<string, string> {
-  return {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
+  return buildServiceHeaders(serviceRoleKey, {
     'Content-Type': 'application/json',
     ...(extra || {}),
-  };
+  });
 }
 
 async function writeAuditLog(
@@ -54,7 +53,8 @@ export default async function handler(req: any, res: any) {
     return res.status(authCheck.status).json({ success: false, error: authCheck.error });
   }
 
-  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+  const { supabaseUrl, serviceRoleKey: legacyRoleKey, secretKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || legacyRoleKey;
   if (!supabaseUrl || !serviceRoleKey) {
     return res.status(500).json({
       success: false,

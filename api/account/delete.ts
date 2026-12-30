@@ -1,5 +1,6 @@
 import {
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifySupabaseUser,
 } from '../_lib/auth.js';
@@ -13,8 +14,9 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
 
-  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
-  if (supabaseUrl && !serviceRoleKey) {
+  const { supabaseUrl, serviceRoleKey, secretKey } = getServiceRoleConfig();
+  const writeKey = secretKey || serviceRoleKey;
+  if (supabaseUrl && !writeKey) {
     return res.status(500).json({
       success: false,
       error: 'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is required',
@@ -30,18 +32,16 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!supabaseUrl || !writeKey) {
     return res.status(500).json({
       success: false,
       error: 'Server configuration error: Supabase credentials missing',
     });
   }
 
-  const headers = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
+  const headers = buildServiceHeaders(writeKey, {
     'Content-Type': 'application/json',
-  };
+  });
 
   const userId = authUser.id;
   const encodedUid = encodeURIComponent(userId);

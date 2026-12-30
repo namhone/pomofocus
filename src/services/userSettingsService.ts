@@ -3,6 +3,7 @@ import { useLayoutStore } from '../stores/useLayoutStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import { useBackgroundStore } from '../stores/useBackgroundStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { DockPosition, DockSize, GlassSettings, ThemeAccent, WidgetId, WidgetState, WorkspaceDensity } from '../types/layout';
 import { AmbientEffectType, VideoQualityMode } from '../types/background';
 
@@ -39,12 +40,16 @@ export interface UserCustomSettings {
   dock_size?: DockSize;
   theme?: ThemeAccent;
   volume?: number;
+  hideEmailInRoom?: boolean;
+  incognitoJoinRoom?: boolean;
   pomodoro_custom_times?: {
     pomodoroMinutes: number;
     shortBreakMinutes: number;
     longBreakMinutes: number;
     roundsBeforeLongBreak: number;
+    autoTransition?: boolean;
   };
+  selected_chime?: string;
   workspace_layout?: SavedWorkspaceLayout;
   background?: SavedBackgroundSettings;
   updated_at?: number;
@@ -55,6 +60,7 @@ export const USER_SETTINGS_KEY_PREFIX = 'pomofocus_user_settings_';
 export const USER_SETTINGS_TS_PREFIX = 'pomofocus_user_settings_ts_';
 
 let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingSavePayload: { userId: string; settings: UserCustomSettings } | null = null;
 
 function getTimestampKey(userId: string): string {
   return `${USER_SETTINGS_TS_PREFIX}${userId || 'guest'}`;
@@ -124,6 +130,13 @@ export const userSettingsService = {
     const layout = useLayoutStore.getState();
     const timer = useTimerStore.getState().settings;
     const audio = useAudioStore.getState();
+    const currentUser = (() => {
+      try {
+        return useAuthStore.getState().user;
+      } catch {
+        return null;
+      }
+    })();
     const lastModified = readTimestamp(userId) || Date.now();
 
     return {
@@ -131,12 +144,20 @@ export const userSettingsService = {
       dock_size: layout.dockSize,
       theme: layout.themeAccent,
       volume: audio.settings?.masterVolume ?? 80,
+      ...(currentUser && currentUser.id === userId
+        ? {
+            hideEmailInRoom: Boolean(currentUser.hideEmailInRoom),
+            incognitoJoinRoom: Boolean(currentUser.incognitoJoinRoom),
+          }
+        : {}),
       pomodoro_custom_times: {
         pomodoroMinutes: timer.pomodoroMinutes,
         shortBreakMinutes: timer.shortBreakMinutes,
         longBreakMinutes: timer.longBreakMinutes,
         roundsBeforeLongBreak: timer.roundsBeforeLongBreak,
+        autoTransition: Boolean(timer.autoTransition),
       },
+      selected_chime: audio.settings?.selectedChime,
       workspace_layout: buildWorkspaceLayoutSnapshot(),
       background: buildBackgroundSnapshot(),
       updated_at: lastModified,
@@ -214,13 +235,40 @@ export const userSettingsService = {
         shortBreakMinutes: settings.pomodoro_custom_times.shortBreakMinutes,
         longBreakMinutes: settings.pomodoro_custom_times.longBreakMinutes,
         roundsBeforeLongBreak: settings.pomodoro_custom_times.roundsBeforeLongBreak,
+        ...(typeof settings.pomodoro_custom_times.autoTransition === 'boolean'
+          ? { autoTransition: settings.pomodoro_custom_times.autoTransition }
+          : {}),
       });
     }
 
-    // 5. Âm lượng tổng
+    // 5. Âm lượng tổng & chuông báo
     if (typeof settings.volume === 'number') {
       try {
         useAudioStore.getState().setMasterVolume(settings.volume);
+      } catch {}
+    }
+    if (settings.selected_chime) {
+      try {
+        useAudioStore.getState().setSelectedChime(settings.selected_chime as any);
+      } catch {}
+    }
+
+    // 6. Bảo toàn & khôi phục cài đặt quyền riêng tư Meet từ Cloud (hideEmailInRoom, incognitoJoinRoom)
+    if (
+      typeof settings.hideEmailInRoom === 'boolean' ||
+      typeof settings.incognitoJoinRoom === 'boolean'
+    ) {
+      try {
+        useAuthStore.setState((state) => {
+          if (!state.user || (userId && state.user.id !== userId)) return state;
+          return {
+            user: {
+              ...state.user,
+              ...(typeof settings.hideEmailInRoom === 'boolean' ? { hideEmailInRoom: settings.hideEmailInRoom } : {}),
+              ...(typeof settings.incognitoJoinRoom === 'boolean' ? { incognitoJoinRoom: settings.incognitoJoinRoom } : {}),
+            },
+          };
+        });
       } catch {}
     }
 
@@ -232,9 +280,14 @@ export const userSettingsService = {
 
   /**
    * Lưu cài đặt + bố cục + nền theo đúng userId lên Supabase Cloud (profiles.settings).
+   * Trả về boolean thực tế khi immediate=true; mặc định debounce 450ms kèm giữ pending payload để flush khi rời trang.
    */
-  async saveSettings(userId: string, partial?: Partial<UserCustomSettings>): Promise<void> {
-    if (!userId) return;
+  async saveSettings(
+    userId: string,
+    partial?: Partial<UserCustomSettings>,
+    options?: { immediate?: boolean }
+  ): Promise<boolean> {
+    if (!userId || userId === 'guest') return false;
 
     const now = Date.now();
     writeTimestamp(userId, now);
@@ -255,17 +308,54 @@ export const userSettingsService = {
 
     if (saveDebounceTimer) {
       clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = null;
     }
 
-    saveDebounceTimer = setTimeout(async () => {
+    const persistNow = async (): Promise<boolean> => {
+      pendingSavePayload = null;
       try {
-        await ProfileService.updateFields(userId, {
+        const ok = await ProfileService.updateFields(userId, {
           settings: merged as Record<string, any>,
         });
+        if (!ok) {
+          console.warn('[userSettingsService] Supabase từ chối lưu settings:', ProfileService.lastUpdateError);
+        }
+        return ok;
       } catch (err) {
         console.warn('[userSettingsService] Lỗi lưu settings lên Supabase Cloud:', err);
+        return false;
       }
+    };
+
+    if (options?.immediate) {
+      return await persistNow();
+    }
+
+    pendingSavePayload = { userId, settings: merged };
+    saveDebounceTimer = setTimeout(() => {
+      void persistNow();
     }, 450);
+    return true;
+  },
+
+  /**
+   * Đẩy ngay bản lưu đang chờ debounce lên Supabase Cloud (dùng khi rời trang / trước reload).
+   */
+  async flushPendingSave(): Promise<boolean> {
+    if (!pendingSavePayload) return true;
+    const { userId, settings } = pendingSavePayload;
+    if (saveDebounceTimer) {
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = null;
+    }
+    pendingSavePayload = null;
+    try {
+      return await ProfileService.updateFields(userId, {
+        settings: settings as Record<string, any>,
+      });
+    } catch {
+      return false;
+    }
   },
 
   loadLocalSettings(userId: string): UserCustomSettings | null {
@@ -344,6 +434,7 @@ export const userSettingsService = {
       clearTimeout(saveDebounceTimer);
       saveDebounceTimer = null;
     }
+    pendingSavePayload = null;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         localStorage.removeItem('pomofocus_user_settings_last_modified');

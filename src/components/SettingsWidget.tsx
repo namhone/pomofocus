@@ -25,6 +25,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useAiStore } from '../stores/useAiStore';
 import { useTimerStore } from '../stores/useTimerStore';
 import { useRouter } from '../services/router';
+import { userSettingsService } from '../services/userSettingsService';
 import { UserAvatar } from './common/UserAvatar';
 import { DockPosition } from '../types/layout';
 import { isAdminUser, isOwnerEmail } from '../config/roles';
@@ -69,8 +70,15 @@ export const SettingsWidget: React.FC = () => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(false);
 
+  const syncSettingsCloud = () => {
+    if (isAuthenticated && user?.id && user.id !== 'guest') {
+      void userSettingsService.saveSettings(user.id);
+    }
+  };
+
   const handleTimerChange = (changes: Parameters<typeof updateTimerSettings>[0]) => {
     updateTimerSettings(changes);
+    syncSettingsCloud();
     setSaveFeedback(true);
     setTimeout(() => setSaveFeedback(false), 2000);
   };
@@ -355,7 +363,10 @@ export const SettingsWidget: React.FC = () => {
           <button
             type="button"
             data-testid="btn-reset-glass"
-            onClick={() => resetGlassSettings()}
+            onClick={() => {
+              resetGlassSettings();
+              syncSettingsCloud();
+            }}
             className="text-[10px] text-neutral-400 hover:text-white flex items-center gap-1 hover:underline cursor-pointer"
             title="Đặt lại cài đặt kính mặc định"
           >
@@ -369,7 +380,10 @@ export const SettingsWidget: React.FC = () => {
           <button
             type="button"
             data-testid="glass-preset-clear"
-            onClick={() => setGlassPreset('clear')}
+            onClick={() => {
+              setGlassPreset('clear');
+              syncSettingsCloud();
+            }}
             className={`py-1.5 text-xs rounded-md font-medium transition-all cursor-pointer ${
               glassSettings.preset === 'clear'
                 ? 'bg-white/20 text-white shadow-xs font-semibold'
@@ -381,7 +395,10 @@ export const SettingsWidget: React.FC = () => {
           <button
             type="button"
             data-testid="glass-preset-balanced"
-            onClick={() => setGlassPreset('balanced')}
+            onClick={() => {
+              setGlassPreset('balanced');
+              syncSettingsCloud();
+            }}
             className={`py-1.5 text-xs rounded-md font-medium transition-all cursor-pointer ${
               glassSettings.preset === 'balanced'
                 ? 'bg-white/20 text-white shadow-xs font-semibold'
@@ -393,7 +410,10 @@ export const SettingsWidget: React.FC = () => {
           <button
             type="button"
             data-testid="glass-preset-high-contrast"
-            onClick={() => setGlassPreset('high_contrast')}
+            onClick={() => {
+              setGlassPreset('high_contrast');
+              syncSettingsCloud();
+            }}
             className={`py-1.5 text-xs rounded-md font-medium transition-all cursor-pointer ${
               glassSettings.preset === 'high_contrast'
                 ? 'bg-white/20 text-white shadow-xs font-semibold'
@@ -417,7 +437,10 @@ export const SettingsWidget: React.FC = () => {
             step="1"
             data-testid="glass-opacity-slider"
             value={glassSettings.opacity}
-            onChange={(e) => setGlassOpacity(Number(e.target.value))}
+            onChange={(e) => {
+              setGlassOpacity(Number(e.target.value));
+              syncSettingsCloud();
+            }}
             className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
             aria-label="Điều chỉnh độ đục kính"
           />
@@ -433,7 +456,10 @@ export const SettingsWidget: React.FC = () => {
             step="2"
             data-testid="glass-blur-slider"
             value={glassSettings.blur}
-            onChange={(e) => setGlassBlur(Number(e.target.value))}
+            onChange={(e) => {
+              setGlassBlur(Number(e.target.value));
+              syncSettingsCloud();
+            }}
             className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
             aria-label="Điều chỉnh độ mờ kính"
           />
@@ -499,7 +525,10 @@ export const SettingsWidget: React.FC = () => {
               key={position.id}
               type="button"
               data-testid={`dock-position-${position.id}`}
-              onClick={() => setDockPosition(position.id)}
+              onClick={() => {
+                setDockPosition(position.id);
+                syncSettingsCloud();
+              }}
               aria-pressed={dockPosition === position.id}
               title={`Đặt thanh công cụ bên ${position.label.toLowerCase()}`}
               className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border px-1 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
@@ -516,7 +545,10 @@ export const SettingsWidget: React.FC = () => {
         <button
           type="button"
           data-testid="toggle-dock-auto-hide"
-          onClick={() => toggleDockAutoHide()}
+          onClick={() => {
+            toggleDockAutoHide();
+            syncSettingsCloud();
+          }}
           aria-pressed={dockAutoHide}
           className={`flex min-h-9 w-full items-center justify-between rounded-lg border px-3 py-1.5 transition-colors cursor-pointer text-xs ${
             dockAutoHide
@@ -543,7 +575,10 @@ export const SettingsWidget: React.FC = () => {
                 key={size.id}
                 type="button"
                 data-testid={`dock-size-${size.id}`}
-                onClick={() => setDockSize(size.id as any)}
+                onClick={() => {
+                  setDockSize(size.id as any);
+                  syncSettingsCloud();
+                }}
                 aria-pressed={(dockSize || 'normal') === size.id}
                 className={`flex min-h-8 items-center justify-center rounded-lg border px-1 text-xs transition-colors cursor-pointer ${
                   (dockSize || 'normal') === size.id
@@ -564,7 +599,10 @@ export const SettingsWidget: React.FC = () => {
         <div className="space-y-1">
           <button
             type="button"
-            onClick={() => setLayoutPreset('deep_focus')}
+            onClick={() => {
+              setLayoutPreset('deep_focus');
+              syncSettingsCloud();
+            }}
             className="w-full text-left px-2.5 py-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/8 flex items-center gap-2 cursor-pointer transition-colors text-xs"
           >
             <Target size={13} className="text-rose-400" />
@@ -572,7 +610,10 @@ export const SettingsWidget: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setLayoutPreset('planning')}
+            onClick={() => {
+              setLayoutPreset('planning');
+              syncSettingsCloud();
+            }}
             className="w-full text-left px-2.5 py-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/8 flex items-center gap-2 cursor-pointer transition-colors text-xs"
           >
             <Layout size={13} className="text-zinc-300" />
@@ -580,7 +621,10 @@ export const SettingsWidget: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setLayoutPreset('default')}
+            onClick={() => {
+              setLayoutPreset('default');
+              syncSettingsCloud();
+            }}
             className="w-full text-left px-2.5 py-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/8 flex items-center gap-2 cursor-pointer transition-colors text-xs"
           >
             <RotateCcw size={13} className="text-zinc-300" />
@@ -650,6 +694,7 @@ export const SettingsWidget: React.FC = () => {
                 data-testid="confirm-reset-layout"
                 onClick={() => {
                   resetLayout();
+                  syncSettingsCloud();
                   setShowResetConfirm(false);
                 }}
                 className="min-h-9 rounded-lg bg-rose-500 px-3.5 text-xs font-semibold text-white hover:bg-rose-600 cursor-pointer shadow-md"

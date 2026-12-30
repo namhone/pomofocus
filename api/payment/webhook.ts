@@ -1,4 +1,5 @@
-import { applyCorsHeaders, getServiceRoleConfig } from '../_lib/auth.js';
+import { applyCorsHeaders, buildServiceHeaders,
+  getServiceRoleConfig } from '../_lib/auth.js';
 import { callSupabaseActivatePro } from '../../src/server/momoUtils.js';
 
 export default async function handler(req: any, res: any) {
@@ -34,7 +35,8 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Unauthorized: Invalid secret key' });
     }
 
-    const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
+    const { supabaseUrl, serviceRoleKey: _legacySrk, secretKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || _legacySrk;
     if ((process.env.SUPABASE_URL || supabaseUrl) && !serviceRoleKey) {
       console.error('[Payment Webhook] CRITICAL: SUPABASE_SERVICE_ROLE_KEY is missing.');
       return res.status(500).json({
@@ -98,11 +100,7 @@ export default async function handler(req: any, res: any) {
         try {
           const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/process_payment_by_order`, {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-            },
+            headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
             body: JSON.stringify({
               p_order_code: creditOrderCode,
               p_gateway: effectiveGateway,
@@ -136,10 +134,7 @@ export default async function handler(req: any, res: any) {
           const orderRes = await fetch(
             `${supabaseUrl}/rest/v1/payment_orders?order_code=eq.${encodeURIComponent(creditOrderCode)}&status=eq.pending&select=*`,
             {
-              headers: {
-                apikey: serviceRoleKey,
-                Authorization: `Bearer ${serviceRoleKey}`,
-              },
+              headers: buildServiceHeaders(serviceRoleKey),
             }
           );
 
@@ -154,11 +149,7 @@ export default async function handler(req: any, res: any) {
               if (transferAmount >= expectedAmount) {
                 await fetch(`${supabaseUrl}/rest/v1/payment_orders?id=eq.${order.id}`, {
                   method: 'PATCH',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    apikey: serviceRoleKey,
-                    Authorization: `Bearer ${serviceRoleKey}`,
-                  },
+                  headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
                   body: JSON.stringify({
                     status: 'completed',
                     completed_at: new Date().toISOString(),
@@ -167,19 +158,14 @@ export default async function handler(req: any, res: any) {
 
                 try {
                   const walletRes = await fetch(`${supabaseUrl}/rest/v1/user_wallets?user_id=eq.${targetUserId}&select=credits_balance`, {
-                    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+                    headers: buildServiceHeaders(serviceRoleKey),
                   });
                   if (walletRes.ok) {
                     const wallets = await walletRes.json();
                     const currentBal = wallets?.[0]?.credits_balance || 0;
                     await fetch(`${supabaseUrl}/rest/v1/user_wallets`, {
                       method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        apikey: serviceRoleKey,
-                        Authorization: `Bearer ${serviceRoleKey}`,
-                        Prefer: 'resolution=merge-duplicates',
-                      },
+                      headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
                       body: JSON.stringify({
                         user_id: targetUserId,
                         credits_balance: currentBal + creditsToAdd,
@@ -193,7 +179,7 @@ export default async function handler(req: any, res: any) {
 
                 try {
                   const profRes = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${targetUserId}&select=credits,ai_credits_balance`, {
-                    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+                    headers: buildServiceHeaders(serviceRoleKey),
                   });
                   if (profRes.ok) {
                     const profs = await profRes.json();
@@ -201,11 +187,7 @@ export default async function handler(req: any, res: any) {
                     const curAiBal = profs?.[0]?.ai_credits_balance || 0;
                     await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${targetUserId}`, {
                       method: 'PATCH',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        apikey: serviceRoleKey,
-                        Authorization: `Bearer ${serviceRoleKey}`,
-                      },
+                      headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
                       body: JSON.stringify({
                         credits: curCredits + creditsToAdd,
                         ai_credits_balance: curAiBal + creditsToAdd,
@@ -220,12 +202,7 @@ export default async function handler(req: any, res: any) {
                 try {
                   await fetch(`${supabaseUrl}/rest/v1/payment_transactions`, {
                     method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      apikey: serviceRoleKey,
-                      Authorization: `Bearer ${serviceRoleKey}`,
-                      Prefer: 'resolution=merge-duplicates',
-                    },
+                    headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
                     body: JSON.stringify({
                       order_id: creditOrderCode,
                       user_id: targetUserId,
@@ -294,10 +271,7 @@ export default async function handler(req: any, res: any) {
           const txRes = await fetch(
             `${supabaseUrl}/rest/v1/payment_transactions?order_id=eq.${encodeURIComponent(proOrderCode)}&select=*`,
             {
-              headers: {
-                apikey: serviceRoleKey,
-                Authorization: `Bearer ${serviceRoleKey}`,
-              },
+              headers: buildServiceHeaders(serviceRoleKey),
             }
           );
           if (txRes.ok) {
@@ -323,11 +297,7 @@ export default async function handler(req: any, res: any) {
                 });
                 await fetch(`${supabaseUrl}/rest/v1/payment_transactions?id=eq.${tx.id}`, {
                   method: 'PATCH',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    apikey: serviceRoleKey,
-                    Authorization: `Bearer ${serviceRoleKey}`,
-                  },
+                  headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
                   body: JSON.stringify({ status: 'completed', updated_at: new Date().toISOString() }),
                 });
 

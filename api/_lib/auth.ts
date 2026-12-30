@@ -122,8 +122,8 @@ export async function verifySupabaseUser(authHeader?: string): Promise<VerifiedS
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
 
-  const { supabaseUrl, serviceRoleKey, anonKey } = getServiceRoleConfig();
-  const apiKey = serviceRoleKey || anonKey;
+  const { supabaseUrl, serviceRoleKey, secretKey, anonKey } = getServiceRoleConfig();
+  const apiKey = anonKey || secretKey || serviceRoleKey;
   if (!supabaseUrl || !apiKey) return null;
 
   try {
@@ -160,8 +160,9 @@ export async function verifyAdminOrOwner(
   req: any,
   options?: { allowOwnerEmailWithConfirmedEmail?: boolean }
 ): Promise<{ authorized: boolean; user?: VerifiedSupabaseUser; status: 200 | 401 | 403 | 500; error?: string }> {
-  const { supabaseUrl, serviceRoleKey } = getServiceRoleConfig();
-  if (supabaseUrl && !serviceRoleKey) {
+  const { supabaseUrl, serviceRoleKey, secretKey } = getServiceRoleConfig();
+  const writeKey = secretKey || serviceRoleKey;
+  if (supabaseUrl && !writeKey) {
     return {
       authorized: false,
       status: 500,

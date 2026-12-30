@@ -1,5 +1,6 @@
 import {
   applyCorsHeaders,
+  buildServiceHeaders,
   getServiceRoleConfig,
   verifyAdminOrOwner,
   verifySupabaseUser,
@@ -215,10 +216,7 @@ async function applyCouponEntitlementServerSide(
   const profRes = await fetch(
     `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,plan,is_lifetime,plan_expires_at,pro_expires_at,credits,ai_credits_balance,purchased_credits&limit=1`,
     {
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      headers: buildServiceHeaders(serviceRoleKey),
     }
   );
   const profiles = profRes.ok ? await profRes.json() : [];
@@ -228,12 +226,8 @@ async function applyCouponEntitlementServerSide(
   if (couponType === 'lifetime' || couponType === 'free_lifetime') {
     await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
       method: 'PATCH',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
+      headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+        Prefer: 'return=minimal' }),
       body: JSON.stringify({
         plan: 'lifetime',
         is_lifetime: true,
@@ -263,12 +257,8 @@ async function applyCouponEntitlementServerSide(
 
     await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
       method: 'PATCH',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
+      headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+        Prefer: 'return=minimal' }),
       body: JSON.stringify({
         plan: 'pro',
         plan_expires_at: nextExpIso,
@@ -298,10 +288,7 @@ async function creditUserWalletAndProfile(
   const walletRes = await fetch(
     `${supabaseUrl}/rest/v1/user_wallets?user_id=eq.${encodeURIComponent(userId)}&select=credits_balance,purchased_credits&limit=1`,
     {
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      headers: buildServiceHeaders(serviceRoleKey),
     }
   );
   const wallets = walletRes.ok ? await walletRes.json() : [];
@@ -310,12 +297,8 @@ async function creditUserWalletAndProfile(
 
   await fetch(`${supabaseUrl}/rest/v1/user_wallets`, {
     method: 'POST',
-    headers: {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal',
-    },
+    headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal' }),
     body: JSON.stringify({
       user_id: userId,
       credits_balance: currentWalletBal + delta,
@@ -330,12 +313,8 @@ async function creditUserWalletAndProfile(
 
   await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
     method: 'PATCH',
-    headers: {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal',
-    },
+    headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+      Prefer: 'return=minimal' }),
     body: JSON.stringify({
       credits: curCredits + delta,
       ai_credits_balance: curAiBal + delta,
@@ -350,7 +329,8 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const { supabaseUrl, serviceRoleKey, anonKey } = getServiceRoleConfig();
+  const { supabaseUrl, serviceRoleKey: _legacySrk, secretKey, anonKey } = getServiceRoleConfig();
+  const serviceRoleKey = secretKey || _legacySrk;
 
   // 1. GET: Truy vấn danh sách coupon (Admin/Owner only) hoặc kiểm tra 1 mã cụ thể (?code=)
   if (req.method === 'GET') {
@@ -366,11 +346,7 @@ export default async function handler(req: any, res: any) {
       if (supabaseUrl && serviceRoleKey) {
         try {
           const sbRes = await fetch(`${supabaseUrl}/rest/v1/coupons?select=*&order=created_at.desc`, {
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-              Accept: 'application/json',
-            },
+            headers: buildServiceHeaders(serviceRoleKey, { Accept: 'application/json' }),
           });
           if (sbRes.ok) {
             const rows = await sbRes.json();
@@ -464,11 +440,7 @@ export default async function handler(req: any, res: any) {
           try {
             const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/redeem_dynamic_coupon`, {
               method: 'POST',
-              headers: {
-                apikey: serviceRoleKey,
-                Authorization: `Bearer ${serviceRoleKey}`,
-                'Content-Type': 'application/json',
-              },
+              headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
               body: JSON.stringify({ p_code: rawCode, p_user_id: userId }),
             });
 
@@ -596,12 +568,8 @@ export default async function handler(req: any, res: any) {
         if (supabaseUrl && serviceRoleKey) {
           await fetch(`${supabaseUrl}/rest/v1/coupons`, {
             method: 'POST',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-              'Content-Type': 'application/json',
-              Prefer: 'resolution=merge-duplicates,return=minimal',
-            },
+            headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates,return=minimal' }),
             body: JSON.stringify({
               code: cleanCode,
               type: normType,
@@ -630,12 +598,8 @@ export default async function handler(req: any, res: any) {
         if (supabaseUrl && serviceRoleKey) {
           await fetch(`${supabaseUrl}/rest/v1/coupons?code=eq.${encodeURIComponent(cleanCode)}`, {
             method: 'PATCH',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-              'Content-Type': 'application/json',
-              Prefer: 'return=minimal',
-            },
+            headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+              Prefer: 'return=minimal' }),
             body: JSON.stringify({ is_active: nextActive, updated_at: new Date().toISOString() }),
           });
         }
@@ -655,10 +619,7 @@ export default async function handler(req: any, res: any) {
         if (supabaseUrl && serviceRoleKey) {
           await fetch(`${supabaseUrl}/rest/v1/coupons?code=eq.${encodeURIComponent(cleanCode)}`, {
             method: 'DELETE',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-            },
+            headers: buildServiceHeaders(serviceRoleKey),
           });
         }
 
@@ -678,12 +639,8 @@ export default async function handler(req: any, res: any) {
         if (supabaseUrl && serviceRoleKey) {
           await fetch(`${supabaseUrl}/rest/v1/coupons?code=eq.${encodeURIComponent(cleanCode)}`, {
             method: 'PATCH',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-              'Content-Type': 'application/json',
-              Prefer: 'return=minimal',
-            },
+            headers: buildServiceHeaders(serviceRoleKey, { 'Content-Type': 'application/json',
+              Prefer: 'return=minimal' }),
             body: JSON.stringify({ max_uses: maxUses, updated_at: new Date().toISOString() }),
           });
         }
